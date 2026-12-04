@@ -1,5 +1,8 @@
 # Historial de versiones
 
+## 3.38 · 2026-12-04
+- Cambia el color de acento cada lunes del calendario local, independientemente de los ciclos de entrenamiento.
+
 ## 3.37 · 2026-12-04
 - Desde Hoy, permite cerrar sesiones anteriores que ya tienen series guardadas sin volver a iniciar el entrenamiento.
 - Explica la recomendación de carga cuando se probó una mayor sin completar el rango con la reserva prevista.
