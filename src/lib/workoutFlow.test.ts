@@ -18,6 +18,11 @@ describe('flujo de Entreno',()=>{
     const missing=fullVariant([item(a,1)],[a,{...b,available:false}],'B')
     expect(missing.items).toEqual([]);expect(missing.unavailable).toEqual([a.name])
   })
+  it('reconoce los dos remos del catálogo activo que no están en la rutina inicial',()=>{
+    const a=ex('Remo sentado en polea baja','Espalda'), b=ex('Remo Hammer máquina','Espalda'), c=ex('Remo unilateral banco en polea','Espalda'), d=ex('Remo a una mano con mancuerna','Espalda');
+    const result=fullVariant([item(a,1),item(b,2)],[a,b,c,d],'B');
+    expect(result.items.map(i=>i.exercise_id)).toEqual([c.id,d.id]); expect(result.unavailable).toEqual([])
+  });
   it('respeta la prioridad, alterna si puede y deja abdomen y agarre al final',()=>{
     const xs=[ex('Press','Pecho'),ex('Aperturas','Pecho'),ex('Remo','Espalda'),ex('Agarre','Antebrazo'),ex('Core','Abdomen')]
     const plan=orderWorkout(xs.map(item),new Map(xs.map(x=>[x.id,x])))

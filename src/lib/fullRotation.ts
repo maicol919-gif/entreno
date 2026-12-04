@@ -7,6 +7,8 @@ const replacement: Record<string,string> = {
   "Press inclinado Smith": "Press banca inclinado mancuernas",
   "Fondos libres": "Press cerrado con mancuernas",
   "Remo unilateral máquina": "Remo sentado polea agarre neutro",
+  "Remo sentado en polea baja": "Remo unilateral banco en polea",
+  "Remo Hammer máquina": "Remo a una mano con mancuerna",
   "Remo unilateral banco en polea": "Remo sentado a dos manos en polea baja",
   "Remo pecho en banco mancuernas": "Remo a una mano con mancuerna",
   "Jalón al pecho": "Jalón al pecho agarre neutro",

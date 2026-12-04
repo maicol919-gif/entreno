@@ -12,6 +12,7 @@ cross join (values
 ('Press cerrado con mancuernas','Pecho','Mancuernas y banco','per_hand',2,8,12,ARRAY['Tríceps']::text[],true),
 ('Remo sentado polea agarre neutro','Espalda','Polea + agarre neutro','total',2.5,8,12,ARRAY['Bíceps']::text[],true),
 ('Remo sentado a dos manos en polea baja','Espalda','Polea baja','total',2.5,8,12,ARRAY['Bíceps']::text[],true),
+('Remo unilateral banco en polea','Espalda','Polea','total',5,10,12,ARRAY['Bíceps']::text[],true),
 ('Remo a una mano con mancuerna','Espalda','Mancuernas y banco','per_hand',2,8,12,ARRAY['Bíceps']::text[],true),
 ('Jalón al pecho agarre neutro','Espalda','Polea + agarre neutro','total',2.5,8,12,ARRAY['Bíceps']::text[],true),
 ('Elevación posterior mancuernas con apoyo','Hombros','Mancuernas y banco','per_hand',1,12,15,ARRAY['Espalda']::text[],true),
