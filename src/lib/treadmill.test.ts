@@ -256,7 +256,7 @@ describe('speechWindow', () => {
     const w = speechWindow(segs)!
     const lastRec = segs[segs.length - 2]
     const end = segs.slice(0, -1).reduce((a, s) => a + s.sec, 0)
-    expect(lastRec.label).toContain('test de habla')
+    expect(lastRec.kind).toBe('rec')
     expect(w.to).toBe(end)
     expect(w.to - w.from).toBe(15)
   })
@@ -281,7 +281,9 @@ describe('sesiones cortas', () => {
       const segs = compactHard(cfg, m)
       expect(segs.reduce((a, s) => a + s.sec, 0)).toBe(m * 60)
       expect(Math.max(...segs.map((s) => s.speed))).toBeLessThanOrEqual(10)
-      expect(segs.some((s) => s.label.includes('test de habla'))).toBe(true)
+      const window = speechWindow(segs)!
+      expect(window.to).toBe(m * 60 - segs.at(-1)!.sec)
+      expect(window.to - window.from).toBe(15)
       expect(segs[segs.length - 1].kind).toBe('cool')
     }
   })
@@ -294,7 +296,10 @@ describe('sesiones cortas', () => {
     for (const m of [10, 12, 15, 20, 24]) {
       const segs = compactMedium(cfg, m)
       expect(segs.reduce((a, s) => a + s.sec, 0)).toBe(m * 60)
-      expect(segs.filter((s) => s.kind === 'fast').pop()!.label).toContain('test de habla')
+      const lastFast = segs.reduce((last, s, i) => s.kind === 'fast' ? i : last, -1)
+      const window = speechWindow(segs)!
+      expect(window.to).toBe(segs.slice(0, lastFast + 1).reduce((a, s) => a + s.sec, 0))
+      expect(window.to - window.from).toBe(60)
     }
   })
   it('buildSession: sin límite o con tiempo de sobra devuelve la sesión completa', () => {

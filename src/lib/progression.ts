@@ -61,6 +61,37 @@ export function suggest(p: Params): Suggestion {
   const allAtTop = reps.length >= p.sets && reps.every((r) => r >= p.repMax)
   const when = p.last.date
 
+  // Una carga más exigente ya probada no es una subida «nueva» si todavía
+  // quedó fuera del rango o de la reserva. En asistencia, menos kg exige más.
+  const harderLoads = load == null ? [] : [...new Set(past.flatMap((s) =>
+    s.load_kg != null && (p.loadType === 'assistance' ? s.load_kg < load : s.load_kg > load)
+      ? [s.load_kg] : [],
+  ))].sort((a, b) => p.loadType === 'assistance' ? b - a : a - b)
+  const nextHarder = harderLoads[0]
+  const atHarder = nextHarder == null ? [] : past.filter((s) => s.load_kg === nextHarder)
+  const blockedHeavier = atHarder.length > 0 && atHarder.every((s) =>
+    (s.reps != null && s.reps < p.repMin) || (s.rir != null && s.rir < p.rirTarget),
+  )
+  if (blockedHeavier && load != null && nextHarder != null) {
+    const unit = p.loadType === 'assistance' ? 'kg de ayuda'
+      : p.loadType === 'per_hand' ? 'kg por mano'
+      : p.loadType === 'per_side' ? 'kg por lado'
+      : p.loadType === 'plates_per_side_plus_bar' ? 'kg de discos por lado' : 'kg'
+    const fmt = (n: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(n)
+    const series = atHarder.map((s) =>
+      [s.reps == null ? null : s.reps + ' reps', s.rir == null ? null : 'RIR ' + s.rir].filter(Boolean).join(', '),
+    ).join('; ')
+    const hasReserve = atLoad.every((s) => s.rir != null && s.rir >= p.rirTarget)
+    const reps = Math.min(p.repMax, Math.max(1, meanReps + (hasReserve ? 1 : 0)))
+    return {
+      kind: 'repeat',
+      message: 'El ' + when + ' ya probaste ' + fmt(nextHarder) + ' ' + unit + ' (' + series
+        + '), pero no alcanzaste el mínimo de repeticiones con la reserva objetivo. Hoy repite '
+        + fmt(load) + ' ' + unit + ': apunta a ' + reps + ' reps sin bajar de RIR ' + p.rirTarget + '.',
+      targets: Array.from({ length: p.sets }, () => ({ reps, load_kg: load })),
+    }
+  }
+
   if (allAtTop && rirOk && load != null) {
     const sign = p.loadType === 'assistance' ? -1 : 1
     const next = Math.max(0, round(load + sign * p.increment))

@@ -29,6 +29,29 @@ describe('suggest', () => {
     const r = suggest({ ...base, last: mk([[10, 50, 2], [9, 50, 2], [8, 50, 1]]) })
     expect(r.targets).toEqual([{ reps: 10, load_kg: 50 }, { reps: 10, load_kg: 50 }, { reps: 10, load_kg: 50 }])
   })
+  it('explica el 25-nov: no salta de 12 a 13 reps ni esconde el intento de 4,5 kg', () => {
+    const last = { ...mk([[12, 2.3, 1], [9, 4.5, 0]]), date: '2026-11-25' }
+    const r = suggest({ ...base, last, repMin: 10, repMax: 15, loadType: 'per_hand' })
+    expect(r.kind).toBe('repeat')
+    expect(r.targets).toEqual(Array(3).fill({ reps: 12, load_kg: 2.3 }))
+    expect(r.message).toContain('4,5 kg por mano (9 reps, RIR 0)')
+    expect(r.message).toContain('2,3 kg por mano')
+  })
+  it('no vuelve a recomendar una carga mayor que ya falló aunque la base esté al tope', () => {
+    const r = suggest({ ...base, last: mk([[12, 50, 2], [12, 50, 2], [12, 50, 2], [7, 52.5, 0]]) })
+    expect(r.kind).toBe('repeat')
+    expect(r.targets[0]).toEqual({ reps: 12, load_kg: 50 })
+  })
+  it('explica la misma decisión cuando menos asistencia significa más esfuerzo', () => {
+    const r = suggest({ ...base, loadType: 'assistance', last: mk([[10, 20, 1], [7, 15, 0]]) })
+    expect(r.targets[0]).toEqual({ reps: 10, load_kg: 20 })
+    expect(r.message).toContain('15 kg de ayuda (7 reps, RIR 0)')
+  })
+  it('no bloquea la progresión si la carga más exigente ya cumplió reps y reserva', () => {
+    const r = suggest({ ...base, last: mk([[12, 50, 2], [12, 50, 2], [12, 50, 2], [8, 52.5, 2]]) })
+    expect(r.kind).toBe('raise')
+    expect(r.targets[0]).toEqual({ reps: 8, load_kg: 52.5 })
+  })
   it('con pirámide usa la carga más exigente repetida (press militar 25-sep)', () => {
     const r = suggest({ ...base, last: mk([[12, 10, 2], [10, 10, 2], [10, 12.5, 2], [8, 12.5, 2], [6, 15, 2]]) })
     expect(r.targets.every((t) => t.load_kg === 12.5)).toBe(true)
@@ -89,11 +112,11 @@ describe('plan', () => {
 })
 
 describe('cardioFor', () => {
-  it('días 1, 3 y 5: hasta nivel dura', () => {
-    for (const d of [1, 3, 5]) expect(cardioFor(d, 2)).toEqual({ cap: 'dura', optional: false })
+  it('días 2, 3 y 5 (torso): hasta nivel dura', () => {
+    for (const d of [2, 3, 5]) expect(cardioFor(d, 2)).toEqual({ cap: 'dura', optional: false })
   })
-  it('días 2 y 4 (pierna): como máximo media y opcional', () => {
-    expect(cardioFor(2, 2)).toEqual({ cap: 'media', optional: true })
+  it('días 1 y 4 (pierna): como máximo media y opcional', () => {
+    expect(cardioFor(1, 2)).toEqual({ cap: 'media', optional: true })
     expect(cardioFor(4, 2)).toEqual({ cap: 'media', optional: true })
   })
   it('semana de descarga: solo suave', () => {

@@ -1,5 +1,9 @@
 # Historial de versiones
 
+## 3.37 · 2026-12-04
+- Desde Hoy, permite cerrar sesiones anteriores que ya tienen series guardadas sin volver a iniciar el entrenamiento.
+- Explica la recomendación de carga cuando se probó una mayor sin completar el rango con la reserva prevista.
+
 ## 3.35 · 2026-11-26
 - Refuerza el resumen de sesión inspirado en dashboards de actividad: dona de series con leyenda proporcional compacta y selección por ejercicio.
 

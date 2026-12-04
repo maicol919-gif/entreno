@@ -86,6 +86,10 @@ export default function Today() {
   /** número de día -> series hechas ese día en el ciclo actual */
   const [cycleSets, setCycleSets] = useState<Record<number, number>>({})
   const [confirmFinish, setConfirmFinish] = useState(false)
+  const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
+  const [confirmPast, setConfirmPast] = useState<string | null>(null)
+  const [closingPast, setClosingPast] = useState(false)
+  const [pastError, setPastError] = useState('')
   const [budget, setBudgetState] = useState<number | null>(() => readBudget())
   const touched = useRef(false)
   const autoOpened = useRef(false)
@@ -156,6 +160,21 @@ export default function Today() {
       .not('day_id', 'is', null)
       .order('date', { ascending: true })
       .order('started_at', { ascending: true })
+    const { data: unfinished, error: unfinishedError } = await supabase.from('sessions')
+      .select('id,date,day_id,sets!inner(id)')
+      .eq('source', 'app').eq('status', 'in_progress').eq('sets.done', true)
+      .lt('date', today).not('day_id', 'is', null)
+      .order('date', { ascending: false }).limit(12)
+    if (!unfinishedError) {
+      const sessionKey = (r: { date: string; day_id: string | null }) => r.date + ':' + r.day_id
+      const closed = new Set((doneRows ?? []).map(sessionKey))
+      const candidates = unfinished ?? []
+      setUnclosed(candidates.flatMap((r) =>
+        r.day_id && !closed.has(sessionKey(r)) && candidates.filter((x) => sessionKey(x) === sessionKey(r)).length === 1
+          ? [{ id: r.id, date: r.date, dayId: r.day_id, count: r.sets.length }]
+          : [],
+      ))
+    }
     const all: CycleSession[] = (doneRows ?? []).flatMap((r) => {
       const n = days.find((d) => d.id === r.day_id)?.weekday
       return n ? [{ id: r.id as string, date: r.date as string, startedAt: r.started_at as string, dayNumber: n }] : []
@@ -315,6 +334,33 @@ export default function Today() {
       return
     }
     void refresh()
+  }
+
+  async function finishPast() {
+    const target = unclosed.find((s) => s.id === confirmPast)
+    if (!target || closingPast) return
+    setClosingPast(true)
+    setPastError('')
+    try {
+      const existing = await supabase.from('sessions').select('id')
+        .eq('date', target.date).eq('day_id', target.dayId).eq('source', 'app').eq('status', 'done').limit(1)
+      if (existing.error || (existing.data ?? []).length > 0) {
+        setPastError('No se pudo confirmar que siga pendiente. No se cambió la sesión.')
+        return
+      }
+      const result = await supabase.from('sessions').update({ status: 'done', ended_at: new Date().toISOString() })
+        .eq('id', target.id).eq('date', target.date).eq('day_id', target.dayId)
+        .eq('source', 'app').eq('status', 'in_progress').select('id')
+      if (result.error || result.data?.length !== 1) {
+        setPastError('No se pudo cerrar la sesión. Inténtalo otra vez.')
+        return
+      }
+      setConfirmPast(null)
+      setUnclosed((previous) => previous.filter((s) => s.id !== target.id))
+      await refresh()
+    } finally {
+      setClosingPast(false)
+    }
   }
 
   async function reopen() {
@@ -486,6 +532,27 @@ export default function Today() {
           <h3>{lastWorkout.name}</h3>
           <p>{lastWorkoutDate} · {lastWorkoutDays === 0 ? 'hoy' : lastWorkoutDays === 1 ? 'ayer' : `hace ${lastWorkoutDays} días`}{lastWorkout.status === 'incomplete' ? ' · guardado incompleto' : ''}</p>
           <p className="muted">La fecha sirve como contexto de recuperación; la carga se ajusta según tu rendimiento y cómo te encuentras.</p>
+        </section>
+      )}
+
+      {unclosed.length > 0 && (
+        <section className="card">
+          <h3>Entrenamientos sin cerrar</h3>
+          <p>Estas sesiones tienen series guardadas. Si ya entrenaste, puedes cerrar la sesión original sin repetirla.</p>
+          {pastError && <p role="alert">{pastError}</p>}
+          {unclosed.map((s) => (
+            <div key={s.id}>
+              <p><strong>{fmtDate(s.date)} · {days.find((d) => d.id === s.dayId)?.name ?? 'Entrenamiento'}</strong> · {s.count} {s.count === 1 ? 'serie guardada' : 'series guardadas'}</p>
+              {confirmPast === s.id ? (
+                <>
+                  <button disabled={closingPast} onClick={() => void finishPast()}>Confirmar que entrené</button>
+                  <button disabled={closingPast} onClick={() => setConfirmPast(null)}>Cancelar</button>
+                </>
+              ) : (
+                <button disabled={closingPast} onClick={() => { setPastError(''); setConfirmPast(s.id) }}>Cerrar esta sesión</button>
+              )}
+            </div>
+          ))}
         </section>
       )}
 
