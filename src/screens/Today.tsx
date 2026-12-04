@@ -3,12 +3,13 @@ import { supabase } from '../lib/supabase'
 import { useData } from '../store'
 import { adjustForSoreness, cardioFor, prescribe, toISODate, weekdayOf, type Prescription } from '../lib/plan'
 import { blockFor, itemsForBlock } from '../lib/rotation'
-import { computeCycles, nextPendingDay, type CycleSession } from '../lib/cycles'
+import { computeCycles, nextPendingDay, routineOrder, type CycleSession } from '../lib/cycles'
 import { alternatives } from '../lib/alternatives'
 import { readRun } from '../lib/cardioRun'
 import type { Exercise, RoutineItem, Session } from '../types'
 import ExerciseView from './ExerciseView'
 import WorkoutNotifications from './WorkoutNotifications'
+import RoutineCycle from './RoutineCycle'
 import Cardio from './Cardio'
 import { cardioPhase, levelMinutes, type LegContext } from '../lib/treadmill'
 import { LONG_REST_SEC, TIME_OPTIONS, planToTime } from '../lib/timeBudget'
@@ -83,9 +84,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const dayIdRef = useRef<string | null>(null)
   dayIdRef.current = dayId
   const [completed, setCompleted] = useState(0)
-  const [cycleDays, setCycleDays] = useState<Record<number, string>>({})
   /** número de día -> series hechas ese día en el ciclo actual */
-  const [cycleSets, setCycleSets] = useState<Record<number, number>>({})
+  const [cycleOrder, setCycleOrder] = useState<number[]>([])
+  const [completedOrder, setCompletedOrder] = useState<number[]>([])
+  const [currentCycleNumber, setCurrentCycleNumber] = useState(1)
+  const [todayPanel, setTodayPanel] = useState<'routine' | 'prepare'>('prepare')
+  const controls = useRef<HTMLDialogElement>(null)
+  const [startingSession, setStartingSession] = useState(false)
+  const [startError, setStartError] = useState('')
   const [confirmFinish, setConfirmFinish] = useState(false)
   const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
   const [budget, setBudgetState] = useState<number | null>(() => readBudget())
@@ -95,12 +101,10 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   /** El ciclo avanza al completar los 5 días (en cualquier orden), sin depender del calendario. */
   const week = Math.max(1, 1 + completed + (settings.week_offset ?? 0))
   const [rawSession, setSession] = useState<Session | null>(null)
-  const [pendingDay, setPendingDay] = useState<string | null>(null)
   const [doneCount, setDoneCount] = useState<Record<string, number>>({})
   const [openItem, setOpenItem] = useState<RoutineItem | null>(null)
   const [pendingSoreness, setPendingSoreness] = useState<Session | null>(null)
   const [lastSoreness, setLastSoreness] = useState<number | null>(null)
-  const [lastWorkout, setLastWorkout] = useState<{ date: string; name: string; status: Session['status'] } | null>(null)
   const [loading, setLoading] = useState(true)
   const [openCardio, setOpenCardio] = useState(false)
   const [cardioMin, setCardioMin] = useState(0)
@@ -110,7 +114,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   // la pantalla no se apaga mientras la sesión de entreno está en curso
   // la sesión de hoy solo se muestra en su propio día: otro día se ve como un día nuevo (sin cardio ni series hechas)
   const incompleteSession = rawSession?.status === 'incomplete' || rawSession?.source === 'app_incomplete'
-  const session = rawSession && !incompleteSession && (!dayId || rawSession.day_id === dayId) ? rawSession : null
+  const session = rawSession && !incompleteSession && rawSession.day_id === dayId ? rawSession : null
   const doneTotal = Object.values(doneCount).reduce((a, n) => a + n, 0)
   useKeepAwake(rawSession?.status === 'in_progress')
 
@@ -118,23 +122,6 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const exById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
 
   const refresh = useCallback(async () => {
-    // Cualquier sesión con series realmente marcadas sirve para mostrar la última fecha entrenada,
-    // incluso si se guardó incompleta. No se usan sesiones vacías ni sesiones aún en curso.
-    const { data: lastRows } = await supabase
-      .from('sessions')
-      .select('date,day_id,status,started_at,sets!inner(id,done)')
-      .in('status', ['done', 'incomplete'])
-      .eq('sets.done', true)
-      .order('date', { ascending: false })
-      .order('started_at', { ascending: false })
-      .limit(1)
-    const lastRow = lastRows?.[0] as { date: string; day_id: string | null; status: Session['status'] } | undefined
-    setLastWorkout(lastRow ? {
-      date: lastRow.date,
-      name: days.find((d) => d.id === lastRow.day_id)?.name ?? 'Entrenamiento',
-      status: lastRow.status,
-    } : null)
-
     const { data: s } = await supabase.from('sessions').select('*').eq('date', today).order('started_at', { ascending: false })
     const todays = (s ?? []) as Session[]
     // puede haber varias sesiones hoy (por ejemplo dos días distintos): la en curso, si no la del día seleccionado, si no la última
@@ -181,13 +168,9 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     const base = computeCycles(all.filter((x) => x.id !== cur?.id))
     const incl = computeCycles(all)
     setCompleted(base.completed)
-    setCycleDays(base.current.days)
-    const setsByDay: Record<number, number> = {}
-    for (const r of doneRows ?? []) {
-      const n = days.find((d) => d.id === r.day_id)?.weekday
-      if (n && base.current.sessionIds.includes(r.id as string)) setsByDay[n] = (r.sets as unknown[] | null)?.length ?? 0
-    }
-    setCycleSets(setsByDay)
+    setCycleOrder(routineOrder(incl.current, all))
+    setCompletedOrder(incl.last ? routineOrder(incl.last, all) : [])
+    setCurrentCycleNumber(incl.completed + 1)
     if (cur && cur.status === 'done' && incl.completed > base.completed && incl.last) {
       const ids = incl.last.sessionIds
       const { count } = await supabase.from('sets').select('id', { count: 'exact', head: true }).in('session_id', ids).eq('done', true)
@@ -205,7 +188,11 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     if (!cur && !touched.current) {
       // La rutina oficial está asociada al día real; jueves y domingo son descanso.
       const todayRoutine = routineDays.find((d) => d.calendar_weekday === weekdayOf(now))
-      if (todayRoutine) setDayId(todayRoutine.id)
+      if (todayRoutine && !(todayRoutine.weekday in base.current.days)) setDayId(todayRoutine.id)
+      else if (todayRoutine) {
+        const next = nextPendingDay(base.lastDay, new Set(Object.keys(base.current.days).map(Number)), routineDays.length || 5)
+        setDayId(routineDays.find((d) => d.weekday === next)?.id ?? todayRoutine.id)
+      }
       else if (days.every((d) => d.calendar_weekday == null)) {
         // Compatibilidad hasta que la migración de calendario esté aplicada.
         const next = nextPendingDay(base.lastDay, new Set(Object.keys(base.current.days).map(Number)), routineDays.length || 5)
@@ -289,34 +276,42 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     })()
   }, [dayExerciseKey, sessionId, openItem])
 
-  // elegir otro día: con la sesión en curso también se puede (si te equivocaste), y la sesión pasa al día elegido
-  function chooseDay(id: string | null) {
-    if (rawSession?.status === 'in_progress' && id && id !== rawSession.day_id) {
-      setPendingDay(id) // con una sesión en curso, antes de cambiar se pide confirmación
-      return
-    }
+  function chooseRoutine(id: string | null) {
+    if (rawSession?.status === 'in_progress') return
     touched.current = true
     setDayId(id)
+    controls.current?.close()
   }
 
-  async function confirmChangeDay() {
-    if (!rawSession || !pendingDay) return
-    await supabase.from('sessions').update({ day_id: pendingDay }).eq('id', rawSession.id)
-    setSession({ ...rawSession, day_id: pendingDay })
-    touched.current = true
-    setDayId(pendingDay)
-    setPendingDay(null)
+  function showPanel(panel: 'routine' | 'prepare') {
+    setStartError('')
+    setTodayPanel(panel)
+    controls.current?.showModal()
   }
 
   const starting = useRef(false)
   async function start() {
-    if (!dayId || starting.current) return // evita crear dos sesiones con un doble toque
+    if (!dayId || starting.current) return
     starting.current = true
-    const { data, error } = await supabase.from('sessions').insert({ date: today, day_id: dayId }).select('*').single()
-    // 23505 = ya existía una sesión en curso de este día (doble toque): se usa esa
-    if (error && error.code === '23505') await refresh()
-    else if (data) setSession(data as Session)
-    starting.current = false
+    setStartingSession(true)
+    setStartError('')
+    try {
+      const { data, error } = await supabase.from('sessions').insert({ date: today, day_id: dayId }).select('*').single()
+      if (error?.code === '23505') {
+        await refresh()
+        controls.current?.close()
+      } else if (data) {
+        setDoneCount({})
+        setCardioMin(0)
+        setSession(data as Session)
+        controls.current?.close()
+      } else setStartError('No se pudo iniciar la sesión. Inténtalo otra vez.')
+    } catch {
+      setStartError('No se pudo iniciar la sesión. Inténtalo otra vez.')
+    } finally {
+      starting.current = false
+      setStartingSession(false)
+    }
   }
 
   async function finish(incomplete = false) {
@@ -419,18 +414,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     setBudgetState(m)
   }
 
-  const trackerDays: Record<number, string> = (() => {
-    if (summary) return summary.days
-    const todayNumber = rawSession?.day_id ? days.find((d) => d.id === rawSession.day_id)?.weekday : undefined
-    return rawSession?.status === 'done' && todayNumber && !(todayNumber in cycleDays) ? { ...cycleDays, [todayNumber]: today } : cycleDays
-  })()
-  const cycleDoneCount = Math.min(5, Object.keys(trackerDays).length)
   const dateLabel = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)
-  const lastWorkoutDays = lastWorkout
-    ? Math.max(0, Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(Number(lastWorkout.date.slice(0, 4)), Number(lastWorkout.date.slice(5, 7)) - 1, Number(lastWorkout.date.slice(8, 10))) ) / 86400000))
-    : null
-  const lastWorkoutDate = lastWorkout ? new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }).format(new Date(`${lastWorkout.date}T00:00:00`)) : ''
-  const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+  const routineNames = Object.fromEntries([...days, ...routineDays].map((d) => [d.weekday, d.name]))
 
   const missing = activeItems
     .map((item) => {
@@ -484,56 +469,67 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
   return (
     <div className="screen">
-      <section className={`today-hero ${session?.status === 'in_progress' ? 'is-live' : ''}`}>
-        <div className="hero-copy">
-          <span className="eyebrow"><i /> {dateLabel}</span>
-          <h1>{session?.status === 'in_progress' ? 'Sesión en marcha' : session?.status === 'done' ? '¡Entrenamiento completado!' : day ? day.name : 'Día de recuperación'}</h1>
-          <p>{session?.status === 'in_progress'
-            ? `${doneTotal} series guardadas · seguimos donde lo dejaste`
-            : session?.status === 'done'
-              ? `${doneTotal} series registradas${cardioMin > 0 ? ` · ${Math.round(cardioMin)} min de cardio` : ''} · día guardado`
-              : day ? `Día ${day.weekday} · Ciclo ${week} · Bloque ${block}` : 'Recupera, recarga y vuelve más fuerte.'}</p>
-          {day && <button className="hero-link" onClick={() => document.getElementById(session?.status === 'done' ? 'completed-session' : 'training-plan')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-            {session?.status === 'done' ? 'Ver resumen del día' : session ? 'Continuar sesión' : 'Preparar entrenamiento'} <span aria-hidden="true">↘</span>
-          </button>}
+      <section className={'today-hero ' + (session?.status === 'in_progress' ? 'is-live' : '')}>
+        <div className="hero-copy hoy-hero-copy">
+          <span className="eyebrow"><i /> {session?.status === 'done' ? 'Entreno completado' : session ? 'Sesión en marcha' : touched.current && day ? 'Rutina elegida' : day ? 'Sugerencia de hoy' : 'Descanso'} · {dateLabel}</span>
+          <h1>{day?.name ?? 'Día de recuperación'}</h1>
+          {day && !session && <>
+            <p className="hoy-metrics"><strong>{totalSets} series</strong><strong>≈ {timePlan.cardioMin > 0 ? timePlan.totalMin + ' min en total' : timePlan.strengthMin + ' min de fuerza'}</strong></p>
+            {cardio && <p className="hoy-cardio-note">{cardio.optional ? (timePlan.cardioMin > 0 ? 'Incluye cardio opcional' : 'Cardio suave opcional, aparte') : 'Incluye cardio'}</p>}
+          </>}
+          {!day && <p>Descansa o elige una rutina si te apetece entrenar.</p>}
+          <div className="hoy-hero-actions">
+            {day && !session && <button className="primary" onClick={() => showPanel('prepare')}>Preparar entrenamiento</button>}
+            {session && <button className="primary" onClick={() => document.getElementById(session.status === 'done' ? 'completed-session' : 'training-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              {session.status === 'done' ? 'Ver resumen' : 'Continuar sesión'}
+            </button>}
+            {session?.status !== 'in_progress' && <button className="link" onClick={() => showPanel('routine')}>{day ? 'Elegir otra rutina' : 'Elegir una rutina'}</button>}
+          </div>
         </div>
-        <div className="cycle-orbit" aria-label={`${cycleDoneCount} de 5 días completados`}>
-          <svg viewBox="0 0 82 82" role="img" aria-hidden="true">
-            <circle className="orbit-track" cx="41" cy="41" r="34" />
-            <circle className="orbit-value" cx="41" cy="41" r="34" style={{ strokeDashoffset: `${213.6 * (1 - cycleDoneCount / 5)}` }} />
-          </svg>
-          <strong>{cycleDoneCount}<small>/5</small></strong>
-          <span>DÍAS</span>
-        </div>
-        <span className="hero-index" aria-hidden="true">0{day?.weekday ?? '·'}</span>
       </section>
 
-      <div className="metric-strip" aria-label="Resumen de hoy">
-        <div><span>SEMANA</span><strong>{week}<small> / 7</small></strong></div>
-        <div><span>VOLUMEN DE HOY</span><strong>{totalSets}<small> series</small></strong></div>
-        <div><span>TIEMPO ESTIMADO</span><strong>{timePlan.totalMin}<small> min</small></strong></div>
-      </div>
+      <RoutineCycle cycle={showSummary ? week : Math.max(1, currentCycleNumber + (settings.week_offset ?? 0))}
+        order={showSummary ? completedOrder : cycleOrder} names={routineNames} />
 
-      {lastWorkout && lastWorkoutDays != null && (
-        <section className="card last" aria-label="Último entrenamiento registrado">
-          <span className="eyebrow">ÚLTIMO ENTRENO REGISTRADO</span>
-          <h3>{lastWorkout.name}</h3>
-          <p>{lastWorkoutDate} · {lastWorkoutDays === 0 ? 'hoy' : lastWorkoutDays === 1 ? 'ayer' : `hace ${lastWorkoutDays} días`}{lastWorkout.status === 'incomplete' ? ' · guardado incompleto' : ''}</p>
-          <p className="muted">La fecha sirve como contexto de recuperación; la carga se ajusta según tu rendimiento y cómo te encuentras.</p>
-        </section>
-      )}
+      <dialog ref={controls} className="notification-sheet hoy-controls" aria-labelledby="hoy-panel-title"
+        onCancel={(event) => { if (starting.current) event.preventDefault() }}>
+        <div className="notification-handle" aria-hidden="true" />
+        <div className="notification-heading">
+          <h2 id="hoy-panel-title">{todayPanel === 'routine' ? '¿Qué quieres entrenar?' : '¿Cuánto tiempo tienes?'}</h2>
+          <button type="button" className="notification-dismiss" aria-label="Cerrar panel" disabled={startingSession} onClick={() => controls.current?.close()}>×</button>
+        </div>
+        {todayPanel === 'routine' ? <>
+          <ul className="notification-list">
+            {routineDays.map((r) => <li key={r.id}>
+              <button type="button" className="hoy-routine" aria-current={dayId === r.id ? 'true' : undefined} onClick={() => chooseRoutine(r.id)}>
+                <span>{r.name}{cycleOrder.includes(r.weekday) && <small>Ya hecha en este ciclo</small>}</span><span aria-hidden="true">›</span>
+              </button>
+            </li>)}
+          </ul>
+          <button type="button" className="link hoy-rest-choice" onClick={() => chooseRoutine(null)}>Elegir descanso</button>
+        </> : <>
+          <p className="muted">Es un límite, no una meta.</p>
+          <div className="timechips" aria-label="Límite de tiempo">
+            {TIME_OPTIONS.map((m) => <button key={m} type="button" className={'levelchip ' + (budget === m ? 'on' : '')} aria-pressed={budget === m} disabled={startingSession} onClick={() => setBudget(m)}>{m} min</button>)}
+            <button type="button" className={'levelchip ' + (budget == null ? 'on' : '')} aria-pressed={budget == null} disabled={startingSession} onClick={() => setBudget(null)}>Sin límite</button>
+          </div>
+          <div className="notification-actions" aria-live="polite">
+            {timePlan.overBudget && <p className="fixed">Incluso con el ajuste, el plan supera tu límite.</p>}
+            {timePlan.trimmed && <p className="muted">El plan se ha recortado al tiempo elegido.</p>}
+            {skippedItems.length > 0 && <p className="muted">Se omite por tiempo: {skippedItems.map((item) => exById.get(item.exercise_id)?.name).filter(Boolean).join(', ')}.</p>}
+            {timePlan.extras.length > 0 && <ul className="muted">{timePlan.extras.map((extra) => <li key={extra}>{extra}</li>)}</ul>}
+            {startError && <p className="err" role="alert">{startError}</p>}
+            <button type="button" className="primary" disabled={!day || startingSession} onClick={() => void start()}>
+              {startingSession ? 'Iniciando…' : day && cycleOrder.includes(day.weekday) ? 'Repetir rutina' : 'Empezar sesión'}
+            </button>
+          </div>
+        </>}
+      </dialog>
 
       {notificationTarget && <WorkoutNotifications mount={notificationTarget}
         sessions={unclosed.map((s) => ({ ...s, name: days.find((d) => d.id === s.dayId)?.name ?? 'Entrenamiento' }))}
         onFinish={finishPast}
       />}
-
-      {!session && completed >= 1 && Object.keys(cycleDays).length === 0 && (
-        <section className="card last">
-          <h3>🎉 Hoy empieza el ciclo {week}</h3>
-          <p className="muted">Completaste los 5 días del ciclo anterior. Empiezas de nuevo con las cargas que dejaste en el historial.</p>
-        </section>
-      )}
 
       {showSummary && summary && (
         <section className="card last">
@@ -559,9 +555,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         <section className="card workout-complete" id="completed-session" role="status" aria-live="polite">
           <div className="workout-complete-mark" aria-hidden="true">✓</div>
           <div className="workout-complete-copy">
-            <span className="eyebrow">ENTRENO DE HOY</span>
-            <h3>¡Día completado!</h3>
-            <p className="workout-complete-stats">{day?.name ?? 'Sesión de hoy'}</p>
+            <h3>Resumen de la sesión</h3>
             <WorkoutReview sessionId={session.id} sessionDate={session.date} exercises={exercises} exerciseOrder={activeItems.map((item) => item.exercise_id)} cardioMin={cardioMin} />
             <p className="muted">Tu entrenamiento está guardado. Reabre la sesión solo si quieres revisar o editar los ejercicios.</p>
             <button className="primary" onClick={reopen}>Reabrir entrenamiento</button>
@@ -581,96 +575,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         </section>
       )}
 
-      <section className="card cycle-card">
-        <div className="section-heading"><div><span className="eyebrow">TU CONSTANCIA</span><h3>Ciclo {week}<small> / 5 entrenamientos</small></h3></div><span className="cycle-count">{cycleDoneCount}<small>/5</small></span></div>
-        <div className="daychips">
-          {routineDays.map((d) => {
-            const date = trackerDays[d.weekday]
-            return (
-              <button
-                key={d.id}
-                className={`daychip ${date ? 'done' : ''} ${dayId === d.id ? 'sel' : ''}`}
-                onClick={() => chooseDay(d.id)}
-              >
-                <strong>{d.calendar_weekday ? ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][d.calendar_weekday] : `Día ${d.weekday}`}</strong>
-                <span>{date ? `✓ ${shortDate(date)}` : dayId === d.id ? 'Elegido' : 'pendiente'}</span>
-              </button>
-            )
-          })}
-        </div>
-        {pendingDay && rawSession && (
-          <div className="card warn">
-            <h3>¿Cambiar la sesión en curso?</h3>
-            <p>
-              Hoy empezaste el Día {days.find((d) => d.id === rawSession.day_id)?.weekday}
-              {doneTotal > 0 && <> y ya tienes {doneTotal} series marcadas</>}. Si cambias, esta sesión pasa a ser el Día {days.find((d) => d.id === pendingDay)?.weekday} (tus series se guardan igual).
-            </p>
-            <button className="primary" onClick={() => void confirmChangeDay()}>Sí, cambiar al Día {days.find((d) => d.id === pendingDay)?.weekday}</button>
-            <button onClick={() => setPendingDay(null)}>No, seguir con mi sesión</button>
-          </div>
-        )}
-        <p className="muted">Borde claro = día elegido. ✓ indica que ya lo completaste en este ciclo.</p>
-      </section>
-
-      <label className="muted day-picker">
-        <span>ELIGE TU DÍA</span>
-        <select value={dayId ?? ''} onChange={(e) => chooseDay(e.target.value || null)}>
-          <option value="">Descanso</option>
-          {routineDays.map((d) => <option key={d.id} value={d.id}>{d.calendar_weekday ? `${['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][d.calendar_weekday]} · ` : `Día ${d.weekday} · `}{d.name}{trackerDays[d.weekday] ? ' ✓' : ''}</option>)}
-        </select>
-      </label>
-
-      {!day && <section className="card"><h3>Día de descanso</h3><p>Jueves y domingo son tus días previstos para recuperar. No hace falta compensarlos con una sesión doble; puedes hacer movilidad cómoda si te apetece.</p></section>}
-
-      {day && session?.status !== 'done' && (
-        <section className="card plan-card" id="training-plan">
-          <div className="section-heading"><div><span className="eyebrow">PLAN DE HOY</span><h3>{day.name}</h3></div><span className="plan-spark" aria-hidden="true">✳</span></div>
-          {!session && (
-            <>
-              <p className="muted">¿Cuánto tiempo tienes hoy? (incluye el cardio)</p>
-              <p className="muted time-budget-hint">Elige tu límite máximo, no una meta que haya que llenar. Si el plan seguro termina antes, ese margen queda libre.</p>
-              <div className="timechips">
-                {TIME_OPTIONS.map((m) => (
-                  <button key={m} className={`levelchip ${budget === m ? 'on' : ''}`} onClick={() => setBudget(m)}>
-                    <strong>{m} min</strong>
-                  </button>
-                ))}
-                <button className={`levelchip ${budget == null ? 'on' : ''}`} onClick={() => setBudget(null)}>
-                  <strong>Sin límite</strong>
-                </button>
-              </div>
-              <p className="muted">
-                {budget == null
-                  ? !cardio
-                    ? `Rutina completa: ${totalSets} series en ${activeItems.length} ejercicios · pesas ≈${timePlan.strengthMin} min.`
-                    : cardio.optional
-                      ? `Rutina completa: ${totalSets} series en ${activeItems.length} ejercicios · pesas ≈${timePlan.strengthMin} min · cardio suave opcional, aparte.`
-                      : `Rutina completa: ${totalSets} series en ${activeItems.length} ejercicios · ≈${timePlan.totalMin} min con cardio.`
-                  : `Límite ${budget} min: ${totalSets} series en ${activeItems.length} ejercicios${timePlan.trimmed ? ' (recortado)' : ''}${cardio ? ` · cardio ${cardio.optional ? 'recomendado' : 'programado'} ${timePlan.cardioMin} min` : ''} · sesión ≈${timePlan.totalMin} min${!timePlan.trimmed && timePlan.totalMin < budget ? ` · ${budget - timePlan.totalMin} min de margen` : ''}.`}
-              </p>
-              {skippedItems.length > 0 && (
-                <p className="muted">
-                  Se omiten por tiempo: {skippedItems.map((i) => exById.get(i.exercise_id)?.name).filter(Boolean).join(', ')}.
-                </p>
-              )}
-              {budget != null && timePlan.extras.length > 0 && (
-                <ul className="muted">
-                  {timePlan.extras.map((x) => <li key={x}>{x}</li>)}
-                </ul>
-              )}
-              {timePlan.overBudget && <p className="fixed">Aun recortando, esta rutina pide más de {budget} min. Puedes empezar igual y terminar cuando debas.</p>}
-              {day && cycleDays[day.weekday] && (
-                <p className="ok">Hecho el {shortDate(cycleDays[day.weekday])}{cycleSets[day.weekday] ? ' · ' + cycleSets[day.weekday] + ' series' : ''} ✔ en este ciclo. Si lo repites, no cuenta doble.</p>
-              )}
-              <button className="primary start-inline" onClick={start}>{day && cycleDays[day.weekday] ? 'Repetir este día' : 'Empezar sesión'}</button>
-            </>
-          )}
-          {session && budget != null && session.status === 'in_progress' && <p className="muted">Plan para {budget} min · ≈{timePlan.totalMin} min con cardio.</p>}
-        </section>
-      )}
-
       {day && session?.status === 'in_progress' && (
-        <>
+        <section id="training-plan" className="hoy-active-session" aria-label="Ejercicios en curso">
           {activeItems.map((item) => {
             const ex = exById.get(item.exercise_id)
             if (!ex) return null
@@ -712,17 +618,6 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
               <button onClick={() => setConfirmFinish(false)}>Seguir entrenando</button>
             </section>
           )}
-        </>
-      )}
-
-      {day && !session && (
-        <section className="start-dock" aria-label="Iniciar entrenamiento">
-          <p>{budget == null
-            ? `Rutina completa · ${totalSets} series · ≈${timePlan.totalMin} min`
-            : `Plan ${budget} min · ${totalSets} series · ≈${timePlan.totalMin} min`}</p>
-          <button className="primary" onClick={start}>
-            {cycleDays[day.weekday] ? 'Repetir este día' : 'Empezar sesión'}
-          </button>
         </section>
       )}
     </div>

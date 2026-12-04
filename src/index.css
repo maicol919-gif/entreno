@@ -783,3 +783,29 @@ label { color: #a4b1ad; }
 .notification-actions { margin-top: auto; padding-top: 10px; }
 .notification-actions > p,.notification-actions > .link { margin: 8px 0 0; }
 .notification-empty { padding-top: 8px; }
+
+.hoy-hero-copy { max-width: 100%; }
+.hoy-hero-copy .eyebrow { line-height: 1.5; }
+.hoy-hero-copy .hoy-metrics { display:flex; flex-wrap:wrap; gap: 7px 23px; color: var(--text); margin: 15px 0 4px; }
+.hoy-hero-copy .hoy-cardio-note { margin: 5px 0; color: var(--muted); font-size: .79rem; }
+.hoy-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 17px; margin-top: 12px; }
+.hoy-hero-actions .primary { width: auto; margin: 0; }
+.hoy-hero-actions .link { min-height: 44px; margin: 0; }
+.routine-cycle { padding: 17px; }
+.routine-cycle h2 { font-size: 1.14rem; }
+.routine-cycle-line { display:flex; justify-content:space-between; color:var(--muted); font-size:.8rem; }
+.routine-cycle-line span { color:var(--accent-highlight); font-weight:750; }
+.routine-cycle-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; list-style:none; padding:0; margin:12px 0 0; }
+.routine-cycle-grid li { min-height:60px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:1px solid var(--line); background:rgba(255,255,255,.025); border-radius:9px; color:var(--muted); }
+.routine-cycle-grid li.filled { background:rgba(var(--accent-rgb),.14); border-color:rgba(var(--accent-rgb),.40); color:var(--accent-highlight); }
+.routine-cycle-grid svg { width:22px; height:22px; }
+.routine-cycle-grid small { font-size:.66rem; font-weight:740; overflow-wrap:anywhere; text-align:center; }
+.routine-cycle > p { margin:10px 0 1px; }
+.hoy-controls .timechips { margin-top: 12px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.hoy-controls .timechips button { min-width:0; min-height:44px; padding:7px; font-size:.86rem; }
+.hoy-routine { width:100%; min-height:44px; display:flex; justify-content:space-between; align-items:center; gap:10px; text-align:left; font-size:.88rem; background:#191a24; }
+.hoy-routine[aria-current] { border-color:var(--accent); background:rgba(var(--accent-rgb),.09); }
+.hoy-routine small { display:block; font-size:.72rem; color:var(--muted); margin-top:4px; }
+.hoy-rest-choice { align-self:flex-start; margin:8px 0; }
+.hoy-active-session { scroll-margin-top:12px; }
+@media (max-width:380px) { .routine-cycle { padding:13px; } .routine-cycle-grid { gap:4px; } .today-hero .hoy-hero-copy { max-width:100%; } .hoy-hero-actions .primary { width:100%; } }

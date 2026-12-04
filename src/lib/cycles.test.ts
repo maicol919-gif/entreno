@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeCycles, nextPendingDay, type CycleSession } from './cycles'
+import { computeCycles, nextPendingDay, routineOrder, type CycleSession } from './cycles'
 
 const s = (id: string, date: string, dayNumber: number): CycleSession => ({ id, date, startedAt: date + 'T20:00:00Z', dayNumber })
 
@@ -74,5 +74,21 @@ describe('siguiente día pendiente', () => {
   })
   it('no repite un día hecho aunque sea el siguiente', () => {
     expect(nextPendingDay(1, new Set([1, 2]))).toBe(3)
+  })
+})
+
+describe('iconos de rutinas del ciclo', () => {
+  const session = (id: string, dayNumber: number, date: string) => ({ id, dayNumber, date, startedAt: date + 'T12:00:00Z' })
+  it('muestra la primera rutina completada, aunque no sea la primera del calendario', () => {
+    const rows = [session('b', 1, '2026-12-03'), session('a', 3, '2026-12-01'), session('r', 3, '2026-12-02')]
+    const result = computeCycles(rows)
+    expect(routineOrder(result.current, rows)).toEqual([3, 1])
+    expect(result.current.sessionIds).toHaveLength(3)
+  })
+  it('empieza el siguiente ciclo vacío y conserva el orden del que acaba de terminar', () => {
+    const rows = [2, 4, 1, 5, 3].map((n, i) => session(String(i), n, '2026-12-0' + (i + 1)))
+    const result = computeCycles(rows)
+    expect(routineOrder(result.current, rows)).toEqual([])
+    expect(routineOrder(result.last!, rows)).toEqual([2, 4, 1, 5, 3])
   })
 })

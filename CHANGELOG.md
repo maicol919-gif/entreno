@@ -1,5 +1,9 @@
 # Historial de versiones
 
+## 3.40 · 2026-12-04
+- Hoy concentra el plan en una tarjeta y permite elegir una rutina o descanso sin seleccionar un día de la semana.
+- Tu constancia muestra las rutinas completadas en orden con iconos; las repeticiones se guardan sin duplicar el progreso.
+
 ## 3.39 · 2026-12-04
 - En Hoy, una campana muestra el número de sesiones pendientes. La bandeja se abre al tocarla y cada notificación tiene su propio detalle y confirmación de cierre.
 

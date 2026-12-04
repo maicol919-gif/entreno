@@ -59,3 +59,12 @@ export function nextPendingDay(lastDay: number | null, done: Set<number>, total 
   }
   return (base % total) + 1
 }
+
+/** Primer orden de realización; las repeticiones se mantienen en el historial. */
+export function routineOrder(cycle: Cycle, chronological: CycleSession[]): number[] {
+  const members = new Set(cycle.sessionIds)
+  return [...new Set(chronological
+    .filter((session) => members.has(session.id))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.startedAt.localeCompare(b.startedAt))
+    .map((session) => session.dayNumber))]
+}
