@@ -37,6 +37,7 @@ function TabIcon({ name }: { name: string }) {
 export default function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined)
   const [recovering, setRecovering] = useState(false)
+  const [notificationTarget, setNotificationTarget] = useState<HTMLDivElement | null>(null)
   const [tab, setTab] = useState<Tab>('today')
   const [evolutionView, setEvolutionView] = useState<EvolutionView>('progress')
 
@@ -69,9 +70,10 @@ export default function App() {
             <span className="brand-glyph" aria-hidden="true">E</span>
             <span>ENTRENO<span className="brand-period">.</span><small>FUERZA · PROGRESO</small></span>
           </a>
-          <span className="online-chip"><i /> DATOS AL DÍA</span>
+          {tab === 'today' ? <div className="notification-slot" ref={setNotificationTarget} />
+            : <span className="online-chip"><i /> DATOS AL DÍA</span>}
         </header>
-        {tab === 'today' && <Today />}
+        {tab === 'today' && <Today notificationTarget={notificationTarget} />}
         {tab === 'evolution' && <>
           <div className="subtabs" aria-label="Vistas de evolución">
             <button className={evolutionView === 'progress' ? 'active' : ''} onClick={() => setEvolutionView('progress')}>Progreso</button>

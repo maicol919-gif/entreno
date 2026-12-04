@@ -8,6 +8,7 @@ import { alternatives } from '../lib/alternatives'
 import { readRun } from '../lib/cardioRun'
 import type { Exercise, RoutineItem, Session } from '../types'
 import ExerciseView from './ExerciseView'
+import WorkoutNotifications from './WorkoutNotifications'
 import Cardio from './Cardio'
 import { cardioPhase, levelMinutes, type LegContext } from '../lib/treadmill'
 import { LONG_REST_SEC, TIME_OPTIONS, planToTime } from '../lib/timeBudget'
@@ -70,7 +71,7 @@ function readAck(): string | null {
   }
 }
 
-export default function Today() {
+export default function Today({ notificationTarget }: { notificationTarget: HTMLDivElement | null }) {
   const { days, items, exercises, settings, reload } = useData()
   // Los días archivados siguen disponibles para interpretar sesiones antiguas;
   // solo los activos aparecen como opciones para entrenamientos nuevos.
@@ -87,9 +88,6 @@ export default function Today() {
   const [cycleSets, setCycleSets] = useState<Record<number, number>>({})
   const [confirmFinish, setConfirmFinish] = useState(false)
   const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
-  const [confirmPast, setConfirmPast] = useState<string | null>(null)
-  const [closingPast, setClosingPast] = useState(false)
-  const [pastError, setPastError] = useState('')
   const [budget, setBudgetState] = useState<number | null>(() => readBudget())
   const touched = useRef(false)
   const autoOpened = useRef(false)
@@ -336,31 +334,21 @@ export default function Today() {
     void refresh()
   }
 
-  async function finishPast() {
-    const target = unclosed.find((s) => s.id === confirmPast)
-    if (!target || closingPast) return
-    setClosingPast(true)
-    setPastError('')
-    try {
-      const existing = await supabase.from('sessions').select('id')
-        .eq('date', target.date).eq('day_id', target.dayId).eq('source', 'app').eq('status', 'done').limit(1)
-      if (existing.error || (existing.data ?? []).length > 0) {
-        setPastError('No se pudo confirmar que siga pendiente. No se cambió la sesión.')
-        return
-      }
-      const result = await supabase.from('sessions').update({ status: 'done', ended_at: new Date().toISOString() })
-        .eq('id', target.id).eq('date', target.date).eq('day_id', target.dayId)
-        .eq('source', 'app').eq('status', 'in_progress').select('id')
-      if (result.error || result.data?.length !== 1) {
-        setPastError('No se pudo cerrar la sesión. Inténtalo otra vez.')
-        return
-      }
-      setConfirmPast(null)
-      setUnclosed((previous) => previous.filter((s) => s.id !== target.id))
-      await refresh()
-    } finally {
-      setClosingPast(false)
+  async function finishPast(id: string): Promise<string | null> {
+    const target = unclosed.find((s) => s.id === id)
+    if (!target) return 'Esta sesión ya no aparece como pendiente.'
+    const existing = await supabase.from('sessions').select('id')
+      .eq('date', target.date).eq('day_id', target.dayId).eq('source', 'app').eq('status', 'done').limit(1)
+    if (existing.error || (existing.data ?? []).length > 0) {
+      return 'No se pudo confirmar que siga pendiente. No se cambió la sesión.'
     }
+    const result = await supabase.from('sessions').update({ status: 'done', ended_at: new Date().toISOString() })
+      .eq('id', target.id).eq('date', target.date).eq('day_id', target.dayId)
+      .eq('source', 'app').eq('status', 'in_progress').select('id')
+    if (result.error || result.data?.length !== 1) return 'No se pudo cerrar la sesión. Inténtalo otra vez.'
+    setUnclosed((previous) => previous.filter((s) => s.id !== target.id))
+    void refresh()
+    return null
   }
 
   async function reopen() {
@@ -535,26 +523,10 @@ export default function Today() {
         </section>
       )}
 
-      {unclosed.length > 0 && (
-        <section className="card">
-          <h3>Entrenamientos sin cerrar</h3>
-          <p>Estas sesiones tienen series guardadas. Si ya entrenaste, puedes cerrar la sesión original sin repetirla.</p>
-          {pastError && <p role="alert">{pastError}</p>}
-          {unclosed.map((s) => (
-            <div key={s.id}>
-              <p><strong>{fmtDate(s.date)} · {days.find((d) => d.id === s.dayId)?.name ?? 'Entrenamiento'}</strong> · {s.count} {s.count === 1 ? 'serie guardada' : 'series guardadas'}</p>
-              {confirmPast === s.id ? (
-                <>
-                  <button disabled={closingPast} onClick={() => void finishPast()}>Confirmar que entrené</button>
-                  <button disabled={closingPast} onClick={() => setConfirmPast(null)}>Cancelar</button>
-                </>
-              ) : (
-                <button disabled={closingPast} onClick={() => { setPastError(''); setConfirmPast(s.id) }}>Cerrar esta sesión</button>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
+      {notificationTarget && <WorkoutNotifications mount={notificationTarget}
+        sessions={unclosed.map((s) => ({ ...s, name: days.find((d) => d.id === s.dayId)?.name ?? 'Entrenamiento' }))}
+        onFinish={finishPast}
+      />}
 
       {!session && completed >= 1 && Object.keys(cycleDays).length === 0 && (
         <section className="card last">

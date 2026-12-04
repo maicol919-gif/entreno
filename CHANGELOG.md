@@ -1,5 +1,8 @@
 # Historial de versiones
 
+## 3.39 · 2026-12-04
+- En Hoy, una campana muestra el número de sesiones pendientes. La bandeja se abre al tocarla y cada notificación tiene su propio detalle y confirmación de cierre.
+
 ## 3.38 · 2026-12-04
 - Cambia el color de acento cada lunes del calendario local, independientemente de los ciclos de entrenamiento.
 
