@@ -3,16 +3,18 @@ import { supabase } from '../lib/supabase'
 import { useData } from '../store'
 import { adjustForSoreness, cardioFor, prescribe, toISODate, weekdayOf, type Prescription } from '../lib/plan'
 import { blockFor, itemsForBlock } from '../lib/rotation'
+import { fullVariant } from '../lib/fullRotation'
+import { calendarVariant, canDefer, nextPlanned, orderWorkout, wholeWorkout } from '../lib/workoutFlow'
 import { computeCycles, nextPendingDay, routineOrder, type CycleSession } from '../lib/cycles'
 import { alternatives } from '../lib/alternatives'
 import { readRun } from '../lib/cardioRun'
-import type { Exercise, RoutineItem, Session } from '../types'
+import type { Exercise, RoutineItem, SavedWorkout, Session } from '../types'
 import ExerciseView from './ExerciseView'
 import WorkoutNotifications from './WorkoutNotifications'
 import RoutineCycle from './RoutineCycle'
 import Cardio from './Cardio'
-import { cardioPhase, levelMinutes, type LegContext } from '../lib/treadmill'
-import { LONG_REST_SEC, TIME_OPTIONS, planToTime } from '../lib/timeBudget'
+import { cardioPhase, levelMinutes, MIN_CARDIO_MIN, type LegContext } from '../lib/treadmill'
+import { TIME_OPTIONS } from '../lib/timeBudget'
 import { useRest } from '../rest'
 import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
@@ -45,6 +47,14 @@ const SORENESS_LEVELS: { value: number; label: string; hint: string }[] = [
 ]
 
 const BUDGET_KEY = 'entreno.timeBudget'
+const DEFER_KEY = 'entreno.deferred.'
+function readDeferred(id: string): string[] {
+  try { const x: unknown = JSON.parse(localStorage.getItem(DEFER_KEY + id) ?? '[]'); return Array.isArray(x) ? x.filter((i): i is string => typeof i === 'string') : [] }
+  catch { return [] }
+}
+function writeDeferred(id: string, value: string[]) {
+  try { localStorage.setItem(DEFER_KEY + id, JSON.stringify(value)) } catch { /* estado en memoria */ }
+}
 
 /** Tiempo disponible elegido hoy (se recuerda solo durante el día). */
 function readBudget(): number | null {
@@ -94,6 +104,9 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [startError, setStartError] = useState('')
   const [confirmFinish, setConfirmFinish] = useState(false)
   const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
+  const [grip, setGrip] = useState(false)
+  const [deferred, setDeferred] = useState<string[]>([])
+  const [tick, setTick] = useState(() => Date.now())
   const [budget, setBudgetState] = useState<number | null>(() => readBudget())
   const touched = useRef(false)
   const autoOpened = useRef(false)
@@ -239,10 +252,22 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     void refresh()
   }, [refresh, openItem, openCardio, dayId])
 
-  const block = blockFor(week)
-  const dayItems = itemsForBlock(items, exercises, block).filter((i) => i.day_id === dayId && i.start_week <= week).sort((a, b) => a.position - b.position)
+  const snapshot = session?.workout_plan?.version === 1 ? session.workout_plan : null
+  const variant = snapshot?.variant ?? calendarVariant(session?.date ?? today)
+  const visibleWeek = snapshot?.week ?? week
+  const eligible = items.filter(i => i.day_id === dayId && i.start_week <= visibleWeek)
+  const rotated = fullVariant(eligible, exercises, variant)
+  const dayItems = snapshot?.items ?? (session ? itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position) : orderWorkout(rotated.items, exById))
   const dayExerciseKey = dayItems.map((i) => i.exercise_id).join(',')
   const sessionId = session?.id ?? null
+  useEffect(() => {
+    setDeferred(sessionId ? readDeferred(sessionId) : [])
+    if (!sessionId) return
+    setTick(Date.now())
+    const timer = window.setInterval(() => setTick(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [sessionId])
+  function updateDeferred(id: string, value: string[]) { setDeferred(value); writeDeferred(id, value) }
 
   // ejercicios que incomodaron la última vez que se hicieron (y no se han vuelto a hacer sin marca)
   useEffect(() => {
@@ -291,12 +316,16 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
   const starting = useRef(false)
   async function start() {
-    if (!dayId || starting.current) return
+    if (!dayId || starting.current || timePlan.overBudget || !dayItems.length) return
     starting.current = true
     setStartingSession(true)
     setStartError('')
     try {
-      const { data, error } = await supabase.from('sessions').insert({ date: today, day_id: dayId }).select('*').single()
+      const workout_plan: SavedWorkout = { version: 1, variant, items: activeItems.map(i => {
+        const rx = rxFor(i, exById.get(i.exercise_id)!)
+        return { ...i, sets:rx.sets, rep_min:rx.repMin, rep_max:rx.repMax, rir_target:rx.rirTarget }
+      }), maxMinutes:budget, cardioMinutes:timePlan.cardio, cardioOptional:cardio?.optional ?? true, restSeconds:settings.rest_seconds, week }
+      const { data, error } = await supabase.from('sessions').insert({ date: today, day_id: dayId, workout_plan }).select('*').single()
       if (error?.code === '23505') {
         await refresh()
         controls.current?.close()
@@ -382,7 +411,11 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     setOpenItem(null)
   }
 
-  const cardio = day ? cardioFor(day.weekday, week) : null
+  const cardioBase = day ? cardioFor(day.weekday, visibleWeek) : null
+  const cardio = cardioBase && snapshot ? {...cardioBase, optional:snapshot.cardioOptional} : cardioBase
+  const startedAt = session?.started_at ? Date.parse(session.started_at) : NaN
+  const remainingMs = snapshot?.maxMinutes != null && Number.isFinite(startedAt) ? Math.max(0, startedAt + snapshot.maxMinutes * 60000 - tick) : null
+  const remaining = remainingMs == null ? null : Math.ceil(remainingMs / 60000)
 
   function baseRx(item: RoutineItem, ex: Exercise): Prescription {
     const p = prescribe(item, ex.muscle_primary, week)
@@ -390,25 +423,29 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     return p
   }
 
-  // tiempo disponible (incluye el cardio): se recortan series y ejercicios de lo menos importante a lo más importante
-  const cardioEstimate = cardio && !cardio.optional ? levelMinutes('media', cardioPhase(week).phase) : 0
-  const timePlan = planToTime(
-    dayItems.flatMap((item) => {
-      const ex = exById.get(item.exercise_id)
-      return ex ? [{ id: item.id, sets: baseRx(item, ex).sets, position: item.position, essential: ex.muscle_primary === 'Abdomen', minSets: ex.muscle_primary === 'Abdomen' ? 1 : undefined }] : []
-    }),
-    budget,
-    cardioEstimate,
-    { restSec: settings.rest_seconds, isLegDay: !!day?.name.startsWith('Pierna'), cardioOptional: cardio?.optional ?? true },
-  )
+
+  const plannedCardio = snapshot?.cardioMinutes ?? (cardio ? levelMinutes(cardio.optional ? 'suave' : 'media', cardioPhase(visibleWeek).phase) : 0)
+  const timePlan = wholeWorkout(dayItems.flatMap(item => {
+    const ex = exById.get(item.exercise_id)
+    if (!ex) return []
+    const group = ex.muscle_primary === 'Abdomen' ? 'core' : ex.muscle_primary === 'Antebrazo' ? 'grip' : 'strength'
+    return [{ id:item.id, sets:snapshot ? item.sets : baseRx(item,ex).sets, group, restSeconds: ex.rest_seconds ?? undefined }]
+  }), session ? null : budget, plannedCardio, snapshot?.restSeconds ?? settings.rest_seconds, !!session || grip)
   function rxFor(item: RoutineItem, ex: Exercise): Prescription {
-    const p = baseRx(item, ex)
-    if (budget != null) p.sets = timePlan.sets[item.id] ?? p.sets
-    return p
+    if (snapshot) return { sets:item.sets, repMin:item.rep_min, repMax:item.rep_max, rirTarget:item.rir_target, label:null }
+    return { ...baseRx(item, ex), sets: timePlan.sets[item.id] ?? item.sets }
   }
-  const activeItems = dayItems.filter((i) => (timePlan.sets[i.id] ?? 1) > 0)
-  const skippedItems = dayItems.filter((i) => (timePlan.sets[i.id] ?? 1) === 0)
-  const totalSets = activeItems.reduce((a, i) => a + (timePlan.sets[i.id] ?? 0), 0)
+  const activeItems = dayItems.filter(i => (timePlan.sets[i.id] ?? 0) > 0)
+  const skippedItems = dayItems.filter(i => (timePlan.sets[i.id] ?? 0) === 0 && exById.get(i.exercise_id)?.muscle_primary !== 'Antebrazo')
+  const totalSets = activeItems.reduce((sum,i) => sum+(timePlan.sets[i.id]??0),0)
+  const completeIds = new Set(activeItems.filter(i=>(doneCount[i.exercise_id]??0)>=rxFor(i,exById.get(i.exercise_id)!).sets).map(i=>i.id))
+  const deferredSet = new Set(deferred)
+  const postponed = activeItems.filter(i=>deferredSet.has(i.id) && !completeIds.has(i.id))
+  function openWorkoutItem(i: RoutineItem) {
+    if (sessionId && deferredSet.has(i.id)) updateDeferred(sessionId, deferred.filter(id=>id!==i.id))
+    window.scrollTo({top:0})
+    setOpenItem(i)
+  }
   function setBudget(m: number | null) {
     writeBudget(m)
     setBudgetState(m)
@@ -424,13 +461,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     })
     .filter((x): x is { name: string; done: number; sets: number } => x != null && x.done < x.sets)
   const cardioMissing = !!cardio && cardioMin === 0
-  const askFinish = () => (missing.length === 0 && !(cardioMissing && !cardio?.optional) ? void finish() : setConfirmFinish(true))
+  const askFinish = () => (missing.length === 0 && !(cardioMissing && !cardio?.optional && (remainingMs == null || Math.floor(remainingMs / 60000) >= MIN_CARDIO_MIN)) ? void finish() : setConfirmFinish(true))
 
   if (openItem && session) {
     const ex = exById.get(openItem.exercise_id)
     if (!ex) return null
-    const idx = activeItems.findIndex((i) => i.id === openItem.id)
-    const nextItem = idx >= 0 ? activeItems[idx + 1] ?? null : null
+    const nextItem = nextPlanned(activeItems, completeIds, deferredSet, openItem)
+    const waiting = postponed.find(i=>i.id!==openItem.id)
+    const canMove = !!nextItem && canDefer(session.status === 'in_progress', doneCount[ex.id] ?? 0, true)
     const nextEx = nextItem ? exById.get(nextItem.exercise_id) : null
     const flag = flags[ex.id] ?? null
     return (
@@ -439,28 +477,32 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         exercise={ex}
         sessionId={session.id}
         rx={rxFor(openItem, ex)}
-        restSeconds={budget != null && timePlan.longRest.includes(openItem.id) ? LONG_REST_SEC : settings.rest_seconds}
-        warmup={budget != null ? timePlan.warmup[openItem.id] ?? 0 : 0}
+        restSeconds={Math.max(snapshot?.restSeconds ?? settings.rest_seconds, ex.rest_seconds ?? 0)}
+        remainingMinutes={remaining}
+        onDefer={canMove ? () => { if (!nextItem) return; updateDeferred(session.id, [...new Set([...deferred,openItem.id])]); openWorkoutItem(nextItem) } : undefined}
+        plannedExerciseIds={activeItems.map(i=>i.exercise_id)}
+        postponed={waiting ? { name:exById.get(waiting.exercise_id)?.name ?? '', onResume:()=>openWorkoutItem(waiting) } : undefined}
+        warmup={openItem.id===activeItems[0]?.id ? 1 : 0}
         onBack={() => setOpenItem(null)}
-        nextName={nextEx?.name ?? (cardio ? 'Cardio en cinta' : null)}
+        nextName={nextEx?.name ?? (!waiting && cardio && cardioMin === 0 ? 'Cardio en cinta' : null)}
         onNext={() => {
           window.scrollTo({ top: 0 })
-          if (nextItem) setOpenItem(nextItem)
+          if (nextItem) openWorkoutItem(nextItem)
           else {
             setOpenItem(null)
-            setOpenCardio(true)
+            if (!waiting && cardio && cardioMin === 0) setOpenCardio(true)
           }
         }}
         flag={flag}
         alts={flag ? alternatives(ex, exercises, dayItems.map((i) => i.exercise_id), flag.reason) : []}
-        onReplace={(id) => void replaceExercise(openItem, id)}
+        onReplace={(id) => { if (!snapshot) { void replaceExercise(openItem,id); return }; const update = {...snapshot, items:snapshot.items.map(i=>i.id===openItem.id?{...i,exercise_id:id,rep_min:exById.get(id)?.rep_min ?? i.rep_min,rep_max:exById.get(id)?.rep_max ?? i.rep_max}:i)}; if ((doneCount[ex.id]??0)>0 || snapshot.items.some(i=>i.exercise_id===id)) return; void supabase.from('sessions').update({workout_plan:update}).eq('id',session.id).eq('status','in_progress').then(({error})=>{ if (!error) { setSession({...session,workout_plan:update}); setOpenItem(null) } }) }}
         onMissing={() => markMissing(ex)}
       />
     )
   }
 
   if (openCardio && session && cardio) {
-    return <Cardio plan={cardio} sessionId={session.id} sessionDate={session.date} legCtx={legCtx} week={week} extraMin={budget != null ? timePlan.extraCardioMin : 0} onBack={() => setOpenCardio(false)} />
+    return <Cardio plan={cardio} sessionId={session.id} sessionDate={session.date} legCtx={legCtx} week={visibleWeek} maxMinutes={remainingMs == null ? null : Math.floor(remainingMs / 60000)} plannedMinutes={plannedCardio} recordedMinutes={cardioMin} onBack={() => setOpenCardio(false)} />
   }
 
   if (loading) return <div className="screen"><p>Cargando…</p></div>
@@ -474,8 +516,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
           <span className="eyebrow"><i /> {session?.status === 'done' ? 'Entreno completado' : session ? 'Sesión en marcha' : touched.current && day ? 'Rutina elegida' : day ? 'Sugerencia de hoy' : 'Descanso'} · {dateLabel}</span>
           <h1>{day?.name ?? 'Día de recuperación'}</h1>
           {day && !session && <>
-            <p className="hoy-metrics"><strong>{totalSets} series</strong><strong>≈ {timePlan.cardioMin > 0 ? timePlan.totalMin + ' min en total' : timePlan.strengthMin + ' min de fuerza'}</strong></p>
-            {cardio && <p className="hoy-cardio-note">{cardio.optional ? (timePlan.cardioMin > 0 ? 'Incluye cardio opcional' : 'Cardio suave opcional, aparte') : 'Incluye cardio'}</p>}
+            <p className="hoy-metrics"><strong>{totalSets} series</strong><strong>≈ {timePlan.totalMin} min en total</strong></p>
+            {cardio && <p className="hoy-cardio-note">Variante {variant} · Incluye cardio{cardio.optional ? ' opcional' : ''}</p>}
           </>}
           {!day && <p>Descansa o elige una rutina si te apetece entrenar.</p>}
           <div className="hoy-hero-actions">
@@ -508,18 +550,18 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
           </ul>
           <button type="button" className="link hoy-rest-choice" onClick={() => chooseRoutine(null)}>Elegir descanso</button>
         </> : <>
-          <p className="muted">Es un límite, no una meta.</p>
+
           <div className="timechips" aria-label="Límite de tiempo">
-            {TIME_OPTIONS.map((m) => <button key={m} type="button" className={'levelchip ' + (budget === m ? 'on' : '')} aria-pressed={budget === m} disabled={startingSession} onClick={() => setBudget(m)}>{m} min</button>)}
+            {[45, ...TIME_OPTIONS].map((m) => <button key={m} type="button" className={'levelchip ' + (budget === m ? 'on' : '')} aria-pressed={budget === m} disabled={startingSession} onClick={() => setBudget(m)}>{m} min</button>)}
             <button type="button" className={'levelchip ' + (budget == null ? 'on' : '')} aria-pressed={budget == null} disabled={startingSession} onClick={() => setBudget(null)}>Sin límite</button>
           </div>
           <div className="notification-actions" aria-live="polite">
-            {timePlan.overBudget && <p className="fixed">Incluso con el ajuste, el plan supera tu límite.</p>}
-            {timePlan.trimmed && <p className="muted">El plan se ha recortado al tiempo elegido.</p>}
+            <dl className="whole-time"><dt>Calentamiento</dt><dd>{timePlan.warmup} min</dd><dt>Fuerza · con descansos</dt><dd>{timePlan.strength} min</dd>{timePlan.core > 0 && <><dt>Core</dt><dd>{timePlan.core} min</dd></>}{dayItems.some(i=>exById.get(i.exercise_id)?.muscle_primary==='Antebrazo') && <><dt><label><input type="checkbox" checked={grip} onChange={(e)=>setGrip(e.target.checked)} /> Agarre · opcional</label></dt><dd>{timePlan.grip} min</dd></>}{cardio && <><dt>Cardio · al final</dt><dd>{timePlan.cardio + timePlan.transition} min</dd></>}<dt><strong>Total estimado</strong></dt><dd><strong>{timePlan.totalMin} min</strong></dd></dl>
+            {timePlan.overBudget && <p className="fixed">Elige más tiempo para que quepa el plan.</p>}
+            {rotated.unavailable.length > 0 && <p className="muted">Sin variante disponible: {rotated.unavailable.join(', ')}.</p>}
             {skippedItems.length > 0 && <p className="muted">Se omite por tiempo: {skippedItems.map((item) => exById.get(item.exercise_id)?.name).filter(Boolean).join(', ')}.</p>}
-            {timePlan.extras.length > 0 && <ul className="muted">{timePlan.extras.map((extra) => <li key={extra}>{extra}</li>)}</ul>}
             {startError && <p className="err" role="alert">{startError}</p>}
-            <button type="button" className="primary" disabled={!day || startingSession} onClick={() => void start()}>
+            <button type="button" className="primary" disabled={!day || !activeItems.length || timePlan.overBudget || startingSession} onClick={() => void start()}>
               {startingSession ? 'Iniciando…' : day && cycleOrder.includes(day.weekday) ? 'Repetir rutina' : 'Empezar sesión'}
             </button>
           </div>
@@ -583,14 +625,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
             const rx = rxFor(item, ex)
             const done = doneCount[ex.id] ?? 0
             return (
-              <button key={item.id} className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => setOpenItem(item)}>
+              <button key={item.id} className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => openWorkoutItem(item)}>
                 <span>
                   <strong>{ex.name}</strong>
                   <small>
                     {rx.sets} × {rx.repMin}-{rx.repMax} · RIR {rx.rirTarget}
                     {rx.label ? ` · ${rx.label}` : ''}
                     {!ex.available ? ' · no disponible' : ''}
-                    {flags[ex.id] ? ' · ⚠ te incomodó la última vez' : ''}
+                    {flags[ex.id] ? ' · ⚠ te incomodó la última vez' : ''}{deferredSet.has(item.id) ? ' · Pendiente' : ''}
                   </small>
                 </span>
                 <span className="count">{done}/{rx.sets}</span>

@@ -12,12 +12,13 @@ interface Props {
   sessionDate: string
   onBack: () => void
   onSaved: () => void
+  maxMinutes?: number | null
 }
 
 /** Cardio en una máquina que no es la cinta: se registra por minutos y esfuerzo, sin velocidades. */
-export default function OtherMachine({ sessionId, sessionDate, onBack, onSaved }: Props) {
+export default function OtherMachine({ sessionId, sessionDate, onBack, onSaved, maxMinutes = null }: Props) {
   const [machine, setMachine] = useState<string | null>(null)
-  const [minutes, setMinutes] = useState<number>(20)
+  const [minutes, setMinutes] = useState<number>(()=>Math.min(20,maxMinutes ?? 20))
   const [speech, setSpeech] = useState<Speech | null>(null)
   const [effort, setEffort] = useState<number | null>(null)
   const [discomfort, setDiscomfort] = useState(false)
@@ -27,17 +28,20 @@ export default function OtherMachine({ sessionId, sessionDate, onBack, onSaved }
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState(false)
   const savingRef = useRef(false)
+  const saveId = useRef<string | null>(null)
 
   async function save() {
     if (savingRef.current || done) return
+    if (minutes < 1 || (maxMinutes != null && minutes > maxMinutes)) return setErr('Esta duración no cabe en el tiempo restante.')
     if (!machine) return setErr('Elige la máquina.')
     if (!speech) return setErr('Elige cómo fue el test de habla.')
     if (discomfort && !severity) return setErr('Indica qué tan fuerte fue la molestia.')
     savingRef.current = true
     setSaving(true)
     setErr(null)
+    saveId.current ??= crypto.randomUUID()
     const { error } = await supabase.from('cardio_logs').insert({
-      session_id: sessionId,
+      id:saveId.current, protocol:{save_id:saveId.current}, session_id: sessionId,
       date: sessionDate,
       kind: 'otra',
       machine,
@@ -75,7 +79,7 @@ export default function OtherMachine({ sessionId, sessionDate, onBack, onSaved }
         </div>
         <h3>¿Cuántos minutos?</h3>
         <div className="levels">
-          {MINUTE_OPTIONS.map((m) => (
+          {MINUTE_OPTIONS.filter(m=>maxMinutes==null || m<=maxMinutes).map((m) => (
             <button key={m} className={`levelchip ${minutes === m ? 'on' : ''}`} onClick={() => setMinutes(m)}>
               <strong>{m} min</strong>
             </button>
@@ -83,7 +87,7 @@ export default function OtherMachine({ sessionId, sessionDate, onBack, onSaved }
         </div>
         <label>
           Otro tiempo (min)
-          <input type="number" min={1} max={120} value={minutes} onChange={(e) => setMinutes(Math.max(1, Math.min(120, Number(e.target.value) || 1)))} />
+          <input type="number" min={1} max={maxMinutes ?? 120} value={minutes} onChange={(e) => setMinutes(Math.max(1, Math.min(maxMinutes ?? 120, Number(e.target.value) || 1)))} />
         </label>
       </section>
 

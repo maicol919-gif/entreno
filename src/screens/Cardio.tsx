@@ -115,14 +115,18 @@ interface Props {
   sessionDate: string
   legCtx: LegContext
   week: number
+  maxMinutes?: number | null
+  recordedMinutes?: number
+  plannedMinutes?: number
   onBack: () => void
 }
 
-export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, extraMin = 0, onBack }: Props) {
+export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, extraMin = 0, maxMinutes = null, recordedMinutes = 0, plannedMinutes, onBack }: Props) {
   const { clear: clearRest } = useRest()
-  const saved = useRef(readRun())
+  const saved = useRef((() => { const r = readRun(); if (!r || r.sessionId !== sessionId) return null; if (!r.saveId) { r.saveId = crypto.randomUUID(); writeRun(r) }; return r })())
   const [logs, setLogs] = useState<LogRow[] | null>(null)
   const [other, setOther] = useState(false)
+  const [another,setAnother] = useState(false)
   const [route, setRoute] = useState<'choose' | 'guided' | 'custom'>(() => saved.current?.mode === 'custom' ? 'custom' : 'choose')
   const [personalMinutes, setPersonalMinutes] = useState(30)
   const [useExtra, setUseExtra] = useState(true)
@@ -193,8 +197,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const reduced = run?.reduced ?? (feel === 'cargadas' && level === 'suave')
   const cfg: IntervalConfig = run?.cfg ?? { ...nextHard.config, mediumSpeed: nextMed.mediumSpeed }
   const ph = run?.phase ?? phaseEff
-  const minutesEff = run ? (run.minutes ?? null) : minutesAvail
-  const extraEff = run ? run.extraMin ?? 0 : useExtra && minutesAvail == null && extraMin >= 5 ? extraMin : 0
+  const minutesEff = run ? (run.minutes ?? null) : maxMinutes == null ? minutesAvail : Math.min(Math.max(MIN_CARDIO_MIN,maxMinutes), minutesAvail ?? plannedMinutes ?? Infinity)
+  const extraEff = run ? run.extraMin ?? 0 : useExtra && maxMinutes == null && minutesAvail == null && extraMin >= 5 ? extraMin : 0
   const fullSec = useMemo(() => (level ? totalSecondsFull(buildSessionFull(level, ph, cfg, reduced, null)) : 0), [level, ph, cfg, reduced])
   const isShort = minutesEff != null && minutesEff * 60 < fullSec
   const segs: Segment[] = useMemo(() => {
@@ -275,21 +279,22 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   }
 
   function begin() {
-    if (!feel || !level) return
+    if (!feel || !level || (maxMinutes != null && (maxMinutes < MIN_CARDIO_MIN || total > maxMinutes * 60))) return
     clearRest()
     lastIndex.current = -1
-    const r: Run = { start: Date.now(), sessionId, sessionDate, level, phase: phaseEff, cfg, reduced, feel, match, minutes: isShort ? minutesEff : null, extraMin: extraEff }
+    const r: Run = { start: Date.now(), saveId: crypto.randomUUID(), sessionId, sessionDate, level, phase: phaseEff, cfg, reduced, feel, match, minutes: isShort ? minutesEff : null, extraMin: extraEff }
     setNow(r.start)
     setRun(r)
     writeRun(r)
   }
 
   function beginPersonalProtocol() {
+    if (maxMinutes != null && personalMinutes > maxMinutes) return
     const reducedPersonal = feel === 'cargadas'
     clearRest()
     lastIndex.current = -1
     const r: Run = {
-      start: Date.now(), mode: 'custom', protocolTitle: `Caminata inclinada · ${personalMinutes} min`,
+      start: Date.now(), saveId: crypto.randomUUID(), mode: 'custom', protocolTitle: `Caminata inclinada · ${personalMinutes} min`,
       customSegments: personalProtocolFor(personalMinutes, reducedPersonal), sessionDate, level: 'suave', phase: 0, cfg, reduced: reducedPersonal,
       sessionId, feel, match,
     }
@@ -340,8 +345,11 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           ? { mediumSpeed: run.cfg.mediumSpeed, phase: run.phase }
           : { phase: run.phase }
     if (run.mode !== 'custom' && run.minutes != null) Object.assign(protocol, { short: true, minutes: run.minutes })
+    const saveId = run.saveId ?? crypto.randomUUID()
+    if (!run.saveId) { run.saveId=saveId; writeRun(run) }
+    Object.assign(protocol, {save_id:saveId})
     const { error } = await supabase.from('cardio_logs').insert({
-      session_id: run.sessionId,
+      id:saveId, session_id: run.sessionId,
       date: run.sessionDate ?? sessionDate,
       kind: run.mode === 'custom' ? 'otra' : kindOf(run.level),
       machine: 'Trotadora',
@@ -366,6 +374,9 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     setDone(true)
     window.setTimeout(onBack, 700)
   }
+
+  if (!run && recordedMinutes > 0 && !another) return <div className="screen"><button className="link back" onClick={onBack}>← Sesión</button><section className="card"><h2>Cardio registrado</h2><p>{Math.round(recordedMinutes)} min · Ya cuenta para tu objetivo.</p>{(maxMinutes == null || maxMinutes>=MIN_CARDIO_MIN) && <button className="link" onClick={()=>setAnother(true)}>Registrar otro</button>}</section></div>
+  if (!run && maxMinutes != null && maxMinutes < MIN_CARDIO_MIN) return <div className="screen"><button className="link back" onClick={onBack}>← Sesión</button><h2>Cardio</h2><p>No queda tiempo para un bloque de cardio dentro del límite elegido.</p></div>
 
   // ───────── ejecución guiada ─────────
   if (run && phase === 'plan' && pos) {
@@ -500,7 +511,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     )
   }
 
-  if (other) return <OtherMachine sessionId={sessionId} sessionDate={sessionDate} onBack={() => setOther(false)} onSaved={onBack} />
+  if (other) return <OtherMachine sessionId={sessionId} sessionDate={sessionDate} onBack={() => setOther(false)} onSaved={onBack} maxMinutes={maxMinutes} />
 
   if (route === 'choose') return (
     <div className="screen cardio-hub">
@@ -514,7 +525,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           <span><strong>Resistencia para fútbol</strong><small>Plan progresivo en cinta: bloques medidos por esfuerzo y prueba del habla.</small></span>
           <b aria-hidden="true">›</b>
         </button>
-        <button className="cardio-route" onClick={() => setRoute('custom')}>
+        <button className="cardio-route" onClick={() => setRoute('custom')} disabled={maxMinutes != null && maxMinutes<30}>
           <span className="route-icon personal">30′</span>
           <span><strong>Mi caminata inclinada</strong><small>Tu protocolo personal de 30–45 min. Tiene un pico exigente de 14 %; no es una zona especial de quema de grasa.</small></span>
           <b aria-hidden="true">›</b>
@@ -553,7 +564,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         <section className="card">
           <h3>Duración</h3>
           <div className="timechips cardio-duration-options">
-            {PERSONAL_DURATION_OPTIONS.map((minutes) => (
+            {PERSONAL_DURATION_OPTIONS.filter(m=>maxMinutes==null||m<=maxMinutes).map((minutes) => (
               <button key={minutes} className={`levelchip ${personalMinutes === minutes ? 'on' : ''}`} onClick={() => setPersonalMinutes(minutes)}>
                 <strong>{minutes} min</strong>
               </button>
@@ -573,7 +584,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           {feel === 'cargadas'
             ? <p className="muted">Versión suave: velocidad máxima 5 km/h e inclinación máxima 2 %. Si la pesadez cambia tu forma de caminar o aparece dolor/inestabilidad, omite la cinta.</p>
             : <p className="fixed">El pico llega al 14 %: será un esfuerzo alto para las piernas. Si aparece dolor o inestabilidad, detén el tramo.</p>}
-          <button className="primary" onClick={beginPersonalProtocol}>Empezar caminata · {personalMinutes} min</button>
+          <button className="primary" onClick={beginPersonalProtocol} disabled={maxMinutes != null && personalMinutes > maxMinutes}>Empezar caminata · {personalMinutes} min</button>
         </section>
         </>}
       </div>
@@ -633,7 +644,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             </div>
           )}
 
-          <section className="card">
+          {maxMinutes != null ? <p className="muted">{minutesEff} min dentro de tu entreno.</p> : <section className="card">
             <h3>¿Cuánto tiempo tienes para el cardio?</h3>
             <div className="timechips">
               {[MIN_CARDIO_MIN, 15, 20, 25, 30, 40].filter((m) => m * 60 < fullSec).map((m) => (
@@ -651,7 +662,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
               )}
             </div>
             {isShort && <p className="muted">Versión corta: mismo calentamiento y enfriamiento, menos bloques y a las velocidades más altas del nivel. Cuenta como cardio hecho; para subir la exigencia se usa tu última sesión completa.</p>}
-          </section>
+          </section>}
 
           <div className="levels">
             {(['dura', 'media', 'suave'] as Level[]).map((l) => (
@@ -704,7 +715,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
                 )
               })}
             </ol>
-            <button className="primary" onClick={begin} disabled={logs === null}>Empezar guiado</button>
+            <button className="primary" onClick={begin} disabled={logs === null || (maxMinutes != null && (maxMinutes < MIN_CARDIO_MIN || total > maxMinutes * 60))}>Empezar guiado</button>
             <p className="muted center-text">Parpadea y suena en cada cambio de tramo. Mantiene la pantalla encendida. Si la página se recarga, el cardio sigue contando y se reabre solo.</p>
           </section>
         </>

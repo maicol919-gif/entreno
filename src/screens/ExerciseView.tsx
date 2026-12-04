@@ -6,7 +6,8 @@ import { suggest, type Suggestion } from '../lib/progression'
 import type { Prescription } from '../lib/plan'
 import { GUIDES, VIDEOS, videoSearchUrl } from '../data/guides'
 import { useData } from '../store'
-import { SIMILAR } from '../data/similar'
+import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
+import { knownVariantCandidates } from '../lib/fullRotation'
 import type { Exercise, PastSession, SetRow } from '../types'
 
 const LOAD_LABEL: Record<Exercise['load_type'], string> = {
@@ -15,6 +16,7 @@ const LOAD_LABEL: Record<Exercise['load_type'], string> = {
   per_hand: 'kg por mano',
   plates_per_side_plus_bar: 'kg de discos por lado',
   assistance: 'kg de AYUDA',
+  bodyweight: 'peso corporal',
 }
 
 const inflight = new Map<string, Promise<SetRow[]>>()
@@ -45,6 +47,10 @@ interface Props {
   /** series de aproximación sugeridas antes de la primera serie de trabajo (no se registran) */
   warmup?: number
   onBack: () => void
+  onDefer?: () => void
+  plannedExerciseIds?: string[]
+  postponed?: {name:string; onResume:()=>void}
+  remainingMinutes?: number | null
   /** nombre del siguiente ejercicio del día (null si es el último) */
   nextName: string | null
   onNext: () => void
@@ -59,7 +65,7 @@ interface Props {
 
 const STAR_TEXT = ['No me gustó nada', 'Casi no me gustó', 'Normal', 'Me gustó', 'Me encantó']
 
-export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, alts, onReplace, onMissing }: Props) {
+export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, alts, onReplace, onMissing, onDefer, postponed, remainingMinutes, plannedExerciseIds }: Props) {
   const [missingAlts, setMissingAlts] = useState<Exercise[] | null>(null)
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [loadDrafts, setLoadDrafts] = useState<Record<string, string>>({})
@@ -80,7 +86,10 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const { exercises: allExercises } = useData()
   const [rating, setRating] = useState<number | null>(null)
   const [avg, setAvg] = useState<{ avg: number; n: number } | null>(null)
-  const [ref, setRef] = useState<{ name: string; last: PastSession } | null>(null)
+  const [ref, setRef] = useState<ReturnType<typeof startingLoad>>(null)
+  const [referenceReady,setReferenceReady] = useState(false)
+  const [knownVariant,setKnownVariant] = useState<Exercise | null>(null)
+  const excludedKey=(plannedExerciseIds??[]).join(',')
   const videoId = VIDEOS[exercise.name]
   const guide = GUIDES[exercise.name]
   const hasInteractiveDemo = exercise.name === 'Jalón al pecho'
@@ -229,18 +238,27 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       const { data } = await supabase.from('session_exercise_notes').select('rating').eq('exercise_id', exercise.id).not('rating', 'is', null)
       const rs = (data ?? []).map((r) => Number(r.rating))
       if (!cancelled) setAvg(rs.length ? { avg: rs.reduce((a, b) => a + b, 0) / rs.length, n: rs.length } : null)
-      const simName = SIMILAR[exercise.name]
-      const sim = simName ? allExercises.find((e) => e.name === simName) : undefined
-      if (sim) {
-        const p = await loadPast(sim.id)
-        if (!cancelled) setRef(p[0] ? { name: sim.name, last: p[0] } : null)
+      const history = await Promise.all(comparableCandidates(exercise,allExercises).map(async source=>({source, last:(await loadPast(source.id).catch(()=>[]))[0]})))
+      const estimate=startingLoad(exercise,history.filter(h=>!!h.last),rx.repMin)
+      if (!cancelled) setRef(estimate)
+      if (!estimate && plannedExerciseIds) {
+        const candidates=knownVariantCandidates(exercise,allExercises,excludedKey.split(','))
+        const known=await Promise.all(candidates.map(async (candidate)=>({candidate,past:(await loadPast(candidate.id).catch(()=>[]))[0]})))
+        if (!cancelled) setKnownVariant(known.sort((a,b)=>(b.past?.date??'').localeCompare(a.past?.date??'')).find(row=>row.past)?.candidate??null)
       }
+      if (!cancelled) setReferenceReady(true)
     })()
     return () => {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id])
+  }, [exercise.id, allExercises, rx.repMin, excludedKey])
+
+  function useReference() {
+    if (!ref || !sets) return
+    setLoadDrafts({})
+    for (const row of sets) if (!row.done) patch(row.id,{load_kg:ref.kg},true)
+  }
 
   async function saveRating(n: number | null) {
     setRating(n)
@@ -283,6 +301,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   return (
     <div className="screen">
       <button className="link back" onClick={onBack}>← Sesión</button>
+      {remainingMinutes != null && <span className="workout-time-left">{remainingMinutes} min restantes</span>}
       <h2>{exercise.name}</h2>
       <p className="muted">
         {exercise.muscle_primary} · {rx.sets} × {rx.repMin}-{rx.repMax} · RIR {rx.rirTarget}
@@ -414,11 +433,16 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
             <div className="target-chips" aria-label="Series objetivo">{sugg.targets.map((t, i) => <span className="target-chip" key={i}><small>S{i + 1}</small><strong>{t.reps} <small>reps</small></strong><b>{t.load_kg ?? '–'} <small>kg</small></b></span>)}</div>
           )}
           {sugg.kind !== 'new' && <button className="goal-apply" onClick={useSuggestion}>Aplicar a series sin marcar</button>}
-          {sugg.kind === 'new' && ref && (
-            <p className="muted">
-              Referencia: en {ref.name} hiciste {fmtSets(ref.last.sets)} ({fmtDate(ref.last.date)}). Cada máquina carga distinto: empieza un 20-30 % más ligero con 3 repeticiones en reserva y ajusta en la primera serie.
-            </p>
-          )}
+
+          {sugg.kind === 'new' && ref && <>
+            <div className="workout-reference">
+              <small>Peso inicial orientativo</small><strong>{ref.kg} {LOAD_LABEL[exercise.load_type]}</strong>
+              <span>{ref.source} · {ref.sample.load_kg} {LOAD_LABEL[exercise.load_type]} × {ref.sample.reps} · {fmtDate(ref.date)}</span>
+            </div>
+            <button type="button" className="goal-apply" disabled={!sets?.some(r=>!r.done)} onClick={useReference}>Usar {ref.kg} {LOAD_LABEL[exercise.load_type]}</button>
+          </>}
+          {sugg.kind === 'new' && !ref && referenceReady && exercise.load_type !== 'bodyweight' && <><p className="muted">Sin un peso comparable en tu historial.</p>{knownVariant && sets && sets.every(r=>!r.done) && <button className="goal-apply" onClick={()=>onReplace(knownVariant.id)}>Elegir {knownVariant.name}</button>}</>}
+
         </section>
       )}
 
@@ -444,6 +468,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
             <button className="link" onClick={() => removeSet(sets[sets.length - 1])}>Quitar última</button>
           )}
         </div>
+        {onDefer && canDefer(sets != null,sets?.filter(r=>r.done).length ?? 0,true) && <button type="button" className="link workout-secondary" onClick={onDefer}>◷ Más tarde</button>}
       </section>
 
       <section className="card">
@@ -457,11 +482,12 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <button className="link" onClick={() => { if (window.confirm('¿Marcar "' + exercise.name + '" como no disponible en tu gimnasio?')) void onMissing().then(setMissingAlts) }}>No hay esta máquina</button>
       </section>
 
+      {allDone && postponed && <div className="card workout-postponed"><span><small>Pendiente · Serie 1</small><strong>{postponed.name}</strong></span><button type="button" className="workout-resume" onClick={postponed.onResume}>Retomar</button></div>}
       <button
-        className={allDone ? 'primary next' : 'next'}
+        className={allDone && postponed ? 'link workout-secondary' : allDone ? 'primary next' : 'next'}
         onClick={() => (nextName ? onNext() : onBack())}
       >
-        {nextName ? `Siguiente: ${nextName} →` : 'Último ejercicio: volver a la sesión ✓'}
+        {allDone && postponed ? 'Continuar ›' : nextName ? 'Siguiente: ' + nextName + ' →' : 'Volver a la sesión ✓'}
       </button>
       {!allDone && sets && sets.length > 0 && <p className="muted center-text">Aún tienes series sin marcar.</p>}
 

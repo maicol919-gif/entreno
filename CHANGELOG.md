@@ -1,3 +1,10 @@
+## 3.41 · Flujo completo de entrenamiento
+
+- Rutinas A/B semanales, orden por prioridad e intercalado cuando no hay solapamiento.
+- Tiempo total con descansos, core, agarre opcional y cardio al final.
+- Peso orientativo con referencia comparable y «Más tarde» solo antes de la primera serie.
+- Guardado de cardio por identificador estable, sin duplicados al reintentar.
+
 # Historial de versiones
 
 ## 3.40 · 2026-12-04

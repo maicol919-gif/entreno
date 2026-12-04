@@ -1,0 +1,84 @@
+
+import type { Exercise, RoutineItem } from '../types'
+
+const replacement: Record<string,string> = {
+  "Press de pecho máquina horizontal": "Press plano con mancuernas",
+  "Press banca inclinado mancuernas": "Press inclinado con mancuernas agarre neutro",
+  "Press inclinado Smith": "Press banca inclinado mancuernas",
+  "Fondos libres": "Press cerrado con mancuernas",
+  "Remo unilateral máquina": "Remo sentado polea agarre neutro",
+  "Remo unilateral banco en polea": "Remo sentado a dos manos en polea baja",
+  "Remo pecho en banco mancuernas": "Remo a una mano con mancuerna",
+  "Jalón al pecho": "Jalón al pecho agarre neutro",
+  "Elevación posterior sentado": "Elevación posterior mancuernas con apoyo",
+  "Elevación posterior cruzada polea baja": "Elevación posterior mancuernas",
+  "Elevación lateral polea baja": "Elevación lateral mancuernas",
+  "Elevación unilateral isométrica": "Elevación lateral en polea",
+  "Press militar mancuernas": "Press sentado con mancuernas agarre neutro",
+  "Press militar Smith": "Press militar mancuernas",
+  "Elevación a mentón (trapecio)": "Encogimiento de hombros mancuernas",
+  "Encogimiento de hombros mancuernas": "Encogimiento de hombros polea baja",
+  "Curl martillo": "Curl martillo alterno de pie",
+  "Curl martillo alterno de pie": "Curl martillo en polea con cuerda",
+  "Curl a una mano polea baja": "Curl de bíceps sentado mancuernas",
+  "Curl de pie polea a dos manos": "Curl de bíceps con barra Z",
+  "Curl de bíceps sentado mancuernas": "Curl inclinado mancuernas",
+  "Curl concentrado en máquina": "Curl concentrado con mancuerna",
+  "Press francés barra Z": "Extensión de tríceps tumbado con mancuernas",
+  "Extensión tríceps polea alta (una mano)": "Extensión tríceps con cuerda",
+  "Prensa de piernas": "Sentadilla Perfect Squat",
+  "Sentadilla Smith": "Sentadilla a banco con mancuerna",
+  "Sentadilla abierta Smith": "Sentadilla abierta con mancuerna",
+  "Sentadilla búlgara": "Subida a escalón bajo con apoyo",
+  "Extensión de cuádriceps": "Extensión unilateral de cuádriceps",
+  "Curl femoral sentado": "Curl femoral unilateral sentado",
+  "Hip thrust": "Glute Trainer",
+  "Peso muerto rumano barra": "Peso muerto rumano con mancuernas",
+  "Encogimiento aductor": "Aducción de cadera en polea",
+  "Elevación gemelo máquina": "Gemelo en prensa",
+  "Crunch": "Crunch abdominal máquina",
+  "Crunch abdominal máquina": "Crunch en polea con cuerda",
+  "Abdominales estilo bicicleta": "Dead bug con deslizamiento de talón",
+  "Dead bug (toques de talón)": "Dead bug con deslizamiento de talón",
+  "Pallof press de pie": "Pallof press con pausa",
+  "Abductor máquina": "Abducción de cadera de pie en polea",
+  "Sentadilla Perfect Squat": "Sentadilla Smith",
+  "Glute Trainer": "Hip thrust",
+  "Curl predicador con barra Z": "Curl de bíceps sentado mancuernas",
+  "Flexión de muñeca mancuerna sentado": "Flexión de muñeca polea baja",
+  "Extensión de muñeca mancuerna sentado": "Extensión de muñeca polea baja"
+}
+
+export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant: 'A' | 'B') {
+  const byId = new Map(exercises.map(x=>[x.id,x]))
+  const byName = new Map(exercises.map(x=>[x.name,x]))
+  const result: RoutineItem[] = []
+  const unavailable: string[] = []
+  const seen = new Set<string>()
+  const rows = input.filter(i => !i.block || i.block === 'A').sort((a,b)=>a.position-b.position)
+  for(const item of rows) {
+    const source = byId.get(item.exercise_id)
+    if (!source) continue
+    const db = input.find(i=>i.position===item.position && i.block==='B')
+    const listed = byName.get(replacement[source.name])
+    const possible = [db ? byId.get(db.exercise_id) : undefined, listed].find(x=>x?.available && x.id!==source.id && x.muscle_primary===source.muscle_primary && !seen.has(x.id))
+    const choice = variant==='A' ? source : possible
+    if (!choice || !choice.available || seen.has(choice.id)) { unavailable.push(source.name); continue }
+    seen.add(choice.id)
+    result.push({...item, exercise_id:choice.id, rep_min: variant==='A' ? item.rep_min : choice.rep_min, rep_max: variant==='A' ? item.rep_max : choice.rep_max })
+  }
+  const add = (name:string, suffix:string, sets:number) => {
+    const ex=byName.get(name)
+    if (!ex?.available || seen.has(ex.id) || !rows[0]) return
+    result.push({ ...rows[0], id: rows[0].day_id+'-'+suffix, exercise_id:ex.id, sets, position:100+result.length, start_week:1, rep_min:ex.rep_min,rep_max:ex.rep_max, rir_target:3, block:null })
+  }
+  if (!result.some(i=>byId.get(i.exercise_id)?.muscle_primary==='Abdomen'))
+    add(variant==='A'?'Crunch abdominal máquina':'Dead bug con deslizamiento de talón','core',2)
+  if (result.some(i=>['Pecho','Espalda','Bíceps'].includes(byId.get(i.exercise_id)?.muscle_primary??'')) && !result.some(i=>byId.get(i.exercise_id)?.muscle_primary==='Antebrazo'))
+    add(variant==='A'?'Flexión de muñeca mancuerna sentado':'Extensión de muñeca polea baja','grip',2)
+  return { items:result, unavailable }
+}
+
+export function knownVariantCandidates(source:Exercise, exercises: Exercise[], excluded: readonly string[]) {
+ return exercises.filter(e=>e.available && e.id!==source.id && !excluded.includes(e.id) && e.muscle_primary===source.muscle_primary && (replacement[e.name]===source.name || replacement[source.name]===e.name));
+}

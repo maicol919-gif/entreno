@@ -6,6 +6,7 @@ const MAX_AGE_MS = 12 * 3600 * 1000
 
 export interface Run {
   start: number
+  saveId?: string
   mode?: 'guided' | 'custom'
   protocolTitle?: string
   customSegments?: Segment[]

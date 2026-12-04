@@ -1,4 +1,4 @@
-export type LoadType = 'total' | 'per_side' | 'per_hand' | 'plates_per_side_plus_bar' | 'assistance'
+export type LoadType = 'total' | 'per_side' | 'per_hand' | 'plates_per_side_plus_bar' | 'assistance' | 'bodyweight'
 
 export interface Exercise {
   id: string
@@ -47,6 +47,19 @@ export interface Session {
   soreness: number | null
   status: 'in_progress' | 'done' | 'incomplete'
   source: string
+  started_at?: string | null
+  workout_plan?: SavedWorkout | null
+}
+
+export interface SavedWorkout {
+  version: 1
+  variant: 'A' | 'B'
+  items: RoutineItem[]
+  maxMinutes: number | null
+  cardioMinutes: number
+  cardioOptional: boolean
+  restSeconds: number
+  week: number
 }
 
 export interface SetRow {
