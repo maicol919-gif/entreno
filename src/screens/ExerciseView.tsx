@@ -5,6 +5,7 @@ import { fmtDate, fmtSets, loadPast } from '../lib/history'
 import { suggest, type Suggestion } from '../lib/progression'
 import type { Prescription } from '../lib/plan'
 import GuidePanel from './GuidePanel'
+import { getAnimatedGuide } from '../data/animatedGuides'
 import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
@@ -58,13 +59,12 @@ interface Props {
   /** el ejercicio incomodó la última vez que se hizo */
   flag: { reason: string | null; date: string } | null
   /** reemplazos sugeridos (mismo músculo, disponibles) */
-  alts: Exercise[]
-  discomfortAlts: Exercise[]
+  getAlternatives: (discomfort: boolean, performed: number) => Exercise[]
   onReplace: (exerciseId: string | null, performed: number) => Promise<boolean>
 }
 
 
-export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, alts, discomfortAlts, onReplace, onDefer, postponed, remainingMinutes, plannedExerciseIds }: Props) {
+export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, plannedExerciseIds }: Props) {
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [loadDrafts, setLoadDrafts] = useState<Record<string, string>>({})
   const [past, setPast] = useState<PastSession[]>([])
@@ -88,7 +88,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [referenceReady,setReferenceReady] = useState(false)
   const [knownVariant,setKnownVariant] = useState<Exercise | null>(null)
   const excludedKey=(plannedExerciseIds??[]).join(',')
-  const hasInteractiveDemo = exercise.name === 'Jalón al pecho agarre neutro'
+  const hasInteractiveDemo = exercise.name === 'Jalón al pecho agarre neutro' && !getAnimatedGuide(exercise.name)
   useEffect(() => {
     setsRef.current = sets
   }, [sets])
@@ -272,6 +272,10 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     }finally{setChanging(false)}
   }
   const allDone = !!sets && sets.length > 0 && sets.every((r) => r.done)
+  const replacementOptions = sets && (action === 'change' || action === 'discomfort-change')
+    ? getAlternatives(action === 'discomfort-change', sets.filter(r => r.done).length)
+    : []
+  const selectedReplacement = replacementOptions.find(ex => ex.id === chosenAlt)
 
   if (showAnimation && hasInteractiveDemo) return (
     <div className="screen exercise-demo-screen">
@@ -309,9 +313,9 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
             <button type="button" className="primary" onClick={()=>setAction('discomfort-change')}>Ver alternativas</button>
           </> : <>
             <h3>{action==='change'?'Cambiar ejercicio':'Alternativas'}</h3>
-            {!(action==='change'?alts:discomfortAlts).length&&<p className="muted">No hay una alternativa disponible del mismo tipo.</p>}
-            {(action==='change'?alts:discomfortAlts).map(a=><div className="choice-row" key={a.id}><button className="choice" disabled={changing} aria-pressed={chosenAlt===a.id} onClick={()=>setChosenAlt(a.id)}><strong>{a.name}</strong> <span className="muted">{a.equipment}</span></button><button type="button" className="exercise-icon" aria-label={'Guía de '+a.name} title="Cómo hacerlo" onClick={()=>setPreview(preview?.id===a.id?null:a)}>▷</button>{preview?.id===a.id&&<GuidePanel key={a.id} exercise={a}/>}</div>)}
-            {chosenAlt&&<button type="button" className="primary" disabled={changing} onClick={()=>void doReplace(chosenAlt,action==='discomfort-change')}>Usar {(action==='change'?alts:discomfortAlts).find(e=>e.id===chosenAlt)?.name}</button>}
+            {!replacementOptions.length&&<p className="muted">No hay una alternativa disponible que no repita el plan.</p>}
+            {replacementOptions.map(a=><div className="choice-row" key={a.id}><button className="choice" disabled={changing} aria-pressed={chosenAlt===a.id} onClick={()=>setChosenAlt(a.id)}><strong>{a.name}</strong> <span className="muted">{a.equipment}</span></button><button type="button" className="exercise-icon" aria-label={'Guía de '+a.name} title="Cómo hacerlo" onClick={()=>setPreview(preview?.id===a.id?null:a)}>▷</button>{preview?.id===a.id&&<GuidePanel key={a.id} exercise={a}/>}</div>)}
+            {selectedReplacement&&<button type="button" className="primary" disabled={changing} onClick={()=>void doReplace(selectedReplacement.id,action==='discomfort-change')}>Usar {selectedReplacement.name}</button>}
             {action==='discomfort-change'&&<button className="link" disabled={changing} onClick={()=>void doReplace(null,true)}>Omitir lo que falta</button>}
             {changeError&&<p className="err" role="alert">{changeError}</p>}
           </>}

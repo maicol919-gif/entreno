@@ -13,6 +13,8 @@ export interface Run {
   guided?: Segment[]
   reducedFromPlan?: boolean
   pausedAt?: number
+  /** Hora de cierre anticipado, congelada al volver o recargar. */
+  endedAt?: number
   sessionDate?: string
   level: Level
   phase: Phase
@@ -45,4 +47,14 @@ export function writeRun(r: Run | null) {
   } catch {
     /* sin almacenamiento: el cronómetro sigue en memoria */
   }
+}
+
+/** Revalidar justo al iniciar evita usar una cuenta visual que ya quedó obsoleta. */
+export function cardioStartBudget(plannedSec: number, at: number, deadline: number | null, maxMinutes: number | null) {
+  const remainingMs = deadline != null ? Math.max(0, deadline - at) : maxMinutes != null ? maxMinutes * 60_000 : Infinity
+  return { fits: plannedSec * 1000 <= remainingMs, remainingWholeMinutes: Number.isFinite(remainingMs) ? Math.floor(remainingMs / 60_000) : null }
+}
+
+export function cardioElapsedSeconds(run: Pick<Run, 'start' | 'pausedAt' | 'endedAt'>, at: number, deadline: number | null) {
+  return Math.max(0, Math.floor((Math.min(at, deadline ?? Infinity, run.pausedAt ?? Infinity, run.endedAt ?? Infinity) - run.start) / 1000))
 }

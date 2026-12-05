@@ -65,6 +65,13 @@ export function startingLoad(exercise: Exercise, history: { source: Exercise; la
 export type TimeGroup = 'strength' | 'core' | 'grip'
 export interface TotalItem { id: string; sets: number; group: TimeGroup; restSeconds?: number }
 
+export function sameWorkoutTiming(a: ReturnType<typeof wholeWorkout>, b: ReturnType<typeof wholeWorkout>) {
+  return a.warmup === b.warmup && a.strength === b.strength && a.core === b.core && a.grip === b.grip &&
+    a.cardio === b.cardio && a.transition === b.transition && a.overBudget === b.overBudget &&
+    Object.keys(a.sets).length === Object.keys(b.sets).length &&
+    Object.keys(a.sets).every(id => a.sets[id] === b.sets[id])
+}
+
 export function wholeWorkout(items: TotalItem[], budget: number | null, cardioTarget: number, restSeconds: number, grip: boolean) {
   const sets = Object.fromEntries(items.map((i) => [i.id, i.group === 'grip' && !grip ? 0 : i.sets]))
   const warmup = 8, transition = cardioTarget > 0 ? 2 : 0

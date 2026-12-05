@@ -22,6 +22,20 @@ export interface Segment {
   kind: SegKind
 }
 
+/** Junta solo recuperaciones vecinas idénticas. Conserva fases y señales de los intervalos. */
+export function mergeSteadySegments(segments: Segment[]): Segment[] {
+  const result: Segment[] = []
+  for (const segment of segments) {
+    const previous = result.at(-1)
+    if (previous?.kind === 'rec' && segment.kind === 'rec' &&
+        !previous.label.toLowerCase().includes('test de habla') && !segment.label.toLowerCase().includes('test de habla') &&
+        previous.speed === segment.speed && previous.incline === segment.incline) {
+      result[result.length - 1] = { ...previous, label: previous.label === segment.label ? previous.label : 'Ritmo constante', sec: previous.sec + segment.sec }
+    } else result.push(segment)
+  }
+  return result
+}
+
 export interface IntervalConfig {
   /** segundos de cada recuperación (60 por defecto; baja 15 s cuando el test de habla sale "entera") */
   recoverySec: number

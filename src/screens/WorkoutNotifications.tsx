@@ -45,7 +45,7 @@ export default function WorkoutNotifications({ mount, sessions, exercises, onFin
         const [sets, cardio] = await Promise.all([
           supabase.from('sets').select('id,exercise_id,set_number,reps,load_kg,is_warmup')
             .eq('session_id', selectedId).eq('done', true).order('set_number').order('id').abortSignal(request.signal),
-          supabase.from('cardio_logs').select('id,machine,minutes').eq('session_id', selectedId).order('id').abortSignal(request.signal),
+          supabase.from('cardio_logs').select('id,machine,minutes,protocol').eq('session_id', selectedId).order('id').abortSignal(request.signal),
         ])
         if (request.signal.aborted) return
         if (sets.error || cardio.error || !sets.data || !cardio.data) {
@@ -137,7 +137,7 @@ export default function WorkoutNotifications({ mount, sessions, exercises, onFin
             </ul>}
             <section className="notification-review-cardio" aria-label="Cardio guardado">
               {review.cardio.length === 0 ? <p><span>Cardio</span><span>Sin registro</span></p>
-                : review.cardio.map((row) => <p key={row.id}><span>{row.machine || 'Cardio'}</span><span>{reviewCardioTime(row.minutes)}</span></p>)}
+                : review.cardio.map((row) => <p key={row.id}><span>{row.machine || 'Cardio'}</span><span>{reviewCardioTime(row.minutes, row.protocol)}</span></p>)}
             </section>
           </>}
           <div className="notification-actions">

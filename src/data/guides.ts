@@ -42,6 +42,12 @@ export const GUIDES: Record<string, Guide> = {
     steps: ['Lleva los codos hacia atrás y arriba, aprieta omóplatos.', 'Pausa 1 s arriba.', 'Baja controlado hasta estirar.'],
     errors: ['Levantar el pecho del banco', 'Usar impulso', 'Codos demasiado abiertos (mueve hombro posterior en vez de dorsal)', 'Pies sin apoyo que resbalan: apóyalos contra la base o pata del banco; si no hay dónde, usa remo en máquina o jalón (marca "Me incomodó" y la app te propone reemplazos)'],
   },
+  'Jalón al pecho agarre neutro': {
+    setup: 'Ajusta el apoyo sobre los muslos, pon los pies en el suelo y agarra los dos mangos con las palmas enfrentadas.',
+    steps: ['Lleva los codos hacia abajo con el tronco estable.', 'Acerca el asa por delante hacia la parte alta del pecho, sin golpearlo.', 'Regresa despacio, manteniendo el control del cable.'],
+    errors: ['Balancear el tronco para levantar más peso', 'Doblar las muñecas', 'Forzar el recorrido del hombro'],
+    query: 'jalón al pecho con agarre neutro cerrado técnica',
+  },
   'Jalón al pecho': {
     setup: 'Agarre un poco más ancho que los hombros, muslos fijos bajo el rodillo, torso ligeramente inclinado hacia atrás.',
     steps: ['Baja la barra hacia la parte alta del pecho llevando los codos hacia abajo y atrás.', 'Aprieta dorsales 1 s.', 'Sube controlado hasta estirar completamente.'],
@@ -342,6 +348,18 @@ export const GUIDES: Record<string, Guide> = {
     steps: ['Activa el abdomen al exhalar.', 'Baja un talón hacia el suelo sin estirar por completo la pierna; vuelve y alterna.', 'Usa solo el recorrido en que la pelvis permanece estable y no aparece el traqueteo de ingle/cadera.'],
     errors: ['Arquear la espalda para bajar más', 'Acelerar o contener la respiración', 'Continuar si aparece molestia o traqueteo doloroso'],
     query: 'dead bug heel taps técnica fisioterapia',
+  },
+  'Plancha frontal': {
+    setup: 'En el suelo, apoya los antebrazos con los codos debajo de los hombros y coloca las puntas de los pies firmes.',
+    steps: ['Eleva las rodillas y mantén hombros, cadera y tobillos alineados.', 'Respira durante el esfuerzo. Apoya las rodillas con control al terminar.'],
+    errors: ['Hundir la zona lumbar', 'Levantar demasiado la cadera', 'Contener la respiración'],
+    query: 'plancha frontal antebrazos técnica',
+  },
+  'Pallof press con pausa': {
+    setup: 'Ponte de lado a una polea o banda, con el anclaje a la altura del pecho y las manos juntas delante del esternón.',
+    steps: ['Extiende los brazos sin girar el tronco ni la cadera.', 'Sostén la posición brevemente sin contener la respiración. Regresa al pecho con control y cambia de lado.'],
+    errors: ['Dejar que el cable gire el cuerpo', 'Empujar fuera del rango cómodo del hombro', 'Acortar la pausa al subir el peso'],
+    query: 'Pallof press con pausa antirrotación técnica',
   },
   'Pallof press de pie': {
     setup: 'Coloca una polea o banda a la altura del pecho. Ponte de lado al anclaje, pies firmes y agarre cerca del esternón. Elige una resistencia muy ligera.',

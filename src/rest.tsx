@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { recoverRestEnd, restRemaining } from './lib/restClock'
 
 const KEY = 'entreno.rest.endsAt'
 
@@ -22,8 +23,7 @@ export function useRest(): RestCtx {
 
 function readEnd(): number | null {
   try {
-    const v = Number(localStorage.getItem(KEY))
-    return v > Date.now() ? v : null
+    return recoverRestEnd(localStorage.getItem(KEY), Date.now())
   } catch {
     return null
   }
@@ -63,19 +63,40 @@ export function RestProvider({ children }: { children: ReactNode }) {
   const [endsAt, setEndsAt] = useState<number | null>(() => readEnd())
   const [now, setNow] = useState(() => Date.now())
   const [finished, setFinished] = useState(false)
+  const [visible, setVisible] = useState(() => !document.hidden)
   const alerted = useRef(false)
 
   useEffect(() => {
-    if (endsAt == null) return
-    const t = window.setInterval(() => setNow(Date.now()), 250)
-    return () => window.clearInterval(t)
-  }, [endsAt])
-
-  const remaining = endsAt == null ? 0 : Math.max(0, Math.ceil((endsAt - now) / 1000))
+    const sync = () => {
+      setVisible(!document.hidden)
+      setNow(Date.now())
+    }
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('pageshow', sync)
+    window.addEventListener('focus', sync)
+    return () => {
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('pageshow', sync)
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
 
   useEffect(() => {
-    if (endsAt != null && remaining === 0 && !alerted.current) {
+    if (endsAt == null || !visible || finished) return
+    const t = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(t)
+  }, [endsAt, visible, finished])
+
+  const remaining = restRemaining(endsAt, now)
+
+  useEffect(() => {
+    if (endsAt != null && remaining === 0 && visible && !document.hidden && !alerted.current) {
       alerted.current = true
+      if (recoverRestEnd(String(endsAt), Date.now()) == null) {
+        writeEnd(null)
+        setEndsAt(null)
+        return
+      }
       navigator.vibrate?.([300, 150, 300, 150, 300])
       beep()
       setFinished(true)
@@ -86,7 +107,7 @@ export function RestProvider({ children }: { children: ReactNode }) {
       }, 8000)
       return () => window.clearTimeout(t)
     }
-  }, [endsAt, remaining])
+  }, [endsAt, remaining, visible])
 
   const start = useCallback((seconds: number) => {
     const end = Date.now() + seconds * 1000

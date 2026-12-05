@@ -1,8 +1,9 @@
 import type { Exercise, SetRow } from '../types'
 import { isometricCore } from './sessionDesign'
+import { cardioDurationLabel, recordedCardioSeconds } from './cardioDuration'
 
 export type ReviewSet = Pick<SetRow, 'id' | 'exercise_id' | 'set_number' | 'reps' | 'load_kg' | 'is_warmup'>
-export type ReviewCardio = { id: string; machine: string | null; minutes: number | null }
+export type ReviewCardio = { id: string; machine: string | null; minutes: number | null; protocol?: unknown }
 type ReviewExercise = Pick<Exercise, 'id' | 'name' | 'load_type'>
 
 const number = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 })
@@ -37,4 +38,7 @@ export function reviewGroups(sets: readonly ReviewSet[], exercises: readonly Rev
     }
   })
 }
-export const reviewCardioTime = (minutes: number | null) => minutes == null ? 'Sin duración' : number.format(minutes) + ' min'
+export const reviewCardioTime = (minutes: number | null, protocol?: unknown) =>
+  protocol && recordedCardioSeconds({ minutes, protocol }) > 0
+    ? cardioDurationLabel(recordedCardioSeconds({ minutes, protocol }))
+    : minutes == null ? 'Sin duración' : number.format(minutes) + ' min'

@@ -1,6 +1,8 @@
 import { describe,expect,it } from 'vitest'
 import type {Exercise,RoutineItem,SavedWorkout} from '../types'
 import { amendWorkout,corePattern,sessionOptions,variedCore } from './sessionDesign'
+import { fullVariant,knownVariantCandidates } from './fullRotation'
+import { wholeWorkout } from './workoutFlow'
 import { DEFAULT_CONFIG,guidedSegments,totalSeconds } from './treadmill'
 import { freePosition,generateFree,type FreeGear } from './freeWorkout'
 
@@ -18,9 +20,41 @@ describe('bloques y cambios de una sesión',()=>{
   })
   it('no sugiere variantes excluidas ni elementos ya incluidos',()=>{
     const limited=catalog.map(e=>e.id===cable.id?{...e,avoid_in_plans:true}:e)
-    expect(sessionOptions(machine,limited,[row(machine),row(crunch),row(pallof)])).toEqual([])
-    expect(sessionOptions(plank,catalog,[row(plank)])).toEqual([])
+    expect(sessionOptions(machine,limited,[row(machine),row(crunch),row(pallof),row(plank)])).toEqual([])
+    expect(sessionOptions(plank,[plank,dead],[row(plank)])).toEqual([])
     expect(variedCore([row(machine)],[row(machine)],limited.map(e=>e.id===machine.id?{...e,avoid_in_plans:true}:e),'B').some(r=>r.exercise_id===cable.id)).toBe(false)
+  })
+  it('no repite un patrón del resto del plan ni del ejercicio que ya se empezó',()=>{
+    const active = [row(machine),row(pallof)]
+    expect(sessionOptions(machine,catalog,active).map(e=>e.id)).toEqual([crunch.id,cable.id,plank.id])
+    expect(sessionOptions(machine,catalog,active,false,[machine.id]).map(e=>e.id)).toEqual([plank.id])
+    expect(sessionOptions(machine,catalog,active,true,[machine.id,plank.id])).toEqual([])
+  })
+  it('no vuelve a sugerir dead bug (incluidas las variantes de rotación) aunque figure como disponible',()=>{
+    const slide=ex('Dead bug con deslizamiento de talón')
+    const bike=ex('Abdominales estilo bicicleta')
+    const all=[...catalog,slide,bike]
+    for (const variant of ['A','B'] as const) {
+      expect(fullVariant([row(dead),row(bike)],all,variant).items.every(i=>i.exercise_id!==dead.id&&i.exercise_id!==slide.id)).toBe(true)
+    }
+    expect(knownVariantCandidates(plank,all,[]).map(e=>e.id)).not.toContain(dead.id)
+    expect(amendWorkout(plan([row(plank)]),plank.id,slide,0)).toBeNull()
+  })
+  it('incluye un patrón disponible del catálogo si faltan las variantes estándar',()=>{
+    const twist=ex('Antirrotación con banda')
+    const side=ex('Plancha lateral')
+    const day = [row(rower)]
+    expect(variedCore(day,day,[rower,twist,side,dead],'B').map(i=>i.exercise_id)).toEqual([rower.id,twist.id,side.id])
+  })
+  it('deja la muñeca fuera hasta pedirla y la cuenta dentro del tiempo si se incluye',()=>{
+    const optional = [{ id:'core',sets:2,group:'core' as const },{ id:'wrist',sets:2,group:'grip' as const }]
+    const defaultPlan = wholeWorkout(optional,60,10,60,false)
+    const withGrip = wholeWorkout(optional,60,10,60,true)
+    expect(defaultPlan.sets.wrist).toBe(0)
+    expect(defaultPlan.grip).toBe(0)
+    expect(withGrip.sets.wrist).toBe(2)
+    expect(withGrip.grip).toBeGreaterThan(0)
+    expect(withGrip.totalMin).toBeGreaterThan(defaultPlan.totalMin)
   })
   it('permite una preferencia sin convertir el ejercicio en fijo',()=>{
     const fav=catalog.map(e=>e.id===cable.id?{...e,preference:1}:e)

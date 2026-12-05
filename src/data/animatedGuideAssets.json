@@ -172,5 +172,55 @@
     "width": 320,
     "height": 576,
     "variantNote": "Ejemplo en máquina de gemelos de pie, no en la máquina sentada."
+  },
+  {
+    "guideName": "Crunch abdominal máquina",
+    "aliases": [],
+    "video": "crunch-abdominal-maquina-v2.mp4",
+    "poster": "crunch-abdominal-maquina-v2.webp",
+    "description": "Crunch sentado en máquina. El torso se redondea para acercar las costillas a la pelvis sin tirar de las asas; los pies y la cadera permanecen apoyados.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Máquina de referencia con almohadilla delante del pecho. La colocación de las asas puede variar según la máquina."
+  },
+  {
+    "guideName": "Jalón al pecho agarre neutro",
+    "aliases": [],
+    "video": "jalon-al-pecho-neutro-v2.mp4",
+    "poster": "jalon-al-pecho-neutro-v2.webp",
+    "description": "Jalón sentado con agarre cerrado neutro. Los codos bajan hacia el cuerpo, el asa viaja delante de la cara y el cable vuelve bajo control.",
+    "width": 256,
+    "height": 640,
+    "variantNote": "Agarre neutro: palmas enfrentadas en los dos mangos. No es el jalón prono con barra recta."
+  },
+  {
+    "guideName": "Pallof press de pie",
+    "aliases": [],
+    "video": "pallof-de-pie-v2.mp4",
+    "poster": "pallof-de-pie-v2.webp",
+    "description": "Pallof press de pie en polea lateral. Empuja las manos hacia delante, sin acompañar el movimiento con el tronco, y vuelve despacio.",
+    "width": 512,
+    "height": 352,
+    "variantNote": "Demostración continua en polea a la altura del pecho."
+  },
+  {
+    "guideName": "Pallof press con pausa",
+    "aliases": [],
+    "video": "pallof-con-pausa-v2.mp4",
+    "poster": "pallof-con-pausa-v2.webp",
+    "description": "Pallof press con pausa visible al extender los brazos. El pecho y la cadera permanecen de frente durante la pausa y el retorno.",
+    "width": 512,
+    "height": 352,
+    "variantNote": "Pausa con los brazos extendidos; no es la repetición continua."
+  },
+  {
+    "guideName": "Plancha frontal",
+    "aliases": [],
+    "video": "plancha-frontal-loop-v2.mp4",
+    "poster": "plancha-frontal-loop-v2.webp",
+    "description": "Plancha frontal en el suelo. Arranca con rodillas apoyadas, despega hasta quedar alineado sobre los antebrazos y las puntas de los pies, mantiene y vuelve.",
+    "width": 512,
+    "height": 192,
+    "variantNote": "El vídeo ilustra la posición: no marca la duración de tu serie."
   }
 ]

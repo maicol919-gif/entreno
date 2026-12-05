@@ -1,5 +1,6 @@
 
 import type { Exercise, RoutineItem } from '../types'
+import { availableForWorkout, excludedFromWorkout } from './sessionDesign'
 
 const replacement: Record<string,string> = {
   "Press de pecho máquina horizontal": "Press plano con mancuernas",
@@ -40,8 +41,8 @@ const replacement: Record<string,string> = {
   "Elevación gemelo máquina": "Gemelo en prensa",
   "Crunch": "Crunch abdominal máquina",
   "Crunch abdominal máquina": "Crunch en polea con cuerda",
-  "Abdominales estilo bicicleta": "Dead bug con deslizamiento de talón",
-  "Dead bug (toques de talón)": "Dead bug con deslizamiento de talón",
+  "Abdominales estilo bicicleta": "Plancha frontal",
+  "Dead bug (toques de talón)": "Plancha frontal",
   "Pallof press de pie": "Pallof press con pausa",
   "Abductor máquina": "Abducción de cadera de pie en polea",
   "Sentadilla Perfect Squat": "Sentadilla Smith",
@@ -63,25 +64,28 @@ export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant
     if (!source) continue
     const db = input.find(i=>i.position===item.position && i.block==='B')
     const listed = byName.get(replacement[source.name])
-    const possible = [db ? byId.get(db.exercise_id) : undefined, listed].filter(x=>x?.available && !x.avoid_in_plans && x.id!==source.id && x.muscle_primary===source.muscle_primary && !seen.has(x.id))
+    const possible = [db ? byId.get(db.exercise_id) : undefined, listed].filter(x=>x && availableForWorkout(x) && x.id!==source.id && x.muscle_primary===source.muscle_primary && !seen.has(x.id))
       .sort((a,b)=>(b?.preference??0)-(a?.preference??0))[0]
-    const choice = variant==='A' ? (source.avoid_in_plans ? possible : source) : possible
-    if (!choice || !choice.available || seen.has(choice.id)) { unavailable.push(source.name); continue }
+    const choice = variant==='A' ? (availableForWorkout(source) ? source : possible) : possible
+    if (!choice || !availableForWorkout(choice) || seen.has(choice.id)) {
+      if (!excludedFromWorkout(source)) unavailable.push(source.name)
+      continue
+    }
     seen.add(choice.id)
-    result.push({...item, exercise_id:choice.id, rep_min: variant==='A' ? item.rep_min : choice.rep_min, rep_max: variant==='A' ? item.rep_max : choice.rep_max })
+    result.push({...item, exercise_id:choice.id, rep_min: choice.id === source.id ? item.rep_min : choice.rep_min, rep_max: choice.id === source.id ? item.rep_max : choice.rep_max })
   }
   const add = (name:string, suffix:string, sets:number) => {
     const ex=byName.get(name)
-    if (!ex?.available || ex.avoid_in_plans || seen.has(ex.id) || !rows[0]) return
+    if (!ex || !availableForWorkout(ex) || seen.has(ex.id) || !rows[0]) return
     result.push({ ...rows[0], id: rows[0].day_id+'-'+suffix, exercise_id:ex.id, sets, position:100+result.length, start_week:1, rep_min:ex.rep_min,rep_max:ex.rep_max, rir_target:3, block:null })
   }
   if (!result.some(i=>byId.get(i.exercise_id)?.muscle_primary==='Abdomen'))
-    add(variant==='A'?'Crunch abdominal máquina':'Dead bug con deslizamiento de talón','core',2)
+    add(variant==='A'?'Crunch abdominal máquina':'Plancha frontal','core',2)
   if (result.some(i=>['Pecho','Espalda','Bíceps'].includes(byId.get(i.exercise_id)?.muscle_primary??'')) && !result.some(i=>byId.get(i.exercise_id)?.muscle_primary==='Antebrazo'))
     add(variant==='A'?'Flexión de muñeca mancuerna sentado':'Extensión de muñeca polea baja','grip',2)
   return { items:result, unavailable }
 }
 
 export function knownVariantCandidates(source:Exercise, exercises: Exercise[], excluded: readonly string[]) {
- return exercises.filter(e=>e.available && e.id!==source.id && !excluded.includes(e.id) && e.muscle_primary===source.muscle_primary && (replacement[e.name]===source.name || replacement[source.name]===e.name));
+ return exercises.filter(e=>availableForWorkout(e) && e.id!==source.id && !excluded.includes(e.id) && e.muscle_primary===source.muscle_primary && (replacement[e.name]===source.name || replacement[source.name]===e.name));
 }

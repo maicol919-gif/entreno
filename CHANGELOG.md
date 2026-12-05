@@ -1,3 +1,10 @@
+## 3.46 · Cardio, core y descanso
+
+- Cardio ajustado al tiempo disponible, con confirmación cuando cambia y registro del tiempo real.
+- Core sin movimientos duplicados, agarre opcional y cierre que conserva solo lo registrado.
+- El temporizador de descanso se pone al día al volver a la app. El aviso con iPhone bloqueado queda pendiente de prueba física.
+- Cinco guías nuevas: crunch en máquina, jalón neutro, plancha frontal y dos variantes de Pallof.
+
 ## 3.45 · Última vez por rutina
 
 - El selector muestra la fecha relativa de la última sesión completada de cada rutina. No cambia Inicio, la constancia ni el historial.

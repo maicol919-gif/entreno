@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type {Exercise,RoutineItem,PastSession} from '../types'
-import { calendarVariant, canDefer, nextPlanned, orderWorkout, startingLoad, wholeWorkout } from './workoutFlow'
+import { calendarVariant, canDefer, nextPlanned, orderWorkout, sameWorkoutTiming, startingLoad, wholeWorkout } from './workoutFlow'
 import { fullVariant } from './fullRotation'
 
 const ex=(name:string,muscle_primary:string,id=name,load_type:Exercise['load_type']='per_hand'):Exercise=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type,bar_kg:0,min_increment_kg:2,rest_seconds:null,rep_min:8,rep_max:12,fixed_note:null,available:true})
@@ -44,6 +44,14 @@ describe('flujo de Entreno',()=>{
     expect(startingLoad(newEx,[{source,last}],8)?.kg).toBe(10)
     expect(startingLoad(newEx,[{source:{...source,load_type:'total'},last}],8)).toBeNull()
     expect(startingLoad(newEx,[{source,last:{...last,sets:[{...last.sets[0],rir:0}]} }],8)).toBeNull()
+  })
+  it('distingue el tiempo elegido del plan cuando 105 y 120 coinciden', () => {
+    const items = [{ id: 'legs', sets: 3, group: 'strength' }, { id: 'core', sets: 2, group: 'core' }] as Parameters<typeof wholeWorkout>[0]
+    const a = wholeWorkout(items, 105, 30, 120, false)
+    const b = wholeWorkout(items, 120, 30, 120, false)
+    expect(sameWorkoutTiming(a,b)).toBe(true)
+    expect(120 - b.totalMin).toBe(105 - a.totalMin + 15)
+    expect(sameWorkoutTiming(a,wholeWorkout(items,45,30,120,false))).toBe(false)
   })
   it('mantiene cardio, core y calentamiento dentro del límite, con agarre voluntario',()=>{
     const plan=[{id:'core',sets:3,group:'core'},{id:'grip',sets:2,group:'grip'},...['a','b','c','d','e'].map(id=>({id,sets:3,group:'strength'}))] as Parameters<typeof wholeWorkout>[0]
