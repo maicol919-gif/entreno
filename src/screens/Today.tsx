@@ -11,6 +11,8 @@ import type { Exercise, RoutineItem, SavedWorkout, Session } from '../types'
 import ExerciseView from './ExerciseView'
 import WorkoutNotifications from './WorkoutNotifications'
 import RoutineCycle from './RoutineCycle'
+import RoutineChoices from './RoutineChoices'
+import { latestRoutineDates } from '../lib/routineRecency'
 import Cardio from './Cardio'
 import FreeSession from './FreeSession'
 import { STYLE } from '../lib/freeWorkout'
@@ -98,6 +100,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [completed, setCompleted] = useState(0)
   /** número de día -> series hechas ese día en el ciclo actual */
   const [cycleOrder, setCycleOrder] = useState<number[]>([])
+  const [lastRoutineDates, setLastRoutineDates] = useState<ReadonlyMap<string, string> | null>(null)
   const [completedOrder, setCompletedOrder] = useState<number[]>([])
   const [currentCycleNumber, setCurrentCycleNumber] = useState(1)
   const [todayPanel, setTodayPanel] = useState<'routine' | 'prepare'>('prepare')
@@ -156,7 +159,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     }
 
     // ciclos: un ciclo se completa al hacer los 5 días (en cualquier orden); un día repetido no cuenta doble
-    const { data: doneRows } = await supabase
+    const { data: doneRows, error: doneError } = await supabase
       .from('sessions')
       .select('id,date,day_id,started_at,sets!inner(id)')
       .eq('source', 'app')
@@ -165,6 +168,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       .not('day_id', 'is', null)
       .order('date', { ascending: true })
       .order('started_at', { ascending: true })
+    if (!doneError && doneRows) setLastRoutineDates(latestRoutineDates(doneRows, today))
     const { data: unfinished, error: unfinishedError } = await supabase.from('sessions')
       .select('id,date,day_id,sets!inner(id)')
       .eq('source', 'app').eq('status', 'in_progress').eq('sets.done', true)
@@ -555,13 +559,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
           <button type="button" className="notification-dismiss" aria-label="Cerrar panel" disabled={startingSession} onClick={() => controls.current?.close()}>×</button>
         </div>
         {todayPanel === 'routine' ? <>
-          <ul className="notification-list">
-            {routineDays.map((r) => <li key={r.id}>
-              <button type="button" className="hoy-routine" aria-current={dayId === r.id ? 'true' : undefined} onClick={() => chooseRoutine(r.id)}>
-                <span>{r.name}{cycleOrder.includes(r.weekday) && <small>Ya hecha en este ciclo</small>}</span><span aria-hidden="true">›</span>
-              </button>
-            </li>)}
-          </ul>
+          <RoutineChoices routines={routineDays} selected={dayId} lastDates={lastRoutineDates} today={today} onChoose={chooseRoutine} />
           <button type="button" className="link" onClick={()=>{controls.current?.close();setOpenFree(true)}}>Sesión libre</button>
           <button type="button" className="link hoy-rest-choice" onClick={() => chooseRoutine(null)}>Elegir descanso</button>
         </> : <>
