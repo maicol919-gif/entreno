@@ -1,3 +1,7 @@
+## 3.45 · Última vez por rutina
+
+- El selector muestra la fecha relativa de la última sesión completada de cada rutina. No cambia Inicio, la constancia ni el historial.
+
 ## 3.44 · Guías animadas
 
 - 18 guías animadas nativas en bucle, en la sesión y la biblioteca, asignadas por variante y conservando la guía escrita.
