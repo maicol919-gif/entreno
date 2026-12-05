@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { useData } from '../store'
 import { GUIDES, VIDEOS, videoSearchUrl } from '../data/guides'
 import type { Exercise } from '../types'
+import { getAnimatedGuide } from '../data/animatedGuides'
+import GuideAnimation from './GuideAnimation'
 
 export default function ExerciseLibrary() {
   const { exercises } = useData()
@@ -35,8 +37,10 @@ export default function ExerciseLibrary() {
 }
 
 function LibraryCard({ ex, expanded, onToggle }: { ex: Exercise; expanded: boolean; onToggle: () => void }) {
-  const guide = GUIDES[ex.name]
-  const video = VIDEOS[ex.name]
+  const animation = getAnimatedGuide(ex.name)
+  const guideName = animation?.guideName ?? ex.name
+  const guide = GUIDES[guideName]
+  const video = VIDEOS[guideName]
   const hasDemo = ex.name === 'Jalón al pecho'
   return <section className="card exercise-library-card">
     <button className="exercise-library-heading" aria-expanded={expanded} onClick={onToggle}>
@@ -46,13 +50,14 @@ function LibraryCard({ ex, expanded, onToggle }: { ex: Exercise; expanded: boole
     {expanded && <div className="exercise-library-detail">
       {!ex.available && <p className="warn-text">Marcado como no disponible en tu gimnasio.</p>}
       {!!ex.muscles_secondary.length && <p><strong>También trabaja:</strong> {ex.muscles_secondary.join(', ')}</p>}
+      {animation && <GuideAnimation key={animation.video} guide={animation} />}
       {hasDemo && <div className="exercise-library-animation"><span className="eyebrow">GUÍA ANIMADA INTERACTIVA</span><iframe title={`Animación: ${ex.name}`} src={`${import.meta.env.BASE_URL}demos/jalon-al-pecho/?embedded=1`} loading="lazy" /></div>}
       {guide ? <>
         <h4>Preparación</h4><p>{guide.setup}</p>
         <h4>Cómo hacerlo</h4><ol>{guide.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
         <h4>Evita</h4><ul>{guide.errors.map((err, i) => <li key={i}>{err}</li>)}</ul>
       </> : <p className="muted">Aún no hay una guía técnica escrita para este ejercicio.</p>}
-      {video ? <details><summary>Ver referencia en video</summary><div className="exercise-library-video"><iframe title={`Video: ${ex.name}`} src={`https://www.youtube-nocookie.com/embed/${video}`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div></details> : <a className="link" href={videoSearchUrl(ex.name, guide?.query)} target="_blank" rel="noreferrer">Buscar demostración en YouTube ↗</a>}
+      {!animation && (video ? <details><summary>Ver referencia en video</summary><div className="exercise-library-video"><iframe title={`Video: ${ex.name}`} src={`https://www.youtube-nocookie.com/embed/${video}`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div></details> : <a className="link" href={videoSearchUrl(ex.name, guide?.query)} target="_blank" rel="noreferrer">Buscar demostración en YouTube ↗</a>)}
     </div>}
   </section>
 }

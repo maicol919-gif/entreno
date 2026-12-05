@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { GUIDES, VIDEOS, videoSearchUrl } from '../data/guides'
 import type { Exercise } from '../types'
+import { getAnimatedGuide } from '../data/animatedGuides'
+import GuideAnimation from './GuideAnimation'
 
 const technique: Record<string,{cues:string[];avoid:string}> = {
+  'Remo sentado en polea baja':{cues:['Torso firme. Lleva el agarre al abdomen.','Vuelve despacio.'],avoid:'Evita impulsarte hacia atrás.'},
   'Curl martillo':{cues:['Palmas enfrentadas y muñecas rectas.','Codos junto al cuerpo. Baja despacio.'],avoid:'Evita balancear el torso.'},
   'Plancha frontal':{cues:['Apoya antebrazos y coloca los codos debajo de los hombros.','Mantén el cuerpo alineado y sigue respirando.'],avoid:'Evita hundir la zona lumbar.'},
   'Plancha frontal inclinada':{cues:['Usa un apoyo alto y firme para los antebrazos.','Alinea hombros, cadera y tobillos.'],avoid:'Evita apoyarte en una superficie inestable.'},
@@ -24,19 +27,22 @@ const artwork: Record<string,string> = {
 export default function GuidePanel({exercise}:{exercise:Exercise}){
   const [video,setVideo]=useState(false)
   const [loop,setLoop]=useState(false)
-  const exact=technique[exercise.name]
-  const guide=GUIDES[exercise.name]
-  const img=artwork[exercise.name]
-  const linked=VIDEOS[exercise.name]
+  const animation=getAnimatedGuide(exercise.name)
+  const name=animation?.guideName ?? exercise.name
+  const exact=technique[name]
+  const guide=GUIDES[name]
+  const img=artwork[name]
+  const linked=VIDEOS[name]
   return <section className="card exercise-short-guide">
     <h3>Cómo hacerlo</h3>
-    {img&&<figure>
+    {animation && <GuideAnimation key={animation.video} guide={animation} />}
+    {!animation&&img&&<figure>
       {loop ? <div className="guide-pose-sequence" role="img" aria-label={'Secuencia de dos posiciones: '+exercise.name} ><img src={import.meta.env.BASE_URL+'exercise-guides/'+img} alt="" /></div> :
         <><img src={import.meta.env.BASE_URL+'exercise-guides/'+img} alt={'Modelo 3D del ejercicio '+exercise.name+' en la posición inicial y final'}/><figcaption><span>Inicio</span><span>Final</span></figcaption></>}
       <button type="button" className="link" aria-pressed={loop} onClick={()=>setLoop(!loop)}>{loop?'Ver las dos posiciones':'Reproducir secuencia'}</button>
     </figure>}
     {exact ? <><ol>{exact.cues.map(i=><li key={i}>{i}</li>)}</ol><p className="fixed">{exact.avoid}</p></> : guide ? <><ol>{guide.steps.slice(0,2).map(i=><li key={i}>{i}</li>)}</ol>{guide.errors[0]&&<p className="fixed">Evita: {guide.errors[0]}</p>}</> : <p className="muted">Guía propia aún no disponible para esta variante.</p>}
-    {linked&& !img && (video ? <div className="video"><iframe src={'https://www.youtube-nocookie.com/embed/'+linked+'?rel=0&playsinline=1'} title={exercise.name} allowFullScreen loading="lazy"/></div> : <button className="link" onClick={()=>setVideo(true)}>Ver demostración</button>)}
-    {!img&&!linked&&<a className="btnlink" href={videoSearchUrl(exercise.name,guide?.query)} target="_blank" rel="noreferrer">Buscar demostración</a>}
+    {!animation&&linked&& !img && (video ? <div className="video"><iframe src={'https://www.youtube-nocookie.com/embed/'+linked+'?rel=0&playsinline=1'} title={exercise.name} allowFullScreen loading="lazy"/></div> : <button className="link" onClick={()=>setVideo(true)}>Ver demostración</button>)}
+    {!animation&&!img&&!linked&&<a className="btnlink" href={videoSearchUrl(exercise.name,guide?.query)} target="_blank" rel="noreferrer">Buscar demostración</a>}
   </section>
 }
