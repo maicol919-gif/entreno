@@ -88,7 +88,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [referenceReady,setReferenceReady] = useState(false)
   const [knownVariant,setKnownVariant] = useState<Exercise | null>(null)
   const excludedKey=(plannedExerciseIds??[]).join(',')
-  const hasInteractiveDemo = exercise.name === 'Jalón al pecho'
+  const hasInteractiveDemo = exercise.name === 'Jalón al pecho agarre neutro'
   useEffect(() => {
     setsRef.current = sets
   }, [sets])
@@ -275,7 +275,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
   if (showAnimation && hasInteractiveDemo) return (
     <div className="screen exercise-demo-screen">
-      <button className="link back" onClick={() => setShowAnimation(false)}>← Volver al jalón al pecho</button>
+      <button className="link back" onClick={() => setShowAnimation(false)}>← Volver al ejercicio</button>
       <span className="eyebrow">GUÍA VISUAL · AGARRE NEUTRO</span>
       <iframe
         className="exercise-demo-frame"

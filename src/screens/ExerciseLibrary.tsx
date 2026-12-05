@@ -41,7 +41,7 @@ function LibraryCard({ ex, expanded, onToggle }: { ex: Exercise; expanded: boole
   const guideName = animation?.guideName ?? ex.name
   const guide = GUIDES[guideName]
   const video = VIDEOS[guideName]
-  const hasDemo = ex.name === 'Jalón al pecho'
+  const hasDemo = !animation && ex.name === 'Jalón al pecho agarre neutro'
   return <section className="card exercise-library-card">
     <button className="exercise-library-heading" aria-expanded={expanded} onClick={onToggle}>
       <span><strong>{ex.name}</strong><small>{ex.muscle_primary}{ex.equipment ? ` · ${ex.equipment}` : ''}</small></span>
@@ -57,7 +57,7 @@ function LibraryCard({ ex, expanded, onToggle }: { ex: Exercise; expanded: boole
         <h4>Cómo hacerlo</h4><ol>{guide.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
         <h4>Evita</h4><ul>{guide.errors.map((err, i) => <li key={i}>{err}</li>)}</ul>
       </> : <p className="muted">Aún no hay una guía técnica escrita para este ejercicio.</p>}
-      {!animation && (video ? <details><summary>Ver referencia en video</summary><div className="exercise-library-video"><iframe title={`Video: ${ex.name}`} src={`https://www.youtube-nocookie.com/embed/${video}`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div></details> : <a className="link" href={videoSearchUrl(ex.name, guide?.query)} target="_blank" rel="noreferrer">Buscar demostración en YouTube ↗</a>)}
+      {!animation && !hasDemo && (video ? <details><summary>Ver referencia en video</summary><div className="exercise-library-video"><iframe title={`Video: ${ex.name}`} src={`https://www.youtube-nocookie.com/embed/${video}`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div></details> : <a className="link" href={videoSearchUrl(ex.name, guide?.query)} target="_blank" rel="noreferrer">Buscar demostración en YouTube ↗</a>)}
     </div>}
   </section>
 }

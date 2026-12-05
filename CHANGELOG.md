@@ -1,5 +1,10 @@
 ## 3.43 · Revisar antes de cerrar
 
+## 3.44
+
+- 18 guías animadas nativas en bucle, en la sesión y la biblioteca, asignadas por variante y conservando la guía escrita.
+- Vista de la máquina de referencia en los ejercicios donde el equipo puede variar.
+
 - La campana permite ver las series y el cardio registrados antes de cerrar una sesión anterior.
 - Cerrar conserva los datos y la fecha originales; el plan no rellena registros que faltan.
 

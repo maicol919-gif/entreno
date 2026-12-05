@@ -826,6 +826,7 @@ label { color: #a4b1ad; }
 .exercise-short-guide img{display:block;width:100%;height:auto;border-radius:.65rem}
 .guide-animation{margin:.65rem 0}
 .guide-animation video,.guide-animation img{display:block;width:100%;height:auto;border-radius:.65rem;background:#101b25}
+.guide-animation figcaption{font-size:.82rem;margin-top:.35rem}
 .guide-animation video:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .exercise-short-guide figcaption{display:flex;justify-content:space-around;font-size:.84rem;margin:.3rem 0;opacity:.8}
 .new-icon-heading,.free-cycle,.free-style.exrow{display:flex;align-items:center;gap:.65rem}

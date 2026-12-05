@@ -21,8 +21,10 @@ export default function GuideAnimation({ guide }: { guide: AnimatedGuide }) {
         preload="none"
         controls
         playsInline
+        loop
         muted
         onError={() => setUnavailable(true)}
       />}
+    {guide.variantNote && <figcaption className="muted">{guide.variantNote}</figcaption>}
   </figure>
 }

@@ -193,6 +193,12 @@ export const GUIDES: Record<string, Guide> = {
     errors: ['Rodillas hacia dentro', 'Despegar los talones', 'Rango corto o rebotar abajo'],
     query: 'Perfect Squat máquina sentadilla técnica',
   },
+  'Flexión de muñeca mancuerna sentado': {
+    setup: 'Siéntate y apoya el antebrazo en el muslo, con la palma hacia arriba y la mano justo fuera del borde de la rodilla.',
+    steps: ['Con el antebrazo apoyado, eleva la mano doblando solo la muñeca.', 'Vuelve despacio sin aflojar el agarre.'],
+    errors: ['Levantar el antebrazo', 'Dejar resbalar la mancuerna hacia los dedos'],
+    query: 'flexión de muñeca con mancuerna sentado antebrazo apoyado',
+  },
   'Glute Trainer': {
     setup: 'Ajusta la máquina para que el pie quede apoyado en la plataforma y la cadera alineada con el eje del movimiento.',
     steps: ['Empuja con el talón extendiendo la cadera.', 'Aprieta el glúteo 1 s arriba.', 'Vuelve controlado en 2 s sin soltar tensión.'],

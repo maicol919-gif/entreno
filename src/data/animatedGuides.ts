@@ -1,3 +1,5 @@
+import assets from './animatedGuideAssets.json'
+
 export interface AnimatedGuide {
   readonly guideName: string
   readonly video: string
@@ -5,23 +7,21 @@ export interface AnimatedGuide {
   readonly description: string
   readonly width: number
   readonly height: number
+  readonly variantNote?: string
 }
 
-const seatedCableRow: AnimatedGuide = {
-  guideName: 'Remo sentado en polea baja',
-  video: 'remo-polea-baja-v1.mp4',
-  poster: 'remo-polea-baja-v1.webp',
-  description: 'Remo sentado a dos manos con agarre neutro. El agarre va al abdomen y vuelve lentamente sin mover el torso.',
-  width: 640,
-  height: 628,
-}
+export const ANIMATED_GUIDES: readonly AnimatedGuide[] = assets
 
-const byName = new Map([
-  [seatedCableRow.guideName, seatedCableRow],
-  ['Remo sentado polea agarre neutro', seatedCableRow],
-  ['Remo sentado a dos manos en polea baja', seatedCableRow],
-])
+// Explicit compatibility only. An exercise from the same muscle group is not
+// a substitute when the equipment, grip, or execution changes.
+const byName = new Map<string, AnimatedGuide>()
+for (const row of assets) {
+  for (const name of [row.guideName, ...row.aliases]) {
+    if (byName.has(name)) throw new Error(`Guía animada duplicada: ${name}`)
+    byName.set(name, row)
+  }
+}
 
 export function getAnimatedGuide(exerciseName: string): AnimatedGuide | undefined {
-  return byName.get(exerciseName.trim())
+  return byName.get(exerciseName.trim().normalize('NFC'))
 }

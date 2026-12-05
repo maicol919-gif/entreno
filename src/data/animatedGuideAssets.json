@@ -1,0 +1,176 @@
+[
+  {
+    "guideName": "Press banca inclinado mancuernas",
+    "aliases": [],
+    "video": "press-inclinado-mancuernas-v2.mp4",
+    "poster": "press-inclinado-mancuernas-v2.webp",
+    "description": "Press inclinado con mancuernas y agarre prono. Se ven la inclinación del banco y el recorrido de ambas mancuernas.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Press de pecho máquina horizontal",
+    "aliases": [],
+    "video": "press-pecho-maquina-v2.mp4",
+    "poster": "press-pecho-maquina-v2.webp",
+    "description": "Press horizontal sentado. Las asas salen desde el pecho con los pies y la espalda apoyados.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Remo sentado en polea baja",
+    "aliases": [
+      "Remo sentado polea agarre neutro",
+      "Remo sentado a dos manos en polea baja"
+    ],
+    "video": "remo-polea-baja-v2.mp4",
+    "poster": "remo-polea-baja-v2.webp",
+    "description": "Remo sentado a dos manos, con agarre neutro. El asa va al abdomen y vuelve sin impulso.",
+    "width": 576,
+    "height": 566
+  },
+  {
+    "guideName": "Jalón al pecho",
+    "aliases": [],
+    "video": "jalon-al-pecho-v2.mp4",
+    "poster": "jalon-al-pecho-v2.webp",
+    "description": "Jalón al pecho con barra y agarre prono. La barra baja por delante, no detrás del cuello.",
+    "width": 448,
+    "height": 448
+  },
+  {
+    "guideName": "Press militar mancuernas",
+    "aliases": [],
+    "video": "press-militar-mancuernas-v2.mp4",
+    "poster": "press-militar-mancuernas-v2.webp",
+    "description": "Press de hombros sentado, con respaldo casi vertical y mancuernas con agarre prono.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Elevación lateral polea baja",
+    "aliases": [
+      "Elevación lateral en polea"
+    ],
+    "video": "elevacion-lateral-polea-v2.mp4",
+    "poster": "elevacion-lateral-polea-v2.webp",
+    "description": "Elevación lateral unilateral. Se ve el cable desde la polea baja contraria hasta el asa.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Elevación posterior cruzada polea baja",
+    "aliases": [],
+    "video": "elevacion-posterior-cruzada-polea-v2.mp4",
+    "poster": "elevacion-posterior-cruzada-polea-v2.webp",
+    "description": "Elevación posterior con ambas poleas bajas y cables cruzados.",
+    "width": 480,
+    "height": 480
+  },
+  {
+    "guideName": "Encogimiento de hombros mancuernas",
+    "aliases": [],
+    "video": "encogimiento-mancuernas-v2.mp4",
+    "poster": "encogimiento-mancuernas-v2.webp",
+    "description": "Encogimiento vertical con mancuernas. Los brazos se mantienen largos sin rotar los hombros.",
+    "width": 304,
+    "height": 368
+  },
+  {
+    "guideName": "Curl martillo",
+    "aliases": [],
+    "video": "curl-martillo-bilateral-v2.mp4",
+    "poster": "curl-martillo-bilateral-v2.webp",
+    "description": "Curl martillo bilateral con las palmas enfrentadas y las mancuernas en agarre neutro.",
+    "width": 352,
+    "height": 528,
+    "variantNote": "Demostración bilateral, no alterna."
+  },
+  {
+    "guideName": "Extensión tríceps polea alta (una mano)",
+    "aliases": [],
+    "video": "triceps-cuerda-unilateral-v2.mp4",
+    "poster": "triceps-cuerda-unilateral-v2.webp",
+    "description": "Extensión de tríceps a una mano. El antebrazo gira en el codo y la mano mantiene el agarre.",
+    "width": 290,
+    "height": 640,
+    "variantNote": "Ejemplo con cuerda individual con tope."
+  },
+  {
+    "guideName": "Flexión de muñeca mancuerna sentado",
+    "aliases": [],
+    "video": "flexion-muneca-mancuerna-v2.mp4",
+    "poster": "flexion-muneca-mancuerna-v2.webp",
+    "description": "Flexión de muñeca sentado, con antebrazo apoyado, palma arriba y una mancuerna.",
+    "width": 480,
+    "height": 512
+  },
+  {
+    "guideName": "Crunch",
+    "aliases": [],
+    "video": "crunch-suelo-animado-v2.mp4",
+    "poster": "crunch-suelo-animado-v2.webp",
+    "description": "Crunch en el suelo. Se elevan los hombros acercando las costillas a la pelvis sin tirar del cuello.",
+    "width": 512,
+    "height": 320
+  },
+  {
+    "guideName": "Prensa de piernas",
+    "aliases": [],
+    "video": "prensa-de-piernas-v2.mp4",
+    "poster": "prensa-de-piernas-v2.webp",
+    "description": "Prensa inclinada con trineo. La espalda se mantiene apoyada y las rodillas no se bloquean.",
+    "width": 480,
+    "height": 320,
+    "variantNote": "Ejemplo en prensa inclinada de trineo."
+  },
+  {
+    "guideName": "Extensión de cuádriceps",
+    "aliases": [],
+    "video": "extension-cuadriceps-v2.mp4",
+    "poster": "extension-cuadriceps-v2.webp",
+    "description": "Extensión sentada con rodillo por delante de las tibias. Los muslos y caderas permanecen apoyados.",
+    "width": 448,
+    "height": 512
+  },
+  {
+    "guideName": "Peso muerto rumano barra",
+    "aliases": [
+      "Peso muerto rumano con barra"
+    ],
+    "video": "peso-muerto-rumano-barra-v2.mp4",
+    "poster": "peso-muerto-rumano-barra-v2.webp",
+    "description": "Peso muerto rumano con barra. De perfil se aprecia cómo la cadera va hacia atrás y la barra queda cerca de las piernas.",
+    "width": 416,
+    "height": 512
+  },
+  {
+    "guideName": "Glute Trainer",
+    "aliases": [],
+    "video": "hip-thrust-nautilus-v2.mp4",
+    "poster": "hip-thrust-nautilus-v2.webp",
+    "description": "Hip thrust en máquina con cinturón pélvico. La plataforma y los pies se mantienen fijos.",
+    "width": 576,
+    "height": 384,
+    "variantNote": "Referencia: Nautilus Glute Drive. Los apoyos y el mecanismo de tu máquina pueden ser distintos."
+  },
+  {
+    "guideName": "Encogimiento aductor",
+    "aliases": [],
+    "video": "aduccion-cadera-maquina-v2.mp4",
+    "poster": "aduccion-cadera-maquina-v2.webp",
+    "description": "Aducción sentada con apoyos por dentro de las rodillas. Las piernas se cierran y vuelven con control.",
+    "width": 384,
+    "height": 480
+  },
+  {
+    "guideName": "Elevación gemelo máquina",
+    "aliases": [],
+    "video": "gemelos-maquina-de-pie-v2.mp4",
+    "poster": "gemelos-maquina-de-pie-v2.webp",
+    "description": "Elevación de gemelos de pie con el antepié apoyado. Se ve el recorrido del talón desde el lateral.",
+    "width": 320,
+    "height": 576,
+    "variantNote": "Ejemplo en máquina de gemelos de pie, no en la máquina sentada."
+  }
+]

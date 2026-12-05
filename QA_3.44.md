@@ -1,6 +1,8 @@
-# Entreno 3.44 · Remo sentado en polea baja
+# Entreno 3.44 · Guías animadas del catálogo
 
-- Una repetición de 4 s, con el aspecto aprobado, disponible al pulsar «Cómo hacerlo» en la sesión o al abrir la ficha en la biblioteca. Controles nativos, sin reproducción automática, ligera (153 KiB) y sin interfaz incrustada.
-- Se comparte entre los tres nombres compatibles del remo sentado a dos manos en polea baja; no se asigna a remo unilateral, Hammer o jalón. Si falla la carga, quedan la imagen y las indicaciones preparadas y se puede reintentar.
-- 150 pruebas de Vitest; compilación TypeScript/Vite y comprobación con el ancho móvil en Chrome headless, sobre la aplicación compilada con API ficticia. Se vio reproducción real en biblioteca y sesión, prueba de fallo y reintento, ocultación al cerrar, ausencia de peticiones del vídeo antes de abrir una ficha y ninguna escritura a la API de prueba. H.264 validado con decodificación completa.
-- Sin migraciones ni cambios a datos de sesiones. No probado en Safari físico. No publicado.
+- 18 animaciones H.264 propias con póster, controles nativos, bucle tras pulsar reproducir, audio silenciado y sin reproducción automática. No precarga MP4 ni inicia descargas al abrir la biblioteca o al desplegar fichas; la PWA no precachea los MP4.
+- En sesión se ven en «Cómo hacerlo»; en Evolución se ven abriendo el ejercicio. Conserva los textos y referencias ya existentes para los ejercicios sin animación. Ante un fallo de la red sigue la guía escrita y se puede reintentar.
+- Equivalencias explícitas únicamente (remo sentado bilateral, elevación lateral unilateral en polea y peso muerto rumano con barra). El jalón prono recibe el vídeo; el jalón neutro conserva su demostración interactiva. La máquina Nautilus es un ejemplo de Glute Trainer, nunca un sustituto de Smith; variantes o accesorios específicos se indican debajo del vídeo.
+- Alcance: 20 de 80 nombres del catálogo que aparece en el código, con 18 clips distintos. No representa el recuento privado de ejercicios personalizados. Pendientes en COVERAGE_3.44.md.
+- QA: 151 pruebas Vitest, TypeScript/Vite, 18 MP4 decodificados y 18 fichas comprobadas mediante la compilación real en Chrome con tamaño móvil y API simulada. Reproducción del Glute Trainer, retorno real al inicio, jalón mostrado durante una sesión, cuatro variantes incompatibles sin vídeo y ninguna escritura a la API de prueba. No comprobado en iPhone físico.
+- Sin migraciones, sin cambios al historial ni a las rutinas. El dist local usa valores ficticios de Supabase solo para pruebas y no se debe publicar. No publicado.
