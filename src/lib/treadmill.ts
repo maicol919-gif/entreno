@@ -471,3 +471,23 @@ export const EFFORT_LEVELS: { label: string; hint: string; value: number }[] = [
   { label: 'Duro', hint: 'frases cortas, me costó', value: 7 },
   { label: 'Máximo', hint: 'al límite', value: 9 },
 ]
+
+/** One immutable list drives preview, elapsed time and saved duration. Extend only the easy cooldown. */
+export function guidedSegments(level: Level, phase: Phase, cfg: IntervalConfig, reduced: boolean, requested?: number | null): Segment[] {
+  const minutes = requested ?? levelMinutes(level, phase)
+  if (!Number.isFinite(minutes) || minutes < MIN_CARDIO_MIN) return []
+  const total = Math.floor(minutes) * 60
+  if (level === 'suave') {
+    const edge = Math.min(4, Math.floor(minutes / 3)) * 60
+    return [
+      seg('Entrada suave', edge, 4.5, 1, 'warm'),
+      seg('Ritmo suave', total - 2*edge, reduced ? 5 : 5.5, reduced ? 2 : 3, 'rec'),
+      seg('Vuelta a la calma', edge, 4.5, 1, 'cool'),
+    ]
+  }
+  const known = buildSession(level, phase, cfg, reduced, minutes)
+  const delta = total - totalSeconds(known)
+  const tail = known.at(-1)
+  if (!tail || tail.sec + delta < 45) return []
+  return [...known.slice(0,-1),{...tail,sec:tail.sec + delta}]
+}

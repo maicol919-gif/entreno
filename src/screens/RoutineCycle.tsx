@@ -1,3 +1,4 @@
+import { STYLE, type FreeStyle } from '../lib/freeWorkout'
 const ROUTINE_ICONS: Record<number, { label: string; path: string; head?: [number, number] }> = {
   1: { label: 'Cuádr.', path: 'm12 7-1 6 6 2 3 6m-9-8-5 5H2m10-9 4 2h4M7 22H3m16 0h3', head: [13, 3.5] },
   2: { label: 'Espalda', path: 'M3 4h18m-15 0v5l5 4m7-9v5l-5 4m-5 9 2-6h4l2 6', head: [12, 9] },
@@ -6,10 +7,11 @@ const ROUTINE_ICONS: Record<number, { label: string; path: string; head?: [numbe
   5: { label: 'Torso', path: 'M8 3 3 6l-2 5 5 2 2-3v11h8V10l2 3 5-2-2-5-5-3c0 3-8 3-8 0ZM9 10h6m-5 4h4m-3 3h2' },
 }
 
-export default function RoutineCycle({ cycle, order, names }: {
+export default function RoutineCycle({ cycle, order, names, free }: {
   cycle: number
   order: number[]
   names: Record<number, string>
+  free?: {style:FreeStyle; minutes:number; date:string}
 }) {
   return <section className="card routine-cycle" aria-labelledby="routine-cycle-title">
     <h2 id="routine-cycle-title">Tu constancia</h2>
@@ -31,6 +33,7 @@ export default function RoutineCycle({ cycle, order, names }: {
         </li>
       })}
     </ol>
-    {order.length === 0 && <p className="muted">Tu primera rutina completada aparecerá aquí.</p>}
+    {free&&<div className="free-cycle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={STYLE[free.style].icon}/></svg><span><strong>{STYLE[free.style].name}</strong><small>Sesión libre completada · {free.minutes} min · {free.date.split("-").slice(1).reverse().join("/")}</small></span></div>}
+    {order.length === 0 && !free && <p className="muted">Tu primera rutina completada aparecerá aquí.</p>}
   </section>
 }

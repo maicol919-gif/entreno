@@ -4,7 +4,8 @@ import { supabase } from '../lib/supabase'
 import { fmtDate, fmtSets, loadPast } from '../lib/history'
 import { suggest, type Suggestion } from '../lib/progression'
 import type { Prescription } from '../lib/plan'
-import { GUIDES, VIDEOS, videoSearchUrl } from '../data/guides'
+import GuidePanel from './GuidePanel'
+import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
 import { knownVariantCandidates } from '../lib/fullRotation'
@@ -58,15 +59,12 @@ interface Props {
   flag: { reason: string | null; date: string } | null
   /** reemplazos sugeridos (mismo músculo, disponibles) */
   alts: Exercise[]
-  onReplace: (exerciseId: string) => void
-  /** "No hay esta máquina": marca el ejercicio como no disponible y devuelve reemplazos */
-  onMissing: () => Promise<Exercise[]>
+  discomfortAlts: Exercise[]
+  onReplace: (exerciseId: string | null, performed: number) => Promise<boolean>
 }
 
-const STAR_TEXT = ['No me gustó nada', 'Casi no me gustó', 'Normal', 'Me gustó', 'Me encantó']
 
-export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, alts, onReplace, onMissing, onDefer, postponed, remainingMinutes, plannedExerciseIds }: Props) {
-  const [missingAlts, setMissingAlts] = useState<Exercise[] | null>(null)
+export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, alts, discomfortAlts, onReplace, onDefer, postponed, remainingMinutes, plannedExerciseIds }: Props) {
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [loadDrafts, setLoadDrafts] = useState<Record<string, string>>({})
   const [past, setPast] = useState<PastSession[]>([])
@@ -79,19 +77,17 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const setsRef = useRef<SetRow[] | null>(null)
   const [pending, setPending] = useState(0)
   const [showGuide, setShowGuide] = useState(false)
-  const [showVideo, setShowVideo] = useState(false)
+  const [action, setAction] = useState<'menu'|'discomfort'|'change'|'discomfort-change'|null>(null)
+  const [chosenAlt,setChosenAlt]=useState<string|null>(null)
+  const [preview, setPreview] = useState<Exercise|null>(null)
+  const [changing, setChanging]=useState(false)
+  const [changeError,setChangeError]=useState('')
   const [showAnimation, setShowAnimation] = useState(false)
-  const [fb, setFb] = useState<'idle' | 'ask' | 'sent'>('idle')
-  const [fbNote, setFbNote] = useState('')
   const { exercises: allExercises } = useData()
-  const [rating, setRating] = useState<number | null>(null)
-  const [avg, setAvg] = useState<{ avg: number; n: number } | null>(null)
   const [ref, setRef] = useState<ReturnType<typeof startingLoad>>(null)
   const [referenceReady,setReferenceReady] = useState(false)
   const [knownVariant,setKnownVariant] = useState<Exercise | null>(null)
   const excludedKey=(plannedExerciseIds??[]).join(',')
-  const videoId = VIDEOS[exercise.name]
-  const guide = GUIDES[exercise.name]
   const hasInteractiveDemo = exercise.name === 'Jalón al pecho'
   useEffect(() => {
     setsRef.current = sets
@@ -121,7 +117,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         noteData = legacy.data
         canClassifyNotes = false
       }
-      let rows = (cur.data ?? []) as SetRow[]
+      let rows = ((cur.data ?? []) as SetRow[]).filter(r=>r.done || r.set_number<=rx.sets)
       if (rows.length === 0) {
         const key = `${sessionId}:${exercise.id}`
         let pending = inflight.get(key)
@@ -145,7 +141,6 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       setNote(noteData?.note ?? '')
       setNoteType(noteData?.note_type ?? 'otra')
       setNoteTypeAvailable(canClassifyNotes)
-      setRating(noteData?.rating ?? null)
     })()
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -193,6 +188,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   }
 
   function toggleDone(row: SetRow) {
+    if (!row.done && isometricCore(exercise.name)) { patch(row.id, {done:true}, true); startRest(); return }
     if (!row.done && row.rir == null) {
       setNeedRir(row.id)
       return
@@ -235,9 +231,6 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      const { data } = await supabase.from('session_exercise_notes').select('rating').eq('exercise_id', exercise.id).not('rating', 'is', null)
-      const rs = (data ?? []).map((r) => Number(r.rating))
-      if (!cancelled) setAvg(rs.length ? { avg: rs.reduce((a, b) => a + b, 0) / rs.length, n: rs.length } : null)
       const history = await Promise.all(comparableCandidates(exercise,allExercises).map(async source=>({source, last:(await loadPast(source.id).catch(()=>[]))[0]})))
       const estimate=startingLoad(exercise,history.filter(h=>!!h.last),rx.repMin)
       if (!cancelled) setRef(estimate)
@@ -260,18 +253,6 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     for (const row of sets) if (!row.done) patch(row.id,{load_kg:ref.kg},true)
   }
 
-  async function saveRating(n: number | null) {
-    setRating(n)
-    // 1-2 estrellas = no te gustó: la próxima vez se proponen reemplazos
-    const low = n != null && n <= 2
-    await saveExerciseNote({ rating: n, uncomfortable: low, discomfort_reason: null })
-  }
-
-  async function sendVideoFeedback() {
-    setFb('sent')
-    await supabase.from('exercise_feedback').insert({ exercise_id: exercise.id, kind: 'video_no_coincide', note: fbNote || null })
-  }
-
   function useSuggestion() {
     if (!sugg || !sets) return
     setLoadDrafts({})
@@ -280,8 +261,16 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       if (!r.done) patch(r.id, { reps: t.reps, load_kg: t.load_kg }, true)
     })
   }
-
   const last = past[0]
+  async function doReplace(id:string|null,discomfort:boolean){
+    if (!setsRef.current || changing || pending) return
+    setChanging(true);setChangeError('')
+    try {
+      const n=setsRef.current.filter(x=>x.done).length
+      if(discomfort)await saveExerciseNote({uncomfortable:true,discomfort_reason:'dolor'})
+      if(!await onReplace(id,n))setChangeError('No se pudo cambiar. Comprueba que las series estén guardadas.')
+    }finally{setChanging(false)}
+  }
   const allDone = !!sets && sets.length > 0 && sets.every((r) => r.done)
 
   if (showAnimation && hasInteractiveDemo) return (
@@ -302,95 +291,32 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     <div className="screen">
       <button className="link back" onClick={onBack}>← Sesión</button>
       {remainingMinutes != null && <span className="workout-time-left">{remainingMinutes} min restantes</span>}
-      <h2>{exercise.name}</h2>
-      <p className="muted">
-        {exercise.muscle_primary} · {rx.sets} × {rx.repMin}-{rx.repMax} · RIR {rx.rirTarget}
-        {rx.label ? ` · ${rx.label}` : ''}
-        {avg ? ` · ★ ${avg.avg.toFixed(1)} (${avg.n})` : ''}
-      </p>
-      {pending > 0 && <p className="err">Sin conexión: {pending} serie(s) pendientes de guardar. Se reintenta solo.</p>}
-      {exercise.fixed_note && <p className="fixed">📌 {exercise.fixed_note}</p>}
-      {last?.note && <section className="card warn"><h3>Tu recordatorio</h3><p className="note">{last.note}</p>{last.note_type === 'tecnica' && <p className="muted"><strong>Cómo hacerlo para mí:</strong> recordatorio personal; consulta también la guía general de técnica.</p>}</section>}
-      {hasInteractiveDemo && (
-        <section className="card exercise-demo-entry">
-          <div><span className="eyebrow">ANIMACIÓN INTERACTIVA</span><p className="muted">Recorrido completo con el mango neutro que elegiste.</p></div>
-          <button className="primary" onClick={() => setShowAnimation(true)}>▶ Ver cómo hacerlo</button>
+      <div className="exercise-title-actions"><h2>{exercise.name}</h2>
+        <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>
+        <button type="button" className="exercise-icon" aria-label="Opciones del ejercicio" title="Opciones" aria-expanded={!!action} onClick={()=>{setAction('menu');setChangeError('');setChosenAlt(null);setPreview(null)}}>···</button>
+      </div>
+      <p className="muted">{exercise.muscle_primary} · {rx.sets} × {rx.repMin}–{rx.repMax}{isometricCore(exercise.name) ? ' s' : ` · RIR ${rx.rirTarget}`}</p>
+      {pending > 0 && <p className="err">Sin conexión: {pending} serie(s) pendientes de guardar.</p>}
+      {exercise.fixed_note && <p className="fixed">{exercise.fixed_note}</p>}
+      {flag && <p className="muted">Este ejercicio te incomodó antes.</p>}
+      {showGuide && <GuidePanel key={exercise.id} exercise={exercise}/>}
+      {changeError && !action && <p className="err" role="alert">{changeError}</p>}
+      {action && <div className="exercise-sheet-backdrop" onClick={()=>{if(!changing) setAction(null)}}>
+        <section className="card exercise-action-sheet" role="dialog" aria-modal="true" aria-label={action==='discomfort'?'Me molesta':'Opciones del ejercicio'} onClick={e=>e.stopPropagation()}>
+          <button type="button" className="exercise-icon sheet-close" onClick={()=>setAction(null)} disabled={changing} aria-label="Cerrar">×</button>
+          {action==='menu' ? <button className="link" onClick={()=>setAction('discomfort')}>⚠ Me molesta</button> : action==='discomfort' ? <>
+            <h3>¿Te molesta?</h3><p className="muted">Lo que ya hiciste queda guardado.</p>
+            <button type="button" className="primary" onClick={()=>setAction('discomfort-change')}>Ver alternativas</button>
+          </> : <>
+            <h3>{action==='change'?'Cambiar ejercicio':'Alternativas'}</h3>
+            {!(action==='change'?alts:discomfortAlts).length&&<p className="muted">No hay una alternativa disponible del mismo tipo.</p>}
+            {(action==='change'?alts:discomfortAlts).map(a=><div className="choice-row" key={a.id}><button className="choice" disabled={changing} aria-pressed={chosenAlt===a.id} onClick={()=>setChosenAlt(a.id)}><strong>{a.name}</strong> <span className="muted">{a.equipment}</span></button><button type="button" className="exercise-icon" aria-label={'Guía de '+a.name} title="Cómo hacerlo" onClick={()=>setPreview(preview?.id===a.id?null:a)}>▷</button>{preview?.id===a.id&&<GuidePanel key={a.id} exercise={a}/>}</div>)}
+            {chosenAlt&&<button type="button" className="primary" disabled={changing} onClick={()=>void doReplace(chosenAlt,action==='discomfort-change')}>Usar {(action==='change'?alts:discomfortAlts).find(e=>e.id===chosenAlt)?.name}</button>}
+            {action==='discomfort-change'&&<button className="link" disabled={changing} onClick={()=>void doReplace(null,true)}>Omitir lo que falta</button>}
+            {changeError&&<p className="err" role="alert">{changeError}</p>}
+          </>}
         </section>
-      )}
-
-      {flag && (
-        <section className="card warn">
-          <h3>La última vez no te gustó</h3>
-          <p className="muted">Lo puntuaste con 1-2 estrellas ({flag.date}). Puedes reemplazarlo en tu rutina; el historial de este ejercicio se conserva.</p>
-          {alts.length === 0 && <p className="muted">No encuentro reemplazos disponibles del mismo músculo. Marca más ejercicios como disponibles en Gimnasio o dime qué máquinas hay.</p>}
-          {alts.map((a) => (
-            <button key={a.id} className="choice" onClick={() => onReplace(a.id)}>
-              Cambiar por <strong>{a.name}</strong> <span className="muted">· {a.equipment ?? ''}</span>
-            </button>
-          ))}
-          <p className="muted">Si lo mantienes y hoy lo puntúas con 3 o más, esta alerta desaparece.</p>
-        </section>
-      )}
-
-      {missingAlts && (
-        <section className="card warn">
-          <h3>Sin esta máquina</h3>
-          <p className="muted">Quedó marcada como no disponible. Elige con qué reemplazarla en tu rutina:</p>
-          {missingAlts.length === 0 && <p className="muted">No encuentro reemplazos del mismo músculo. Dímelo y lo resolvemos.</p>}
-          {missingAlts.map((a) => (
-            <button key={a.id} className="choice" onClick={() => onReplace(a.id)}>
-              Cambiar por <strong>{a.name}</strong> <span className="muted">· {a.equipment ?? ''}</span>
-            </button>
-          ))}
-        </section>
-      )}
-
-      <section className="card guide">
-        <div className="row between">
-          <h3>Cómo hacerlo</h3>
-          <button className="link" onClick={() => setShowGuide((v) => !v)}>{showGuide ? 'Ocultar' : 'Ver'}</button>
-        </div>
-        {showGuide && guide && (
-          <>
-            <p><strong>Posición:</strong> {guide.setup}</p>
-            <ol>{guide.steps.map((s) => <li key={s}>{s}</li>)}</ol>
-            <p><strong>Evita:</strong></p>
-            <ul>{guide.errors.map((s) => <li key={s}>{s}</li>)}</ul>
-          </>
-        )}
-        {showGuide && !guide && <p className="muted">Aún no hay guía escrita para este ejercicio.</p>}
-        {videoId && !showVideo && <button className="primary" onClick={() => setShowVideo(true)}>▶ Ver video de la técnica</button>}
-        {videoId && showVideo && (
-          <div className="video">
-            <iframe
-              src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0&playsinline=1`}
-              title={exercise.name}
-              allow="encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
-              loading="lazy"
-            />
-          </div>
-        )}
-        <a className="btnlink" href={videoSearchUrl(exercise.name, guide?.query)} target="_blank" rel="noreferrer">
-          {videoId ? 'Buscar más videos' : '▶ Buscar videos de la técnica'}
-        </a>
-        {fb === 'idle' && (
-          <button className="link" onClick={() => setFb('ask')}>El video o la explicación no coinciden</button>
-        )}
-        {fb === 'ask' && (
-          <div>
-            <label>¿Qué es distinto? (opcional)
-              <input value={fbNote} onChange={(e) => setFbNote(e.target.value)} placeholder="Ej.: el video lo hace sentado y yo de pie" />
-            </label>
-            <div className="row">
-              <button onClick={() => void sendVideoFeedback()}>Enviar aviso</button>
-              <button className="link" onClick={() => setFb('idle')}>Cancelar</button>
-            </div>
-          </div>
-        )}
-        {fb === 'sent' && <p className="muted">Gracias: lo reviso y lo corrijo.</p>}
-      </section>
-
+      </div>}
       <section className="card exercise-context-card history-context">
         <span className="context-tag">TU REGISTRO ANTERIOR</span>
         <h3>Última vez</h3>
@@ -405,7 +331,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         )}
       </section>
 
-      {warmup > 0 && (
+      {warmup > 0 && !isometricCore(exercise.name) && (
         <section className="card warmup-context">
           <div className="warmup-heading"><span aria-hidden="true">↗</span><div><span className="context-tag">PREPARA EL MOVIMIENTO</span><h3>Aproximación</h3></div></div>
           <p className="warmup-lead">{warmup} serie{warmup === 1 ? '' : 's'} ligera{warmup === 1 ? '' : 's'} antes del trabajo efectivo.</p>
@@ -424,7 +350,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         </section>
       )}
 
-      {sugg && (
+      {sugg && !isometricCore(exercise.name) && (
         <section className={`card sugg exercise-goal-card ${sugg.kind}`}>
           <span className="context-tag">TU PLAN DE TRABAJO</span>
           <h3>Objetivo de hoy</h3>
@@ -441,20 +367,20 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
             </div>
             <button type="button" className="goal-apply" disabled={!sets?.some(r=>!r.done)} onClick={useReference}>Usar {ref.kg} {LOAD_LABEL[exercise.load_type]}</button>
           </>}
-          {sugg.kind === 'new' && !ref && referenceReady && exercise.load_type !== 'bodyweight' && <><p className="muted">Sin un peso comparable en tu historial.</p>{knownVariant && sets && sets.every(r=>!r.done) && <button className="goal-apply" onClick={()=>onReplace(knownVariant.id)}>Elegir {knownVariant.name}</button>}</>}
+          {sugg.kind === 'new' && !ref && referenceReady && exercise.load_type !== 'bodyweight' && <><p className="muted">Sin un peso comparable en tu historial.</p>{knownVariant && sets && sets.every(r=>!r.done) && <button className="goal-apply" onClick={()=>void doReplace(knownVariant.id,false)}>Elegir {knownVariant.name}</button>}</>}
 
         </section>
       )}
 
       <section className="card">
         <h3>Registro <span className="muted">({LOAD_LABEL[exercise.load_type]})</span></h3>
-        <div className="set head"><span>#</span><span>Reps</span><span>Carga</span><span>RIR</span><span /></div>
+        <div className="set head"><span>#</span><span>{isometricCore(exercise.name)?'Seg':'Reps'}</span><span>Carga</span><span>RIR</span><span /></div>
         {(sets ?? []).map((r) => (
           <div className={`set ${r.done ? 'done' : ''}`} key={r.id}>
             <span>{r.set_number}</span>
             <input inputMode="numeric" value={r.reps ?? ''} onChange={(e) => patch(r.id, { reps: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => save(setsRef.current!.find((x) => x.id === r.id)!)} />
-            <input aria-label={`Carga de la serie ${r.set_number}`} type="text" inputMode="decimal" value={loadDrafts[r.id] ?? (r.load_kg == null ? '' : String(r.load_kg))} onChange={(e) => { const raw = e.target.value; setLoadDrafts((cur) => ({ ...cur, [r.id]: raw })); const value = parsedLoad(raw); if (value !== undefined) patch(r.id, { load_kg: value }) }} onBlur={() => commitLoad(r.id)} />
-            <select className={needRir === r.id ? 'bad' : ''} value={r.rir == null ? '' : Math.min(r.rir, 3)} onChange={(e) => patch(r.id, { rir: e.target.value === '' ? null : Number(e.target.value) }, true)}>
+            <input disabled={isometricCore(exercise.name)} aria-label={`Carga de la serie ${r.set_number}`} type="text" inputMode="decimal" value={loadDrafts[r.id] ?? (r.load_kg == null ? '' : String(r.load_kg))} onChange={(e) => { const raw = e.target.value; setLoadDrafts((cur) => ({ ...cur, [r.id]: raw })); const value = parsedLoad(raw); if (value !== undefined) patch(r.id, { load_kg: value }) }} onBlur={() => commitLoad(r.id)} />
+            <select disabled={isometricCore(exercise.name)} className={needRir === r.id ? 'bad' : ''} value={r.rir == null ? '' : Math.min(r.rir, 3)} onChange={(e) => patch(r.id, { rir: e.target.value === '' ? null : Number(e.target.value) }, true)}>
               <option value="">RIR</option>
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 3 ? '3+' : n}</option>)}
             </select>
@@ -468,18 +394,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
             <button className="link" onClick={() => removeSet(sets[sets.length - 1])}>Quitar última</button>
           )}
         </div>
+        {sets?.length !== undefined && !sets.some(r=>r.done) && <button type="button" className="link workout-secondary" onClick={()=>{setChangeError('');setPreview(null);setChosenAlt(null);setAction('change')}}>Cambiar</button>}
         {onDefer && canDefer(sets != null,sets?.filter(r=>r.done).length ?? 0,true) && <button type="button" className="link workout-secondary" onClick={onDefer}>◷ Más tarde</button>}
-      </section>
-
-      <section className="card">
-        <h3>¿Qué tal te pareció?</h3>
-        <div className="stars">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} className={rating != null && n <= rating ? 'on' : ''} onClick={() => void saveRating(rating === n ? null : n)} aria-label={`${n} estrellas`}>★</button>
-          ))}
-        </div>
-        <p className="muted">{rating == null ? 'Opcional: 1 = no me gustó nada · 5 = me encantó. Sirve para elegir tus ejercicios preferidos.' : STAR_TEXT[rating - 1]}</p>
-        <button className="link" onClick={() => { if (window.confirm('¿Marcar "' + exercise.name + '" como no disponible en tu gimnasio?')) void onMissing().then(setMissingAlts) }}>No hay esta máquina</button>
       </section>
 
       {allDone && postponed && <div className="card workout-postponed"><span><small>Pendiente · Serie 1</small><strong>{postponed.name}</strong></span><button type="button" className="workout-resume" onClick={postponed.onResume}>Retomar</button></div>}

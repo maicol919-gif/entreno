@@ -22,7 +22,7 @@ import {
   MIN_CARDIO_MIN,
   legHints,
   levelFor,
-  levelMinutes,
+  guidedSegments,
   locate,
   matchCap,
   nextInterval,
@@ -118,10 +118,12 @@ interface Props {
   maxMinutes?: number | null
   recordedMinutes?: number
   plannedMinutes?: number
+  workoutDeadline?: number | null
+  workoutStarted?: number | null
   onBack: () => void
 }
 
-export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, extraMin = 0, maxMinutes = null, recordedMinutes = 0, plannedMinutes, onBack }: Props) {
+export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, extraMin = 0, maxMinutes = null, recordedMinutes = 0, plannedMinutes, workoutDeadline = null, workoutStarted = null, onBack }: Props) {
   const { clear: clearRest } = useRest()
   const saved = useRef((() => { const r = readRun(); if (!r || r.sessionId !== sessionId) return null; if (!r.saveId) { r.saveId = crypto.randomUUID(); writeRun(r) }; return r })())
   const [logs, setLogs] = useState<LogRow[] | null>(null)
@@ -197,14 +199,15 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const reduced = run?.reduced ?? (feel === 'cargadas' && level === 'suave')
   const cfg: IntervalConfig = run?.cfg ?? { ...nextHard.config, mediumSpeed: nextMed.mediumSpeed }
   const ph = run?.phase ?? phaseEff
-  const minutesEff = run ? (run.minutes ?? null) : maxMinutes == null ? minutesAvail : Math.min(Math.max(MIN_CARDIO_MIN,maxMinutes), minutesAvail ?? plannedMinutes ?? Infinity)
-  const extraEff = run ? run.extraMin ?? 0 : useExtra && maxMinutes == null && minutesAvail == null && extraMin >= 5 ? extraMin : 0
+  const minutesEff = run ? (run.minutes ?? null) : maxMinutes == null ? (minutesAvail ?? plannedMinutes ?? null) : Math.min(maxMinutes, minutesAvail ?? plannedMinutes ?? maxMinutes)
+  const extraEff = run ? run.extraMin ?? 0 : useExtra && plannedMinutes == null && maxMinutes == null && minutesAvail == null && extraMin >= 5 ? extraMin : 0
   const fullSec = useMemo(() => (level ? totalSecondsFull(buildSessionFull(level, ph, cfg, reduced, null)) : 0), [level, ph, cfg, reduced])
   const isShort = minutesEff != null && minutesEff * 60 < fullSec
   const segs: Segment[] = useMemo(() => {
     if (run?.mode === 'custom') return run.customSegments ?? []
+    if (run?.guided) return run.guided
     if (!level) return []
-    const base = buildSession(level, ph, cfg, reduced, minutesEff)
+    const base = run ? buildSession(level, ph, cfg, reduced, minutesEff) : guidedSegments(level, ph, cfg, reduced, minutesEff)
     if (extraEff <= 0 || level === 'suave') return base
     // la caminata extra va antes del enfriamiento, después de la última recuperación (test de habla)
     const walk: Segment = { label: 'Caminata suave extra', sec: extraEff * 60, speed: 5.0, incline: 2, kind: 'rec' }
@@ -212,7 +215,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   }, [level, ph, cfg, reduced, minutesEff, extraEff])
   const total = totalSeconds(segs)
 
-  const elapsed = run ? Math.max(0, Math.floor((now - run.start) / 1000)) : 0
+  const runTime = Math.min(now, workoutDeadline ?? Infinity, run?.pausedAt ?? Infinity)
+  const elapsed = run ? Math.max(0, Math.floor((runTime - run.start) / 1000)) : 0
   const pos = run ? locate(segs, elapsed) : null
   const finished = run != null && pos == null
   const sw = useMemo(() => speechWindow(segs), [segs])
@@ -266,8 +270,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
 
   // el cardio termina cuando el reloj lo dice, esté o no abierta la pantalla
   useEffect(() => {
-    if (finished) setPhase('form')
-  }, [finished])
+    if (finished || (run && workoutDeadline != null && now >= workoutDeadline)) setPhase('form')
+  }, [finished, run, workoutDeadline, now])
 
   /** Molestia leve que ya pasó: se levanta la pausa sin esperar otra sesión. */
   async function resolveHold() {
@@ -279,10 +283,10 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   }
 
   function begin() {
-    if (!feel || !level || (maxMinutes != null && (maxMinutes < MIN_CARDIO_MIN || total > maxMinutes * 60))) return
+    if (!feel || !level || !total || (maxMinutes != null && (maxMinutes < MIN_CARDIO_MIN || total > maxMinutes * 60))) return
     clearRest()
     lastIndex.current = -1
-    const r: Run = { start: Date.now(), saveId: crypto.randomUUID(), sessionId, sessionDate, level, phase: phaseEff, cfg, reduced, feel, match, minutes: isShort ? minutesEff : null, extraMin: extraEff }
+    const r: Run = { start: Date.now(), saveId: crypto.randomUUID(), sessionId, sessionDate, level, phase: phaseEff, cfg, reduced, feel, match, minutes: Math.round(total/60), guided:segs, reducedFromPlan:isShort, extraMin: extraEff }
     setNow(r.start)
     setRun(r)
     writeRun(r)
@@ -304,7 +308,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   }
 
   function stop() {
-    setStoppedAt(Date.now())
+    setStoppedAt(run?.pausedAt ?? Date.now())
     setPhase('form')
   }
 
@@ -315,13 +319,14 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     setPhase('plan')
   }
 
-  const workedSec = run ? Math.min(total, Math.floor(((stoppedAt ?? now) - run.start) / 1000)) : 0
+  const workedSec = run ? Math.max(0, Math.min(total, Math.floor((Math.min(stoppedAt ?? Infinity, runTime) - run.start) / 1000))) : 0
   const completed = run != null && (finished || workedSec >= total)
   const needsSpeech = run != null && completed && run.level !== 'suave'
   const asksSpeech = run != null && completed && (run.mode === 'custom' || run.level !== 'suave')
 
   async function save() {
     if (!run || savingRef.current || done) return
+    if (workedSec<1) {setErr('Inicia el cardio antes de registrar tiempo.');return}
     if (needsSpeech && !speech) {
       setErr('Haz el test de habla y elige el resultado.')
       return
@@ -344,7 +349,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         : run.level === 'media'
           ? { mediumSpeed: run.cfg.mediumSpeed, phase: run.phase }
           : { phase: run.phase }
-    if (run.mode !== 'custom' && run.minutes != null) Object.assign(protocol, { short: true, minutes: run.minutes })
+    if (run.mode !== 'custom' && run.minutes != null) Object.assign(protocol, { short: run.reducedFromPlan ?? true, minutes: run.minutes })
     const saveId = run.saveId ?? crypto.randomUUID()
     if (!run.saveId) { run.saveId=saveId; writeRun(run) }
     Object.assign(protocol, {save_id:saveId})
@@ -353,7 +358,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
       date: run.sessionDate ?? sessionDate,
       kind: run.mode === 'custom' ? 'otra' : kindOf(run.level),
       machine: 'Trotadora',
-      minutes: Math.max(1, Math.round((workedSec / 60) * 10) / 10),
+      minutes: Math.max(0.1, Math.round((workedSec / 60) * 10) / 10),
       rpe: effort,
       speech_test: asksSpeech ? speech : null,
       discomfort,
@@ -426,6 +431,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           {marks.map((m, k) => <i key={k} style={{ left: `${m}%` }} />)}
         </div>
         <p className="muted center-text">Quedan {fmt(remaining)} de {fmt(total)}</p>
+        {workoutStarted!=null&&workoutDeadline!=null&&<p className="muted center-text">Sesión {Math.min(Math.floor((workoutDeadline-workoutStarted)/60000),Math.max(0,Math.floor((now-workoutStarted)/60000)))} / {Math.round((workoutDeadline-workoutStarted)/60000)} min</p>}
 
         <ol className="seglist">
           {segs.map((s, i) => {
@@ -443,7 +449,12 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         </ol>
 
         {run.level === 'dura' && <p className="muted center-text">No te agarres de la barra. No recortes el enfriamiento.</p>}
-        <button onClick={stop}>Terminar antes</button>
+        <button className="primary" onClick={()=>{
+          const at=Date.now()
+          const next = run.pausedAt ? {...run,start:run.start+at-run.pausedAt,pausedAt:undefined} : {...run,pausedAt:at}
+          setNow(at); setRun(next); writeRun(next)
+        }}>{run.pausedAt ? 'Reanudar' : 'Pausar'}</button>
+        <button className="link" onClick={stop}>Terminar antes</button>
       </div>
     )
   }
@@ -644,7 +655,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             </div>
           )}
 
-          {maxMinutes != null ? <p className="muted">{minutesEff} min dentro de tu entreno.</p> : <section className="card">
+          {maxMinutes != null ? <p className="muted">{total ? `${fmt(total)} de cardio dentro de tu entreno.` : `No quedan ${MIN_CARDIO_MIN} min para iniciar cardio guiado.`}</p> : <section className="card">
             <h3>¿Cuánto tiempo tienes para el cardio?</h3>
             <div className="timechips">
               {[MIN_CARDIO_MIN, 15, 20, 25, 30, 40].filter((m) => m * 60 < fullSec).map((m) => (
@@ -668,7 +679,6 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             {(['dura', 'media', 'suave'] as Level[]).map((l) => (
               <button key={l} disabled={(l === 'dura' && capEff !== 'dura') || (l === 'media' && capEff === 'suave')} className={`levelchip ${level === l ? 'on' : ''}`} onClick={() => setLevelChoice(l)}>
                 <strong>{LEVEL_LABEL[l]}</strong>
-                <span>{levelMinutes(l, phaseEff)} min</span>
                 {recommended === l && <small>recomendado</small>}
               </button>
             ))}
@@ -715,7 +725,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
                 )
               })}
             </ol>
-            <button className="primary" onClick={begin} disabled={logs === null || (maxMinutes != null && (maxMinutes < MIN_CARDIO_MIN || total > maxMinutes * 60))}>Empezar guiado</button>
+            <button className="primary" onClick={begin} disabled={logs === null || !total || (maxMinutes != null && (maxMinutes < MIN_CARDIO_MIN || total > maxMinutes * 60))}>Empezar guiado</button>
             <p className="muted center-text">Parpadea y suena en cada cambio de tramo. Mantiene la pantalla encendida. Si la página se recarga, el cardio sigue contando y se reabre solo.</p>
           </section>
         </>

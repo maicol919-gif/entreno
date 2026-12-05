@@ -14,6 +14,8 @@ export interface Exercise {
   rep_max: number
   fixed_note: string | null
   available: boolean
+  preference?: number
+  avoid_in_plans?: boolean
 }
 
 export interface RoutineDay {
@@ -60,6 +62,10 @@ export interface SavedWorkout {
   cardioOptional: boolean
   restSeconds: number
   week: number
+  skipped?: number
+  freeStyle?: import('./lib/freeWorkout').FreeStyle
+  freeSteps?: import('./lib/freeWorkout').FreeStep[]
+  freeEndedElapsed?: number
 }
 
 export interface SetRow {

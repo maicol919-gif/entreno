@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useData } from '../store'
 import { fmtDate, fmtSets, loadPast } from '../lib/history'
-import { totalLoad } from '../lib/progression'
-import type { Exercise, PastSession } from '../types'
+import { supabase } from '../lib/supabase'
+import { STYLE } from '../lib/freeWorkout'
+import { isometricCore } from '../lib/sessionDesign'
+import type { Exercise, PastSession, Session } from '../types'
 
 export default function HistoryTab() {
   const { exercises } = useData()
   const [open, setOpen] = useState<Exercise | null>(null)
+  const [free,setFree]=useState<Session[]>([])
+  useEffect(()=>{
+    let live=true
+    void supabase.from('sessions').select('*').not('workout_plan->>freeStyle','is',null).neq('status','in_progress').order('started_at',{ascending:false}).limit(20).then(({data})=>{
+      if(live)setFree((data??[]) as Session[])
+    })
+    return()=>{live=false}
+  },[])
   if (open) return <ExerciseHistory ex={open} onBack={() => setOpen(null)} />
 
   const groups = new Map<string, Exercise[]>()
@@ -14,6 +24,9 @@ export default function HistoryTab() {
   return (
     <div className="screen">
       <h2>Historial por ejercicio</h2>
+      {free.length>0&&<details className="card"><summary>Sesiones libres</summary>
+        {free.map(row=>{const plan=row.workout_plan;return plan?.freeStyle&&<details key={row.id}><summary>{STYLE[plan.freeStyle].name} · {fmtDate(row.date)} · {Math.round((plan.freeEndedElapsed??0)/60)} min{row.status==='incomplete'?' · incompleta':''}</summary><p>Plan: {[...new Set((plan.freeSteps??[]).filter(x=>x.kind==='work').map(x=>x.name))].join(' · ')}</p></details>})}
+      </details>}
       {[...groups.entries()].map(([muscle, list]) => (
         <section key={muscle} className="card">
           <h3>{muscle}</h3>
@@ -31,14 +44,27 @@ export default function HistoryTab() {
 
 function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
   const [past, setPast] = useState<PastSession[] | null>(null)
-  const [metric, setMetric] = useState<'load' | 'reps' | 'rir'>('load')
+  const {reload,exercises}=useData()
+  const current=exercises.find(x=>x.id===ex.id)??ex
+  const [metric, setMetric] = useState<'load' | 'reps' | 'rir'>(isometricCore(ex.name)?'reps':'load')
+  const [saving,setSaving]=useState(false)
+  const [error,setError]=useState('')
   useEffect(() => {
-    void loadPast(ex.id).then(setPast)
+    void loadPast(ex.id).then(setPast).catch(()=>{setPast([]);setError('No se pudo cargar el historial.')})
   }, [ex.id])
-
+  async function save(change:{preference?:number;avoid_in_plans?:boolean}){
+    if(saving)return
+    setSaving(true);setError('')
+    try{
+      const r=await supabase.from('exercises').update(change).eq('id',ex.id).select('id')
+      if(r.error||!r.data?.length)setError('No se pudo guardar la preferencia.')
+      else await reload()
+    }finally{setSaving(false)}
+  }
   const chronological = (past ?? []).slice(0, 12).reverse()
+  const repsReference=past?.[0]?.sets.find(x=>x.reps!=null && x.load_kg!=null)?.reps
   const tops = chronological.map((s) => {
-    const loads = s.sets.map((x) => totalLoad(x.load_kg, ex.load_type, ex.bar_kg)).filter((x): x is number => x != null)
+    const loads = s.sets.filter(x=>repsReference==null || x.reps===repsReference).map((x) => x.load_kg).filter((x): x is number => x != null)
     return loads.length ? (ex.load_type === 'assistance' ? Math.min(...loads) : Math.max(...loads)) : null
   })
   const reps = chronological.map((s) => s.sets.reduce<number | null>((best, set) => set.reps == null ? best : best == null ? set.reps : Math.max(best, set.reps), null))
@@ -52,22 +78,30 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
     <div className="screen">
       <button className="link back" onClick={onBack}>← Historial</button>
       <h2>{ex.name}</h2>
+      {past?.[0]&&<section className="card"><h3>Última vez</h3><span className="muted">{fmtDate(past[0].date)}</span><p>{isometricCore(ex.name)?past[0].sets.map(s=>s.reps+' s').join(' · '):fmtSets(past[0].sets)}</p></section>}
+      {error&&<p className="err" role="alert">{error}</p>}
       {past === null && <p>Cargando…</p>}
       {past && past.length === 0 && <p className="muted">Sin sesiones registradas.</p>}
       {past && past.length > 0 && <section className="card history-chart-card">
-        <h3>Evolución reciente</h3>
-        <div className="subtabs history-metrics" aria-label="Métrica del gráfico">
+        <h3>Evolución reciente</h3>{metric==='load'&&repsReference!=null&&<p className="muted">Comparando series de {repsReference} reps</p>}
+        {!isometricCore(ex.name)&&<div className="subtabs history-metrics" aria-label="Métrica del gráfico">
           <button className={metric === 'load' ? 'active' : ''} onClick={() => setMetric('load')}>Carga</button>
           <button className={metric === 'reps' ? 'active' : ''} onClick={() => setMetric('reps')}>Reps</button>
           <button className={metric === 'rir' ? 'active' : ''} onClick={() => setMetric('rir')}>RIR</button>
-        </div>
-        <Spark values={values} metric={metric} sessions={chronological} loadType={ex.load_type} />
+        </div>}
+        <Spark values={values} metric={metric} sessions={chronological} loadType={ex.load_type} seconds={isometricCore(ex.name)} />
         <p className="muted history-chart-caption">Hasta {chronological.length} sesiones completadas · cada punto representa una sesión.</p>
       </section>}
-      {past?.map((s) => (
+      <section className="card">
+        <h3>Tu preferencia</h3>
+        <div className="row"><button disabled={saving} aria-pressed={current.preference===1} onClick={()=>void save({preference:current.preference===1?0:1})}>Me gusta</button>
+        <button disabled={saving} aria-pressed={current.preference===-1} onClick={()=>void save({preference:current.preference===-1?0:-1})}>No es para mí</button></div>
+        <label><input type="checkbox" checked={!!current.avoid_in_plans} disabled={saving} onChange={(e)=>void save({avoid_in_plans:e.target.checked})}/> Evitar esta variante en futuras rutinas</label>
+      </section>
+      {past?.slice(1).map((s) => (
         <section key={s.session_id} className="card">
           <p className="muted">{fmtDate(s.date)}</p>
-          <p>{fmtSets(s.sets)}</p>
+          <p>{isometricCore(ex.name)?s.sets.map(x=>x.reps+' s').join(' · '):fmtSets(s.sets)}</p>
           {s.note && <p className="note">“{s.note}”</p>}
         </section>
       ))}
@@ -75,7 +109,7 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
   )
 }
 
-function Spark({ values, metric, sessions, loadType }: { values: (number | null)[]; metric: 'load' | 'reps' | 'rir'; sessions: PastSession[]; loadType: Exercise['load_type'] }) {
+function Spark({ values, metric, sessions, loadType, seconds }: { values: (number | null)[]; metric: 'load' | 'reps' | 'rir'; sessions: PastSession[]; loadType: Exercise['load_type']; seconds:boolean }) {
   const points = values.flatMap((value, index) => value == null ? [] : [{ value, index }])
   const v = points.map((point) => point.value)
   if (v.length === 0) return <p className="muted">Todavía no hay datos suficientes para esta métrica.</p>
@@ -85,10 +119,10 @@ function Spark({ values, metric, sessions, loadType }: { values: (number | null)
   const xFor = (index: number) => pad + (sessions.length <= 1 ? w / 2 - pad : index / (sessions.length - 1) * (w - pad * 2))
   const yFor = (value: number) => h - pad - ((value - min) / (max - min || 1)) * (h - pad * 2)
   const pts = points.map((point) => `${xFor(point.index)},${yFor(point.value)}`).join(' ')
-  const unit = metric === 'load' ? `kg${loadType === 'assistance' ? ' de asistencia' : ''}` : metric === 'reps' ? 'reps' : 'RIR'
-  const label = metric === 'load' ? 'Carga máxima registrada' : metric === 'reps' ? 'Repeticiones máximas en una serie' : 'RIR medio de la sesión'
+  const unit = metric === 'load' ? `kg${loadType === 'assistance' ? ' de asistencia' : loadType==='per_hand' ? '/mano' : loadType==='per_side' || loadType==='plates_per_side_plus_bar' ? '/lado' : ''}` : metric === 'reps' ? (seconds?'s':'reps') : 'RIR'
+  const label = metric === 'load' ? 'Carga máxima registrada' : metric === 'reps' ? (seconds?'Mayor duración de una serie':'Repeticiones máximas en una serie') : 'RIR medio de la sesión'
   const first = points[0].value, last = points[points.length - 1].value
-  const suffix = metric === 'load' ? ' kg' : metric === 'reps' ? ' reps' : ''
+  const suffix = ' ' + unit
   return (
     <div>
       <p className="history-chart-value">{last}{suffix}<small>{label}</small></p>

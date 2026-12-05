@@ -10,6 +10,9 @@ export interface Run {
   mode?: 'guided' | 'custom'
   protocolTitle?: string
   customSegments?: Segment[]
+  guided?: Segment[]
+  reducedFromPlan?: boolean
+  pausedAt?: number
   sessionDate?: string
   level: Level
   phase: Phase

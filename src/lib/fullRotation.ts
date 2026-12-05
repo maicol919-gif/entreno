@@ -63,15 +63,16 @@ export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant
     if (!source) continue
     const db = input.find(i=>i.position===item.position && i.block==='B')
     const listed = byName.get(replacement[source.name])
-    const possible = [db ? byId.get(db.exercise_id) : undefined, listed].find(x=>x?.available && x.id!==source.id && x.muscle_primary===source.muscle_primary && !seen.has(x.id))
-    const choice = variant==='A' ? source : possible
+    const possible = [db ? byId.get(db.exercise_id) : undefined, listed].filter(x=>x?.available && !x.avoid_in_plans && x.id!==source.id && x.muscle_primary===source.muscle_primary && !seen.has(x.id))
+      .sort((a,b)=>(b?.preference??0)-(a?.preference??0))[0]
+    const choice = variant==='A' ? (source.avoid_in_plans ? possible : source) : possible
     if (!choice || !choice.available || seen.has(choice.id)) { unavailable.push(source.name); continue }
     seen.add(choice.id)
     result.push({...item, exercise_id:choice.id, rep_min: variant==='A' ? item.rep_min : choice.rep_min, rep_max: variant==='A' ? item.rep_max : choice.rep_max })
   }
   const add = (name:string, suffix:string, sets:number) => {
     const ex=byName.get(name)
-    if (!ex?.available || seen.has(ex.id) || !rows[0]) return
+    if (!ex?.available || ex.avoid_in_plans || seen.has(ex.id) || !rows[0]) return
     result.push({ ...rows[0], id: rows[0].day_id+'-'+suffix, exercise_id:ex.id, sets, position:100+result.length, start_week:1, rep_min:ex.rep_min,rep_max:ex.rep_max, rir_target:3, block:null })
   }
   if (!result.some(i=>byId.get(i.exercise_id)?.muscle_primary==='Abdomen'))

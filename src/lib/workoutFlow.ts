@@ -67,7 +67,7 @@ export interface TotalItem { id: string; sets: number; group: TimeGroup; restSec
 
 export function wholeWorkout(items: TotalItem[], budget: number | null, cardioTarget: number, restSeconds: number, grip: boolean) {
   const sets = Object.fromEntries(items.map((i) => [i.id, i.group === 'grip' && !grip ? 0 : i.sets]))
-  const warmup = 6, transition = cardioTarget > 0 ? 2 : 0
+  const warmup = 8, transition = cardioTarget > 0 ? 2 : 0
   let cardio = cardioTarget
   const secs = (g: TimeGroup) => items.filter((i) => i.group === g).reduce((a,i) => {
     const n = sets[i.id]
@@ -96,5 +96,6 @@ export function wholeWorkout(items: TotalItem[], budget: number | null, cardioTa
     if (fits()) break
     sets[i.id] = 0
   }
+  if (budget != null && cardioTarget > 0) cardio += Math.min(10, Math.max(0, budget - total()))
   return { sets, warmup, strength: Math.ceil(secs('strength')/60), core: Math.ceil(secs('core')/60), grip: Math.ceil(secs('grip')/60), cardio, transition, totalMin: total(), overBudget: !fits() }
 }
