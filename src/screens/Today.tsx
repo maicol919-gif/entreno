@@ -586,6 +586,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
       {notificationTarget && <WorkoutNotifications mount={notificationTarget}
         sessions={unclosed.map((s) => ({ ...s, name: days.find((d) => d.id === s.dayId)?.name ?? 'Entrenamiento' }))}
+        exercises={exercises}
         onFinish={finishPast}
       />}
 

@@ -1,3 +1,8 @@
+## 3.43 · Revisar antes de cerrar
+
+- La campana permite ver las series y el cardio registrados antes de cerrar una sesión anterior.
+- Cerrar conserva los datos y la fecha originales; el plan no rellena registros que faltan.
+
 ## 3.41 · Flujo completo de entrenamiento
 
 - Rutinas A/B semanales, orden por prioridad e intercalado cuando no hay solapamiento.
