@@ -860,3 +860,11 @@ label { color: #a4b1ad; }
 .notification-review-sets small { display: block; opacity: .9; }
 .notification-review-cardio { padding: 8px 11px 14px; color: #c0b9cf; font-size: .79rem; }
 .notification-review-cardio p { display: flex; gap: 12px; justify-content: space-between; margin: 8px 0 0; }
+
+.load-reason { margin: .25rem 0 .45rem; }
+.load-reason summary { cursor: pointer; display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; color: var(--muted); list-style: none; }
+.load-reason summary::-webkit-details-marker { display: none; }
+.load-reason p { margin: 0 .35rem .5rem; }
+.exercise-goal-card:has(.load-preview) { position: relative; }
+.load-preview { padding-inline-end: 2.85rem; }
+.exercise-goal-card .load-reason summary { position: absolute; inset-inline-end: .65rem; inset-block-start: 2.25rem; }

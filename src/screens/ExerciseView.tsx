@@ -4,7 +4,8 @@ import { CURL37_EXERCISE, CURL37_REPS, curl37Eligible, curl37Pause } from '../li
 import { recoverRestEnd, restRemaining } from '../lib/restClock'
 import { supabase } from '../lib/supabase'
 import { fmtDate, fmtSets, loadPast } from '../lib/history'
-import { suggest, type Suggestion } from '../lib/progression'
+import { baseLoad, type Suggestion } from '../lib/progression'
+import { isRecentLoad, localLoadDate, recentLoad, recentLoadCandidates } from '../lib/recentLoad'
 import type { Prescription } from '../lib/plan'
 import GuidePanel from './GuidePanel'
 import { getAnimatedGuide } from '../data/animatedGuides'
@@ -112,6 +113,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [changeError,setChangeError]=useState('')
   const [showAnimation, setShowAnimation] = useState(false)
   const { exercises: allExercises } = useData()
+  const candidates = recentLoadCandidates(exercise, allExercises)
+  const candidateKey = candidates.map(e => e.id).join(',')
   const [ref, setRef] = useState<ReturnType<typeof startingLoad>>(null)
   const [referenceReady,setReferenceReady] = useState(false)
   const [knownVariant,setKnownVariant] = useState<Exercise | null>(null)
@@ -127,7 +130,12 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     let cancelled = false
     void (async () => {
       const p = await loadPast(exercise.id, sessionId).catch(() => [])
-      const s = suggest({
+      const today = localLoadDate()
+      const comparable = !flag && p[0] && !isRecentLoad(today, p[0].date) && !isometricCore(exercise.name) && !curl37Active
+        ? await Promise.all(candidates.map(async source => ({ source, past: await loadPast(source.id, sessionId).catch(() => []) })))
+        : []
+      if (cancelled) return
+      const s = recentLoad({
         last: p[0] ?? null,
         sets: rx.sets,
         repMin: rx.repMin,
@@ -135,7 +143,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         rirTarget: rx.rirTarget,
         loadType: exercise.load_type,
         increment: exercise.min_increment_kg,
-      })
+      }, exercise, today, comparable, !!flag, rx.label === 'Descarga')
       const cur = await supabase.from('sets').select('*').eq('session_id', sessionId).eq('exercise_id', exercise.id).order('set_number')
       const nt = await supabase.from('session_exercise_notes').select('note,note_type,uncomfortable,discomfort_reason,rating').eq('session_id', sessionId).eq('exercise_id', exercise.id).maybeSingle()
       let noteData = nt.data as { note?: string | null; note_type?: string | null; rating?: number | null } | null
@@ -146,6 +154,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         canClassifyNotes = false
       }
       let rows = ((cur.data ?? []) as SetRow[]).filter(r=>r.done || r.set_number<=rx.sets)
+      if (cancelled) return
       if (!cur.error && rows.length === 0 && !curl37Active) {
         const key = `${sessionId}:${exercise.id}`
         let pending = inflight.get(key)
@@ -153,7 +162,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           pending = (async () => {
             const ins = await supabase
               .from('sets')
-              .insert(s.targets.map((t, i) => ({ session_id: sessionId, exercise_id: exercise.id, set_number: i + 1, reps: t.reps, load_kg: t.load_kg })))
+              .insert(s.targets.map((t, i) => ({ session_id: sessionId, exercise_id: exercise.id, set_number: i + 1, reps: t.reps, load_kg: flag || p[0]?.uncomfortable ? null : s.kind === 'raise' && p[0] ? baseLoad(p[0].sets, rx.repMin, exercise.load_type) : t.load_kg })))
               .select('*')
             return ((ins.data ?? []) as SetRow[]).sort((a, b) => a.set_number - b.set_number)
           })()
@@ -172,7 +181,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     })().catch(()=>{ if(!cancelled) setMethodError('No pude cargar el ejercicio. Revisa la conexión y vuelve a abrirlo.') })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, curl37Active])
+  }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, rx.label, curl37Active, candidateKey, !!flag])
 
   async function save(row: SetRow) {
     await saveRow(row)
@@ -284,8 +293,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      const history = await Promise.all(comparableCandidates(exercise,allExercises).map(async source=>({source, last:(await loadPast(source.id).catch(()=>[]))[0]})))
-      const estimate=startingLoad(exercise,history.filter(h=>!!h.last),rx.repMin)
+      const history = await Promise.all(comparableCandidates(exercise,allExercises).map(async source=>({source, last:(await loadPast(source.id, sessionId).catch(()=>[])).find(p=>isRecentLoad(localLoadDate(),p.date))})))
+      const estimate=startingLoad(exercise,history.filter((h): h is { source: Exercise; last: PastSession } => !!h.last && !h.last.uncomfortable),rx.repMin)
       if (!cancelled) setRef(estimate)
       if (!estimate && plannedExerciseIds) {
         const candidates=knownVariantCandidates(exercise,allExercises,excludedKey.split(','))
@@ -298,7 +307,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id, allExercises, rx.repMin, excludedKey])
+  }, [exercise.id, sessionId, allExercises, rx.repMin, excludedKey])
 
   function useReference() {
     if (!ref || !sets) return
@@ -315,6 +324,10 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     })
   }
   const last = past[0]
+  const previousWeight = last ? baseLoad(last.sets, rx.repMin, exercise.load_type) : null
+  const previousSet = last?.sets.find(set => set.load_kg === previousWeight && set.reps != null)
+  const suggestedWeight = sugg?.targets[0]?.load_kg
+  const formatWeight = (kg: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(kg) + ' ' + LOAD_LABEL[exercise.load_type]
   async function doReplace(id:string|null,discomfort:boolean){
     if (!setsRef.current || changing || pending || activating || (curl37Active && !discomfort)) return
     setChanging(true);setChangeError('')
@@ -411,13 +424,22 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <section className={`card sugg exercise-goal-card ${sugg.kind}`}>
           <span className="context-tag">TU PLAN DE TRABAJO</span>
           <h3>Objetivo de hoy</h3>
-          <p>{sugg.message}</p>
+          {suggestedWeight != null && exercise.load_type !== 'bodyweight' ? <>
+            <div className="workout-reference load-preview">
+              <strong>{formatWeight(suggestedWeight)}{sugg.referenceOnly ? ' · referencia anterior' : ' · carga sugerida'}</strong>
+              {last && previousWeight != null && <span>Última vez: {formatWeight(previousWeight)}{previousSet ? ` × ${previousSet.reps}` : ''} · {fmtDate(last.date)}</span>}
+            </div>
+            <details className="load-reason">
+              <summary aria-label="Por qué esta carga" title="Por qué esta carga">ⓘ</summary>
+              <p>{sugg.message}</p>
+            </details>
+          </> : <p>{sugg.message}</p>}
           {sugg.kind !== 'new' && (
             <div className="target-chips" aria-label="Series objetivo">{sugg.targets.map((t, i) => <span className="target-chip" key={i}><small>S{i + 1}</small><strong>{t.reps} <small>reps</small></strong><b>{t.load_kg ?? '–'} <small>kg</small></b></span>)}</div>
           )}
-          {sugg.kind !== 'new' && <button className="goal-apply" onClick={useSuggestion}>Aplicar a series sin marcar</button>}
+          {sugg.kind !== 'new' && !flag && !last?.uncomfortable && <button type="button" className="goal-apply" disabled={!sets?.some(r=>!r.done)} onClick={useSuggestion}>Aplicar a series sin marcar</button>}
 
-          {sugg.kind === 'new' && ref && <>
+          {sugg.kind === 'new' && ref && !flag && <>
             <div className="workout-reference">
               <small>Peso inicial orientativo</small><strong>{ref.kg} {LOAD_LABEL[exercise.load_type]}</strong>
               <span>{ref.source} · {ref.sample.load_kg} {LOAD_LABEL[exercise.load_type]} × {ref.sample.reps} · {fmtDate(ref.date)}</span>

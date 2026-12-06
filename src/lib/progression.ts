@@ -8,6 +8,7 @@ export interface Target {
 export interface Suggestion {
   kind: 'new' | 'raise' | 'repeat'
   message: string
+  referenceOnly?: boolean
   targets: Target[]
 }
 
@@ -57,7 +58,7 @@ export function suggest(p: Params): Suggestion {
   const atLoad = load == null ? past : past.filter((s) => s.load_kg === load)
   const reps = atLoad.map((s) => s.reps).filter((r): r is number => r != null)
   const meanReps = reps.length ? Math.round(reps.reduce((a, b) => a + b, 0) / reps.length) : p.repMin
-  const rirOk = atLoad.every((s) => s.rir == null || s.rir >= p.rirTarget)
+  const rirOk = atLoad.every((s) => s.rir != null && s.rir >= p.rirTarget)
   const allAtTop = reps.length >= p.sets && reps.every((r) => r >= p.repMax)
   const when = p.last.date
 
@@ -92,7 +93,7 @@ export function suggest(p: Params): Suggestion {
     }
   }
 
-  if (allAtTop && rirOk && load != null) {
+  if (allAtTop && rirOk && load != null && Number.isFinite(p.increment) && p.increment > 0) {
     const sign = p.loadType === 'assistance' ? -1 : 1
     const next = Math.max(0, round(load + sign * p.increment))
     return {

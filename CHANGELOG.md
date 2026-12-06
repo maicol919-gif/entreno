@@ -1,9 +1,14 @@
-## 3.46 · Cardio, core y descanso
+## 3.48 · Peso sugerido
+
+- Usa repeticiones y RIR; si el ejercicio no es reciente, compara el progreso registrado en variantes equivalentes durante los últimos siete días.
+- El motivo queda detrás de ⓘ. La subida se aplica solo al aceptarla y no altera ninguna serie completada.
 
 ## 3.47
 
 - Catálogo base: 80 guías animadas en bucle, con revisiones de ritmo y técnica.
 - Curl en polea a dos manos: 3/7 opcional; las series normales siguen por defecto.
+
+## 3.46 · Cardio, core y descanso
 
 - Cardio ajustado al tiempo disponible, con confirmación cuando cambia y registro del tiempo real.
 - Core sin movimientos duplicados, agarre opcional y cierre que conserva solo lo registrado.
