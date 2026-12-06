@@ -1,5 +1,10 @@
 ## 3.46 · Cardio, core y descanso
 
+## 3.47
+
+- Catálogo base: 80 guías animadas en bucle, con revisiones de ritmo y técnica.
+- Curl en polea a dos manos: 3/7 opcional; las series normales siguen por defecto.
+
 - Cardio ajustado al tiempo disponible, con confirmación cuando cambia y registro del tiempo real.
 - Core sin movimientos duplicados, agarre opcional y cierre que conserva solo lo registrado.
 - El temporizador de descanso se pone al día al volver a la app. El aviso con iPhone bloqueado queda pendiente de prueba física.

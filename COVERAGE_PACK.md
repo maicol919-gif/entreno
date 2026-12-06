@@ -18,87 +18,16 @@ También se produjeron clips de **Pallof press de pie**, **Pallof press con paus
 - Prioridad: variantes A/B de empuje ya usadas; core (sin sugerir dead bug a Maycol); luego espalda/brazos y tren inferior. El catálogo conserva dead bug para consulta, pero debe quedar fuera de sus sugerencias de rutina.
 - Si falta vídeo adecuado, mantener la guía escrita actual; no presentarla como cobertura animada. No requiere migraciones ni toca el historial.
 
-## Pendientes por grupo
+## Ampliación privada posterior a 3.46
 
-23 clips propios, 25/80 nombres del catálogo base, 55 sin vídeo exacto.
+- **Extensión tríceps con cuerda**: vídeo original bilateral; punto superior, final y nueve fases intermedias revisados. La cuerda tiene dos extremos y el clip no sustituye al movimiento unilateral con asa.
+- **Elevación lateral mancuernas**: guía bilateral de pie; recorrido, muñecas y apoyos revisados en once fases. No reutiliza la variante unilateral con polea.
+- **Press plano con mancuernas**: guía propia en banco horizontal. Segunda versión con cabeza, espalda alta y glúteos en apoyo; primera versión descartada.
+- **Peso muerto rumano con mancuernas**: guía propia con dos mancuernas, pies estables y bisagra de cadera. Once fases revisadas; no se reutiliza el vídeo con barra.
+- **Remo pecho en banco mancuernas**: guía propia bocarriba descartada y reemplazada por un remo boca abajo con el pecho apoyado, dos mancuernas y agarre neutro.
+- **Curl martillo alterno de pie**: una repetición derecha y luego una izquierda; brazos en agarre neutro y sin levantar simultáneamente.
+- La producción de la tanda se registra en `../entreno_animation_next/README.md`. El conteo de abajo es de la rama de trabajo y no equivale a todo lo publicado.
 
-### Abdomen (5)
-- Abdominales estilo bicicleta
-- Crunch en polea con cuerda
-- Dead bug (toques de talón)
-- Dead bug con deslizamiento de talón
-- Plancha frontal inclinada
+## Estado del catálogo
 
-### Aductores (1)
-- Aducción de cadera en polea
-
-### Antebrazo (3)
-- Extensión de muñeca mancuerna sentado
-- Extensión de muñeca polea baja
-- Flexión de muñeca polea baja
-
-### Bíceps (10)
-- Curl a una mano polea baja
-- Curl concentrado con mancuerna
-- Curl concentrado en máquina
-- Curl de bíceps con barra Z
-- Curl de bíceps sentado mancuernas
-- Curl de pie polea a dos manos
-- Curl inclinado mancuernas
-- Curl martillo alterno de pie
-- Curl martillo en polea con cuerda
-- Curl predicador con barra Z
-
-### Cuádriceps (8)
-- Extensión unilateral de cuádriceps
-- Sentadilla a banco con mancuerna
-- Sentadilla abierta con mancuerna
-- Sentadilla abierta Smith
-- Sentadilla búlgara
-- Sentadilla Perfect Squat
-- Sentadilla Smith
-- Subida a escalón bajo con apoyo
-
-### Espalda (4)
-- Remo a una mano con mancuerna
-- Remo pecho en banco mancuernas
-- Remo unilateral banco en polea
-- Remo unilateral máquina
-
-### Gemelos (1)
-- Gemelo en prensa
-
-### Glúteos (3)
-- Abducción de cadera de pie en polea
-- Abductor máquina
-- Hip thrust
-
-### Hombros (7)
-- Elevación lateral mancuernas
-- Elevación posterior mancuernas
-- Elevación posterior mancuernas con apoyo
-- Elevación posterior sentado
-- Elevación unilateral isométrica
-- Press militar Smith
-- Press sentado con mancuernas agarre neutro
-
-### Isquiotibiales (3)
-- Curl femoral sentado
-- Curl femoral unilateral sentado
-- Peso muerto rumano con mancuernas
-
-### Pecho (5)
-- Fondos libres
-- Press cerrado con mancuernas
-- Press inclinado con mancuernas agarre neutro
-- Press inclinado Smith
-- Press plano con mancuernas
-
-### Trapecio (2)
-- Elevación a mentón (trapecio)
-- Encogimiento de hombros polea baja
-
-### Tríceps (3)
-- Extensión de tríceps tumbado con mancuernas
-- Extensión tríceps con cuerda
-- Press francés barra Z
+78 clips propios, 80/80 nombres del catálogo base, 0 sin vídeo exacto.

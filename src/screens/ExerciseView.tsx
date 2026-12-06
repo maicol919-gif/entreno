@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRest } from '../rest'
+import { CURL37_EXERCISE, CURL37_REPS, curl37Eligible, curl37Pause } from '../lib/curl37'
+import { recoverRestEnd, restRemaining } from '../lib/restClock'
 import { supabase } from '../lib/supabase'
 import { fmtDate, fmtSets, loadPast } from '../lib/history'
 import { suggest, type Suggestion } from '../lib/progression'
@@ -25,15 +27,24 @@ const inflight = new Map<string, Promise<SetRow[]>>()
 
 /** Series que no se pudieron guardar (sin señal). Se reintenta fuera de cualquier pantalla: sigue aunque cambies de ejercicio. */
 const unsaved = new Map<string, SetRow>()
+const writing = new Set<string>()
 
 async function saveRow(row: SetRow): Promise<void> {
-  const { error } = await supabase.from('sets').update({ reps: row.reps, load_kg: row.load_kg, rir: row.rir, done: row.done }).eq('id', row.id)
-  if (error) unsaved.set(row.id, row)
-  else unsaved.delete(row.id)
+  unsaved.set(row.id, row)
+  if (writing.has(row.id)) return
+  writing.add(row.id)
+  try {
+    let current: SetRow | undefined
+    while ((current = unsaved.get(row.id))) {
+      const { error } = await supabase.from('sets').update({ reps: current.reps, load_kg: current.load_kg, rir: current.rir, done: current.done }).eq('id', current.id)
+      if (error) return
+      if (unsaved.get(row.id) === current) unsaved.delete(row.id)
+    }
+  } catch { /* la próxima sincronización insistirá con el estado más reciente */ } finally { writing.delete(row.id) }
 }
 
 function flushUnsaved() {
-  for (const row of [...unsaved.values()]) void saveRow(row)
+  for (const row of [...unsaved.values()]) if (!writing.has(row.id)) void saveRow(row)
 }
 
 if (typeof window !== 'undefined') {
@@ -44,6 +55,8 @@ if (typeof window !== 'undefined') {
 interface Props {
   exercise: Exercise
   sessionId: string
+  curl37Active?: boolean
+  onCurl37Started?: () => void
   rx: Prescription
   restSeconds: number
   /** series de aproximación sugeridas antes de la primera serie de trabajo (no se registran) */
@@ -64,8 +77,23 @@ interface Props {
 }
 
 
-export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, plannedExerciseIds }: Props) {
+export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, plannedExerciseIds, curl37Active = false, onCurl37Started }: Props) {
   const [sets, setSets] = useState<SetRow[] | null>(null)
+  const [mode, setMode] = useState<'normal'|'3/7'>('normal')
+  const [activating,setActivating] = useState(false)
+  const activation = useRef(false)
+  const [methodError,setMethodError] = useState('')
+  const restKey = 'entreno:curl37:' + sessionId + ':' + exercise.id
+  const [methodEnd,setMethodEnd] = useState<number|null>(() => {
+    try { return recoverRestEnd(localStorage.getItem(restKey),Date.now()) } catch { return null }
+  })
+  const [now,setNow] = useState(Date.now)
+  useEffect(()=>{
+    if (!curl37Active || !methodEnd) return
+    const id=window.setInterval(()=>setNow(Date.now()),250)
+    return ()=>window.clearInterval(id)
+  },[curl37Active,methodEnd])
+  const methodRest=restRemaining(methodEnd,now)
   const [loadDrafts, setLoadDrafts] = useState<Record<string, string>>({})
   const [past, setPast] = useState<PastSession[]>([])
   const [sugg, setSugg] = useState<Suggestion | null>(null)
@@ -98,7 +126,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      const p = await loadPast(exercise.id, sessionId)
+      const p = await loadPast(exercise.id, sessionId).catch(() => [])
       const s = suggest({
         last: p[0] ?? null,
         sets: rx.sets,
@@ -118,7 +146,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         canClassifyNotes = false
       }
       let rows = ((cur.data ?? []) as SetRow[]).filter(r=>r.done || r.set_number<=rx.sets)
-      if (rows.length === 0) {
+      if (!cur.error && rows.length === 0 && !curl37Active) {
         const key = `${sessionId}:${exercise.id}`
         let pending = inflight.get(key)
         if (!pending) {
@@ -141,10 +169,10 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       setNote(noteData?.note ?? '')
       setNoteType(noteData?.note_type ?? 'otra')
       setNoteTypeAvailable(canClassifyNotes)
-    })()
+    })().catch(()=>{ if(!cancelled) setMethodError('No pude cargar el ejercicio. Revisa la conexión y vuelve a abrirlo.') })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget])
+  }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, curl37Active])
 
   async function save(row: SetRow) {
     await saveRow(row)
@@ -187,7 +215,32 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     setLoadDrafts((cur) => { const next = { ...cur }; delete next[id]; return next })
   }
 
+  async function activateCurl37() {
+    if (!onCurl37Started || activation.current || !curl37Eligible(exercise.name,remainingMinutes,!!setsRef.current?.length,!!setsRef.current?.some(r=>r.done))) return
+    if (setsRef.current?.some(r=>unsaved.has(r.id))) { setMethodError('Espera a que se guarden tus cambios.'); return }
+    activation.current=true;setActivating(true);setMethodError('')
+    try {
+      const {data,error}=await supabase.rpc('start_curl37',{p_session:sessionId,p_exercise:exercise.id})
+      const rows=(data??[]) as SetRow[]
+      if(error || rows.length!==CURL37_REPS.length) {setMethodError('No pude iniciar el 3/7. Revisa la conexión y vuelve a intentarlo.');return}
+      setLoadDrafts({});setsRef.current=rows;setSets(rows);onCurl37Started()
+    } catch {setMethodError('No pude iniciar el 3/7. Revisa la conexión y vuelve a intentarlo.')}
+    finally {activation.current=false;setActivating(false)}
+  }
   function toggleDone(row: SetRow) {
+    if (curl37Active) {
+      const current=setsRef.current?.find(x=>x.id===row.id)
+      if(!current || current.done || setsRef.current?.find(x=>!x.done)?.id!==row.id) return
+      if(!Number.isInteger(current.reps)||Number(current.reps)<1||current.load_kg==null||current.load_kg<0) {setMethodError('Indica las repeticiones hechas y la carga.');return}
+      setMethodError('')
+      patch(row.id,{done:true},true)
+      const pause=curl37Pause(row.set_number), time=Date.now(), end=pause?time+pause*1000:null
+      setNow(time);setMethodEnd(end)
+      try {if(end) localStorage.setItem(restKey,String(end));else localStorage.removeItem(restKey)} catch { /* el descanso en pantalla sigue funcionando */ }
+      if(pause) startTimer(pause)
+      return
+    }
+    if (activating) return
     if (!row.done && isometricCore(exercise.name)) { patch(row.id, {done:true}, true); startRest(); return }
     if (!row.done && row.rir == null) {
       setNeedRir(row.id)
@@ -263,7 +316,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   }
   const last = past[0]
   async function doReplace(id:string|null,discomfort:boolean){
-    if (!setsRef.current || changing || pending) return
+    if (!setsRef.current || changing || pending || activating || (curl37Active && !discomfort)) return
     setChanging(true);setChangeError('')
     try {
       const n=setsRef.current.filter(x=>x.done).length
@@ -299,8 +352,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>
         <button type="button" className="exercise-icon" aria-label="Opciones del ejercicio" title="Opciones" aria-expanded={!!action} onClick={()=>{setAction('menu');setChangeError('');setChosenAlt(null);setPreview(null)}}>···</button>
       </div>
-      <p className="muted">{exercise.muscle_primary} · {rx.sets} × {rx.repMin}–{rx.repMax}{isometricCore(exercise.name) ? ' s' : ` · RIR ${rx.rirTarget}`}</p>
-      {pending > 0 && <p className="err">Sin conexión: {pending} serie(s) pendientes de guardar.</p>}
+      <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{rx.sets} × {rx.repMin}–{rx.repMax}{isometricCore(exercise.name) ? ' s' : ` · RIR ${rx.rirTarget}`}</>}</p>
+      {pending > 0 && <p className="muted">Por sincronizar: {pending} serie(s) pendientes de guardar.</p>}
       {exercise.fixed_note && <p className="fixed">{exercise.fixed_note}</p>}
       {flag && <p className="muted">Este ejercicio te incomodó antes.</p>}
       {showGuide && <GuidePanel key={exercise.id} exercise={exercise}/>}
@@ -323,7 +376,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       </div>}
       <section className="card exercise-context-card history-context">
         <span className="context-tag">TU REGISTRO ANTERIOR</span>
-        <h3>Última vez</h3>
+        <h3>Última vez{exercise.name===CURL37_EXERCISE?' · series normales':''}</h3>
         {last ? (
           <>
             <p className="muted">{fmtDate(last.date)}</p>
@@ -354,7 +407,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         </section>
       )}
 
-      {sugg && !isometricCore(exercise.name) && (
+      {sugg && !curl37Active && !isometricCore(exercise.name) && (
         <section className={`card sugg exercise-goal-card ${sugg.kind}`}>
           <span className="context-tag">TU PLAN DE TRABAJO</span>
           <h3>Objetivo de hoy</h3>
@@ -376,30 +429,45 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         </section>
       )}
 
+      {onCurl37Started && exercise.name===CURL37_EXERCISE && (curl37Active || curl37Eligible(exercise.name,remainingMinutes,!!sets?.length,!!sets?.some(r=>r.done))) && (
+        <section className="card">
+          <h3>Método de trabajo</h3>
+          {!curl37Active && <div className="subtabs" aria-label="Método de trabajo">
+            <button disabled={activating} aria-pressed={mode==='normal'} className={mode==='normal'?'active':''} onClick={()=>setMode('normal')}>Series normales</button>
+            <button disabled={activating} aria-pressed={mode==='3/7'} className={mode==='3/7'?'active':''} onClick={()=>setMode('3/7')}>3/7</button>
+          </div>}
+          {(mode==='3/7'||curl37Active) && <p>2 bloques de 3 · 4 · 5 · 6 · 7 reps. Descansa 15 s entre miniseries y 2:30 entre bloques.</p>}
+          {!curl37Active&&mode==='3/7'&&<button className="goal-apply" disabled={activating} onClick={()=>void activateCurl37()}>Iniciar 3/7</button>}
+          {curl37Active&&<p role="status">{sets?.filter(r=>r.done).length ?? 0}/10 miniseries{methodRest>0?' · Descanso '+Math.floor(methodRest/60)+':'+String(methodRest%60).padStart(2,'0'):''}</p>}
+        </section>
+      )}
+      {methodError&&<p className="err" role="alert">{methodError}</p>}
       <section className="card">
         <h3>Registro <span className="muted">({LOAD_LABEL[exercise.load_type]})</span></h3>
         <div className="set head"><span>#</span><span>{isometricCore(exercise.name)?'Seg':'Reps'}</span><span>Carga</span><span>RIR</span><span /></div>
+        <fieldset disabled={activating} style={{border:0,padding:0,margin:0,minWidth:0}}>
         {(sets ?? []).map((r) => (
           <div className={`set ${r.done ? 'done' : ''}`} key={r.id}>
             <span>{r.set_number}</span>
-            <input inputMode="numeric" value={r.reps ?? ''} onChange={(e) => patch(r.id, { reps: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => save(setsRef.current!.find((x) => x.id === r.id)!)} />
-            <input disabled={isometricCore(exercise.name)} aria-label={`Carga de la serie ${r.set_number}`} type="text" inputMode="decimal" value={loadDrafts[r.id] ?? (r.load_kg == null ? '' : String(r.load_kg))} onChange={(e) => { const raw = e.target.value; setLoadDrafts((cur) => ({ ...cur, [r.id]: raw })); const value = parsedLoad(raw); if (value !== undefined) patch(r.id, { load_kg: value }) }} onBlur={() => commitLoad(r.id)} />
-            <select disabled={isometricCore(exercise.name)} className={needRir === r.id ? 'bad' : ''} value={r.rir == null ? '' : Math.min(r.rir, 3)} onChange={(e) => patch(r.id, { rir: e.target.value === '' ? null : Number(e.target.value) }, true)}>
+            <input aria-label={`Repeticiones de la serie ${r.set_number}`} disabled={curl37Active&&r.done} inputMode="numeric" value={r.reps ?? ''} onChange={(e) => patch(r.id, { reps: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => save(setsRef.current!.find((x) => x.id === r.id)!)} />
+            <input disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} aria-label={`Carga de la serie ${r.set_number}`} type="text" inputMode="decimal" value={loadDrafts[r.id] ?? (r.load_kg == null ? '' : String(r.load_kg))} onChange={(e) => { const raw = e.target.value; setLoadDrafts((cur) => ({ ...cur, [r.id]: raw })); const value = parsedLoad(raw); if (value !== undefined) patch(r.id, { load_kg: value }) }} onBlur={() => commitLoad(r.id)} />
+            <select disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} className={needRir === r.id ? 'bad' : ''} value={r.rir == null ? '' : Math.min(r.rir, 3)} onChange={(e) => patch(r.id, { rir: e.target.value === '' ? null : Number(e.target.value) }, true)}>
               <option value="">RIR</option>
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 3 ? '3+' : n}</option>)}
             </select>
-            <button className={r.done ? 'check on' : 'check'} onClick={() => toggleDone(r)} aria-label="Serie hecha">✓</button>
+            <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id)} onClick={() => toggleDone(r)} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:'Serie hecha'}>✓</button>
           </div>
         ))}
+        </fieldset>
         {needRir && <p className="err">Indica el RIR (repeticiones que te quedaban) antes de marcar la serie.</p>}
-        <div className="row">
-          <button onClick={addSet}>+ Serie</button>
+        {!curl37Active && <div className="row">
+          <button disabled={activating} onClick={addSet}>+ Serie</button>
           {sets && sets.length > 0 && !sets[sets.length - 1].done && sets.length > 1 && (
             <button className="link" onClick={() => removeSet(sets[sets.length - 1])}>Quitar última</button>
           )}
-        </div>
-        {sets?.length !== undefined && !sets.some(r=>r.done) && <button type="button" className="link workout-secondary" onClick={()=>{setChangeError('');setPreview(null);setChosenAlt(null);setAction('change')}}>Cambiar</button>}
-        {onDefer && canDefer(sets != null,sets?.filter(r=>r.done).length ?? 0,true) && <button type="button" className="link workout-secondary" onClick={onDefer}>◷ Más tarde</button>}
+        </div>}
+        {!curl37Active && !activating && sets?.length !== undefined && !sets.some(r=>r.done) && <button type="button" className="link workout-secondary" onClick={()=>{setChangeError('');setPreview(null);setChosenAlt(null);setAction('change')}}>Cambiar</button>}
+        {!curl37Active && !activating && onDefer && canDefer(sets != null,sets?.filter(r=>r.done).length ?? 0,true) && <button type="button" className="link workout-secondary" onClick={onDefer}>◷ Más tarde</button>}
       </section>
 
       {allDone && postponed && <div className="card workout-postponed"><span><small>Pendiente · Serie 1</small><strong>{postponed.name}</strong></span><button type="button" className="workout-resume" onClick={postponed.onResume}>Retomar</button></div>}

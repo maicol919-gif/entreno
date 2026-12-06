@@ -7,14 +7,14 @@ interface Row {
   reps: number | null
   load_kg: number | null
   rir: number | null
-  sessions: { date: string; status: string } | { date: string; status: string }[]
+  sessions: { date: string; status: string; workout_plan?: {curl37ExerciseId?: string} | null } | { date: string; status: string; workout_plan?: {curl37ExerciseId?: string} | null }[]
 }
 
 /** Sesiones anteriores (completadas) de un ejercicio, de la más reciente a la más antigua. */
-export async function loadPast(exerciseId: string, excludeSessionId?: string): Promise<PastSession[]> {
+export async function loadPast(exerciseId: string, excludeSessionId?: string, includeMethods = false): Promise<PastSession[]> {
   let q = supabase
     .from('sets')
-    .select('session_id,set_number,reps,load_kg,rir,sessions!inner(date,status)')
+    .select('session_id,set_number,reps,load_kg,rir,sessions!inner(date,status,workout_plan)')
     .eq('exercise_id', exerciseId)
     .eq('sessions.status', 'done')
     .neq('sessions.source', 'app_incomplete')
@@ -31,11 +31,14 @@ export async function loadPast(exerciseId: string, excludeSessionId?: string): P
   for (const n of notesData ?? []) noteBy.set(String(n.session_id), { note: String(n.note ?? ''), note_type: 'note_type' in n ? (n.note_type as string | null) ?? undefined : undefined })
   const by = new Map<string, PastSession>()
   for (const r of data as unknown as Row[]) {
-    const date = Array.isArray(r.sessions) ? r.sessions[0].date : r.sessions.date
+    const session = Array.isArray(r.sessions) ? r.sessions[0] : r.sessions
+    const method = session.workout_plan?.curl37ExerciseId === exerciseId ? '3/7' : undefined
+    if(method && !includeMethods) continue
+    const date = session.date
     let s = by.get(r.session_id)
     if (!s) {
       const previousNote = noteBy.get(r.session_id)
-      s = { session_id: r.session_id, date, sets: [], note: previousNote?.note ?? '', note_type: previousNote?.note_type }
+      s = { method, session_id: r.session_id, date, sets: [], note: previousNote?.note ?? '', note_type: previousNote?.note_type }
       by.set(r.session_id, s)
     }
     s.sets.push({ reps: r.reps, load_kg: r.load_kg, rir: r.rir, set_number: r.set_number })

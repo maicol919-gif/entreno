@@ -7,6 +7,131 @@ export interface Guide {
 }
 
 export const GUIDES: Record<string, Guide> = {
+  "Press inclinado con mancuernas agarre neutro": {
+    setup: "Inclina el banco moderadamente y apoya cabeza, espalda y glúteos. Sujeta las mancuernas con las palmas enfrentadas, a ambos lados del pecho.",
+    steps: ["Empuja sin cambiar el agarre y sin que las mancuernas choquen.", "Baja con control al rango que te sea cómodo."],
+    errors: ["Girar las palmas hacia los pies", "Arquear la zona lumbar o levantar la cabeza"],
+  },
+  "Encogimiento de hombros polea baja": {
+    setup: "De pie frente a la polea baja, sujeta la barra con las palmas hacia atrás y deja largos los brazos.",
+    steps: ["Eleva los hombros sin doblar los codos.", "Baja con control sin hacer círculos de hombros."],
+    errors: ["Convertirlo en un remo al mentón", "Mover la cabeza para acortar la distancia"],
+  },
+  "Curl femoral unilateral sentado": {
+    setup: "Alinea la rodilla de trabajo con el eje, con el rodillo por detrás de la parte baja de la pierna. Mantén la otra pierna libre.",
+    steps: ["Flexiona solo la rodilla de trabajo llevando el talón hacia abajo y atrás.", "Regresa sin levantar la cadera ni dejar caer el peso."],
+    errors: ["Empujar con la otra pierna", "Levantar la cadera del asiento"],
+  },
+  "Extensión de muñeca polea baja": {
+    setup: "Siéntate cerca de la polea baja. Apoya el antebrazo en el muslo y sujeta el asa con la palma hacia el suelo.",
+    steps: ["Eleva los nudillos sin mover el antebrazo ni el codo.", "Vuelve despacio sin perder la tensión del cable."],
+    errors: ["Mover codo u hombro", "Girar la palma hacia arriba"],
+  },
+  "Crunch en polea con cuerda": {
+    setup: "Arrodíllate mirando hacia la polea alta y sujeta un extremo de la cuerda a cada lado de la cara.",
+    steps: ["Acerca las costillas a la pelvis flexionando el tronco, con las caderas cerca de la vertical de las rodillas.", "Vuelve despacio sin tirar con los brazos."],
+    errors: ["Hacer toda la acción como una bisagra de cadera", "Desplazar las manos para tirar del peso"],
+  },
+  "Press cerrado con mancuernas": {
+    setup: "Túmbate en un banco plano con pies firmes. Sostén las dos mancuernas juntas a la altura del pecho y con las palmas enfrentadas.",
+    steps: ["Empuja ambas hacia arriba con los codos cerca del torso.", "Baja con control sin separar las mancuernas bruscamente."],
+    errors: ["Abrir los codos o separar los pesos como en un press convencional", "Despegar los glúteos del banco"],
+  },
+  "Flexión de muñeca polea baja": {
+    setup: "Siéntate cerca de la polea baja, apoya el antebrazo en el muslo y sujeta el asa con la palma hacia arriba.",
+    steps: ["Acerca la palma hacia el antebrazo moviendo solo la muñeca.", "Regresa despacio manteniendo el antebrazo apoyado."],
+    errors: ["Mover codo u hombro", "Girar el antebrazo"],
+  },
+  "Elevación posterior mancuernas": {
+    setup: "De pie, flexiona un poco las rodillas e inclina el torso desde la cadera. Sujeta dos mancuernas con los brazos hacia el suelo.",
+    steps: ["Abre ambos brazos hacia fuera con los codos suaves, sin ponerte de pie.", "Baja con control sin cambiar la inclinación del torso."],
+    errors: ["Usar impulso de la cadera", "Doblar demasiado los codos"],
+  },
+  "Subida a escalón bajo con apoyo": {
+    setup: "Usa un escalón estable y bajo. Apoya toda la planta del pie de arriba y sujétate a una baranda fija.",
+    steps: ["Sube empujando con el pie que ya está en el escalón.", "Baja con control y conserva el apoyo de la mano."],
+    errors: ["Impulsarse con el pie de abajo", "Apoyar solo la punta en el escalón"],
+  },
+  "Curl concentrado con mancuerna": {
+    setup: "Siéntate con los pies firmes y apoya la parte baja del brazo de trabajo contra la cara interna del muslo.",
+    steps: ["Con la palma hacia arriba, flexiona el codo sin separarlo del muslo.", "Baja lentamente antes de cambiar de brazo."],
+    errors: ["Apoyar la muñeca en lugar del brazo", "Balancear el tronco"],
+  },
+  "Curl martillo en polea con cuerda": {
+    setup: "Ponte frente a la polea baja. Sujeta un extremo de la cuerda en cada mano con las palmas enfrentadas.",
+    steps: ["Flexiona los codos sin adelantar los brazos ni mover el tronco.", "Baja con control sin soltar la tensión."],
+    errors: ["Usar impulso de cadera", "Girar las muñecas para terminar"],
+  },
+  "Sentadilla abierta con mancuerna": {
+    setup: "Abre los pies más que el ancho de los hombros y orienta las puntas un poco hacia fuera. Sujeta una mancuerna al pecho.",
+    steps: ["Baja flexionando las rodillas en la misma dirección que las puntas.", "Vuelve a subir sin despegar los talones."],
+    errors: ["Dejar que las rodillas caigan hacia dentro", "Dejar que el peso se aleje del torso"],
+  },
+  "Remo a una mano con mancuerna": {
+    setup: "Apoya una mano y la rodilla del mismo lado en un banco plano. Afirma el otro pie en el suelo y coge la mancuerna con la mano libre.",
+    steps: ["Lleva el codo hacia la cadera con la espalda estable.", "Baja con control sin girar el tronco; cambia de lado al terminar la serie."],
+    errors: ["Girar el torso para subir la mancuerna", "Encoger el hombro o dar un tirón"],
+  },
+  "Abducción de cadera de pie en polea": {
+    setup: "Ponte de lado a una polea baja y engancha la tobillera a la pierna más alejada. Sujétate a un punto firme.",
+    steps: ["Abre esa pierna hacia el lado sin girar el tronco y con el pie orientado al frente.", "Vuelve despacio sin perder la tensión."],
+    errors: ["Inclinar el cuerpo para abrir más", "Girar el pie hacia arriba y llevar la pierna hacia delante"],
+  },
+  "Extensión de muñeca mancuerna sentado": {
+    setup: "Siéntate con el antebrazo sobre el muslo y la mano fuera del borde de la rodilla. Sujeta una mancuerna con la palma hacia abajo.",
+    steps: ["Extiende la muñeca sin levantar el antebrazo.", "Vuelve despacio sin soltar el agarre."],
+    errors: ["Levantar el antebrazo o girar la palma", "Forzar el recorrido"],
+  },
+  "Aducción de cadera en polea": {
+    setup: "Coloca una tobillera en la pierna más cercana a la polea baja y sujétate a un punto fijo.",
+    steps: ["Con el tronco estable, lleva esa pierna hacia dentro; cruza un poco por delante si controlas el recorrido.", "Déjala volver despacio sin perder la tensión del cable."],
+    errors: ["Girar la pelvis para arrastrar el cable", "Balancear el tronco o flexionar mucho la rodilla"],
+  },
+  "Sentadilla a banco con mancuerna": {
+    setup: "Ponte delante de un banco firme, con espacio para sentarte hacia atrás. Sostén una mancuerna vertical junto al pecho.",
+    steps: ["Flexiona caderas y rodillas sin despegar los talones.", "Toca el banco suavemente y vuelve a ponerte de pie sin rebotar."],
+    errors: ["Dejarse caer o impulsarse desde el banco", "Dejar que las rodillas se junten"],
+  },
+  'Extensión de tríceps tumbado con mancuernas': {
+    setup: 'Túmbate en un banco plano con pies firmes, una mancuerna en cada mano y palmas enfrentadas.',
+    steps: ['Con los brazos orientados arriba, dobla los codos para llevar las mancuernas a los lados de la cabeza.', 'Extiende los codos con control, manteniendo los brazos en su sitio.'],
+    errors: ['Convertirlo en press bajando los brazos al pecho', 'Separar mucho los codos', 'Perder el agarre neutro'],
+  },
+  'Dead bug con deslizamiento de talón': {
+    setup: 'Boca arriba con las rodillas flexionadas, ambos pies apoyados y brazos verticales.',
+    steps: ['Desliza un talón alejándolo sin despegarlo del suelo ni mover el otro pie.', 'Vuelve despacio sin arquear la espalda y cambia de lado.'],
+    errors: ['Levantar el pie que desliza', 'Girar o inclinar la pelvis', 'Forzar el recorrido si resulta incómodo'],
+  },
+  'Plancha frontal inclinada': {
+    setup: 'Apoya ambos antebrazos sobre un banco firme, con los codos debajo de los hombros y las puntas de los pies en el suelo.',
+    steps: ['Mantén una línea desde los hombros hasta los talones y respira con normalidad.', 'Sostén la posición sin mover la pelvis ni hundir la zona lumbar.'],
+    errors: ['Mirar hacia arriba', 'Levantar la cadera como en una V', 'Retener la respiración'],
+  },
+  'Press sentado con mancuernas agarre neutro': {
+    setup: 'Siéntate contra un respaldo casi vertical y apoya los pies. Coloca las mancuernas a los lados de la cabeza con las palmas enfrentadas.',
+    steps: ['Empuja hacia arriba con los codos debajo de las muñecas y algo por delante del torso.', 'Baja sin abrir el agarre ni arquear la espalda, hasta un rango cómodo.'],
+    errors: ['Girar las palmas al subir', 'Despegar la espalda del respaldo', 'Empujar demasiado hacia delante'],
+  },
+  'Extensión unilateral de cuádriceps': {
+    setup: 'Alinea la rodilla de la pierna que trabaja con el eje de la máquina y coloca el rodillo delante de la parte baja de la tibia, justo por encima del tobillo.',
+    steps: ['Con la cadera apoyada y la otra pierna quieta, extiende una sola rodilla hasta donde controles.', 'Desciende despacio sin dejar que la carga golpee. Cambia de lado al acabar la serie.'],
+    errors: ['Usar ambas piernas', 'Despegar la cadera del asiento', 'Dar impulso o forzar el final del recorrido'],
+  },
+  'Elevación posterior mancuernas con apoyo': {
+    setup: 'Apoya el pecho en un banco inclinado y afirma los pies en el suelo. Deja colgar ambas mancuernas con los codos un poco flexionados.',
+    steps: ['Abre los brazos hacia los lados manteniendo la flexión de los codos, sin elevar los hombros hacia las orejas.', 'Baja con control sin separar el pecho del respaldo.'],
+    errors: ['Flexionar mucho los codos y convertirlo en remo', 'Levantar el pecho del banco', 'Elevar la vista y forzar el cuello'],
+  },
+  'Curl de bíceps con barra Z': {
+    setup: 'De pie con ambos pies firmes, sujeta la barra Z con las palmas hacia arriba sobre las curvas, a un ancho cómodo.',
+    steps: ['Flexiona los codos y eleva la barra sin mover el tronco.', 'Baja con control sin dejar caer la barra ni forzar la extensión.'],
+    errors: ['Usar impulso de cadera', 'Adelantar los codos al final', 'Doblar las muñecas para terminar'],
+  },
+  'Press plano con mancuernas': {
+    setup: 'Usa un banco horizontal. Apoya cabeza, hombros y glúteos en el banco, con ambos pies firmes en el suelo.',
+    steps: ['Con las muñecas rectas, empuja las dos mancuernas sobre el pecho sin chocar arriba.', 'Baja con control a los lados del pecho, con los codos en diagonal al torso, hasta donde el hombro esté cómodo.'],
+    errors: ['Levantar la cabeza o los glúteos del banco', 'Abrir los codos a 90° respecto al torso', 'Doblar las muñecas para sostener el peso'],
+  },
   'Press de pecho máquina horizontal': {
     setup: 'Ajusta el asiento para que los agarres queden a la altura de la mitad del pecho. Espalda y cabeza apoyadas, omóplatos juntos y hacia abajo.',
     steps: ['Empuja hasta casi extender, sin bloquear codos.', 'Baja en 2 s hasta sentir estiramiento del pecho (codos ~45–60° del torso).', 'Pausa breve abajo y vuelve a empujar.'],
@@ -114,9 +239,9 @@ export const GUIDES: Record<string, Guide> = {
     errors: ['Balanceo con la cadera', 'Soltar tensión abajo'],
   },
   'Curl de bíceps sentado mancuernas': {
-    setup: 'Sentado con la espalda apoyada (o banco inclinado), mancuernas con agarre supino.',
-    steps: ['Sube alternando o a la vez sin despegar la espalda.', 'Baja hasta extensión completa en 2 s.'],
-    errors: ['Despegar la espalda', 'Adelantar los codos', 'Peso excesivo y media repetición'],
+    setup: 'Siéntate erguido en el banco, con los pies firmes y una mancuerna por mano. Si usas respaldo, ponlo casi vertical.',
+    steps: ['Flexiona los codos con las palmas hacia arriba, sin balancear el tronco.', 'Baja con control. Puedes mover los dos brazos como muestra el vídeo o alternarlos.'],
+    errors: ['Arquear la espalda para levantar el peso', 'Adelantar los codos', 'Acortar el recorrido por exceso de peso'],
   },
   'Curl concentrado en máquina': {
     setup: 'Ajusta el asiento para que la parte alta de los brazos quede apoyada en la almohadilla (tipo banco predicador).',
@@ -167,6 +292,11 @@ export const GUIDES: Record<string, Guide> = {
     setup: 'Espalda alta apoyada en el banco, pies a la anchura de caderas. Barra o peso sobre la cadera.',
     steps: ['Empuja con los talones hasta alinear rodillas-cadera-hombros.', 'Aprieta glúteos 1 s arriba.', 'Baja en 2 s.'],
     errors: ['Hiperextender la zona lumbar', 'Pies demasiado lejos o cerca', 'Subir con empuje de espalda baja'],
+  },
+  'Peso muerto rumano con mancuernas': {
+    setup: 'De pie con una mancuerna en cada mano, pies firmes y rodillas ligeramente flexionadas.',
+    steps: ['Lleva la cadera hacia atrás y deja que las mancuernas bajen cerca de las piernas, con los brazos largos.', 'Detente cuando notes tensión en la parte posterior del muslo sin perder la espalda neutra. Empuja el suelo para volver a ponerte de pie.'],
+    errors: ['Convertir el gesto en una sentadilla', 'Separar las mancuernas de las piernas', 'Forzar la bajada hasta el suelo'],
   },
   'Peso muerto rumano barra': {
     setup: 'Barra a la altura de las caderas, pies a la anchura de caderas, rodillas ligeramente flexionadas.',

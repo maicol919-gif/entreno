@@ -11,7 +11,7 @@ interface Row {
   load_kg: number | null
   rir: number | null
   session_id: string
-  sessions: { date: string; status: string } | { date: string; status: string }[]
+  sessions: { date: string; status: string; workout_plan?: {curl37ExerciseId?: string} | null } | { date: string; status: string; workout_plan?: {curl37ExerciseId?: string} | null }[]
 }
 
 /** Rango semanal de series directas por músculo (evidencia: ~10-20 grandes, 6-12 pequeños). */
@@ -35,14 +35,14 @@ async function loadAllSets(): Promise<Row[]> {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('sets')
-      .select('exercise_id,reps,load_kg,rir,session_id,sessions!inner(date,status)')
+      .select('exercise_id,reps,load_kg,rir,session_id,sessions!inner(date,status,workout_plan)')
       .eq('done', true)
       .eq('is_warmup', false)
       .eq('sessions.status', 'done')
       .neq('sessions.source', 'app_incomplete')
       .range(from, from + 999)
     if (error) throw error
-    out.push(...(data as unknown as Row[]))
+    out.push(...(data as unknown as Row[]).filter(r => (Array.isArray(r.sessions) ? r.sessions[0] : r.sessions).workout_plan?.curl37ExerciseId !== r.exercise_id))
     if (!data || data.length < 1000) break
   }
   return out

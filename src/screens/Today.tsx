@@ -9,6 +9,7 @@ import { computeCycles, nextPendingDay, routineOrder, type CycleSession } from '
 import { readRun } from '../lib/cardioRun'
 import { cardioDurationLabel, recordedCardioSeconds } from '../lib/cardioDuration'
 import type { Exercise, RoutineItem, SavedWorkout, Session } from '../types'
+import { withCurl37 } from '../lib/curl37'
 import ExerciseView from './ExerciseView'
 import WorkoutNotifications from './WorkoutNotifications'
 import RoutineCycle from './RoutineCycle'
@@ -508,7 +509,9 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         key={openItem.id + ex.id}
         exercise={ex}
         sessionId={session.id}
-        rx={rxFor(openItem, ex)}
+        rx={rxFor(snapshot?.items.find(i=>i.id===openItem.id) ?? openItem, ex)}
+        curl37Active={snapshot?.curl37ExerciseId===ex.id}
+        onCurl37Started={snapshot ? () => setSession({...session,workout_plan:withCurl37(snapshot,ex.id)}) : undefined}
         restSeconds={Math.max(snapshot?.restSeconds ?? settings.rest_seconds, ex.rest_seconds ?? 0)}
         remainingMinutes={remaining}
         onDefer={canMove ? () => { if (!nextItem) return; updateDeferred(session.id, [...new Set([...deferred,openItem.id])]); openWorkoutItem(nextItem) } : undefined}
@@ -662,7 +665,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
                 <span>
                   <strong>{ex.name}</strong>
                   <small>
-                    {rx.sets} × {rx.repMin}-{rx.repMax}{isometricCore(ex.name) ? ' s' : ` · RIR ${rx.rirTarget}`}{coreLabel(ex) ? ` · ${coreLabel(ex)}` : ''}
+                    {snapshot?.curl37ExerciseId===ex.id ? '3/7 · 10 miniseries' : <>{rx.sets} × {rx.repMin}-{rx.repMax}{isometricCore(ex.name) ? ' s' : ` · RIR ${rx.rirTarget}`}</>}{coreLabel(ex) ? ` · ${coreLabel(ex)}` : ''}
                     {rx.label ? ` · ${rx.label}` : ''}
                     {!ex.available ? ' · no disponible' : ''}
                     {flags[ex.id] ? ' · ⚠ te incomodó la última vez' : ''}{deferredSet.has(item.id) ? ' · Pendiente' : ''}

@@ -11,9 +11,9 @@
   {
     "guideName": "Press de pecho máquina horizontal",
     "aliases": [],
-    "video": "press-pecho-maquina-v2.mp4",
-    "poster": "press-pecho-maquina-v2.webp",
-    "description": "Press horizontal sentado. Las asas salen desde el pecho con los pies y la espalda apoyados.",
+    "video": "press-pecho-maquina-palancas-rigidas-v2.mp4",
+    "poster": "press-pecho-maquina-palancas-rigidas-v2.webp",
+    "description": "El ángulo oblicuo deja ver ambos agarres, el avance de los brazos y los pivotes de la máquina.",
     "width": 512,
     "height": 512
   },
@@ -70,11 +70,11 @@
   {
     "guideName": "Encogimiento de hombros mancuernas",
     "aliases": [],
-    "video": "encogimiento-mancuernas-v2.mp4",
-    "poster": "encogimiento-mancuernas-v2.webp",
-    "description": "Encogimiento vertical con mancuernas. Los brazos se mantienen largos sin rotar los hombros.",
-    "width": 304,
-    "height": 368
+    "video": "encogimiento-mancuernas-recorrido-claro-v2.mp4",
+    "poster": "encogimiento-mancuernas-recorrido-claro-v2.webp",
+    "description": "Ascenso visible de ambos hombros con dos mancuernas y codos extendidos; sin giro de hombros.",
+    "width": 512,
+    "height": 512
   },
   {
     "guideName": "Curl martillo",
@@ -157,20 +157,20 @@
   {
     "guideName": "Encogimiento aductor",
     "aliases": [],
-    "video": "aduccion-cadera-maquina-v2.mp4",
-    "poster": "aduccion-cadera-maquina-v2.webp",
-    "description": "Aducción sentada con apoyos por dentro de las rodillas. Las piernas se cierran y vuelven con control.",
-    "width": 384,
-    "height": 480
+    "video": "aduccion-maquina-almohadillas-internas-v3.mp4",
+    "poster": "aduccion-maquina-almohadillas-internas-v2.webp",
+    "description": "Máquina de aducción: las almohadillas internas acompañan el cierre de las piernas y los pies se mantienen en sus apoyos.",
+    "width": 512,
+    "height": 512
   },
   {
     "guideName": "Elevación gemelo máquina",
     "aliases": [],
-    "video": "gemelos-maquina-de-pie-v2.mp4",
-    "poster": "gemelos-maquina-de-pie-v2.webp",
-    "description": "Elevación de gemelos de pie con el antepié apoyado. Se ve el recorrido del talón desde el lateral.",
-    "width": 320,
-    "height": 576,
+    "video": "gemelo-maquina-tobillo-visible-v2.mp4",
+    "poster": "gemelo-maquina-tobillo-visible-v2.webp",
+    "description": "Se distingue el ascenso de los talones con el antepié fijo y las rodillas sin hacer una sentadilla.",
+    "width": 512,
+    "height": 512,
     "variantNote": "Ejemplo en máquina de gemelos de pie, no en la máquina sentada."
   },
   {
@@ -186,41 +186,554 @@
   {
     "guideName": "Jalón al pecho agarre neutro",
     "aliases": [],
-    "video": "jalon-al-pecho-neutro-v2.mp4",
-    "poster": "jalon-al-pecho-neutro-v2.webp",
-    "description": "Jalón sentado con agarre cerrado neutro. Los codos bajan hacia el cuerpo, el asa viaja delante de la cara y el cable vuelve bajo control.",
-    "width": 256,
-    "height": 640,
-    "variantNote": "Agarre neutro: palmas enfrentadas en los dos mangos. No es el jalón prono con barra recta."
+    "video": "jalon-neutro-asas-visibles-v3.mp4",
+    "poster": "jalon-neutro-asas-visibles-v2.webp",
+    "description": "El nuevo encuadre deja ver las palmas enfrentadas, el asa cerrada y el movimiento de la carga.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Agarre con las palmas enfrentadas; no es el jalón prono con barra larga."
   },
   {
     "guideName": "Pallof press de pie",
     "aliases": [],
-    "video": "pallof-de-pie-v2.mp4",
-    "poster": "pallof-de-pie-v2.webp",
-    "description": "Pallof press de pie en polea lateral. Empuja las manos hacia delante, sin acompañar el movimiento con el tronco, y vuelve despacio.",
+    "video": "pallof-de-pie-vista-oblicua-v2.mp4",
+    "poster": "pallof-de-pie-vista-oblicua-v2.webp",
+    "description": "Empuje de pie contra tracción lateral. La vista oblicua muestra dónde parten las manos, hasta dónde avanzan y cómo se mantiene quieto el torso.",
     "width": 512,
-    "height": 352,
+    "height": 512,
     "variantNote": "Demostración continua en polea a la altura del pecho."
   },
   {
     "guideName": "Pallof press con pausa",
     "aliases": [],
-    "video": "pallof-con-pausa-v2.mp4",
-    "poster": "pallof-con-pausa-v2.webp",
-    "description": "Pallof press con pausa visible al extender los brazos. El pecho y la cadera permanecen de frente durante la pausa y el retorno.",
+    "video": "pallof-pausa-vista-oblicua-v2.mp4",
+    "poster": "pallof-pausa-vista-oblicua-v2.webp",
+    "description": "Empuje Pallof de pie en vista oblicua, con una pausa en la extensión antes de regresar.",
     "width": 512,
-    "height": 352,
-    "variantNote": "Pausa con los brazos extendidos; no es la repetición continua."
+    "height": 512,
+    "variantNote": "Pausa visible de 1,8 s con los brazos extendidos, sin girar el tronco."
   },
   {
     "guideName": "Plancha frontal",
     "aliases": [],
-    "video": "plancha-frontal-loop-v2.mp4",
-    "poster": "plancha-frontal-loop-v2.webp",
-    "description": "Plancha frontal en el suelo. Arranca con rodillas apoyadas, despega hasta quedar alineado sobre los antebrazos y las puntas de los pies, mantiene y vuelve.",
+    "video": "plancha-frontal-estable-v2.mp4",
+    "poster": "plancha-frontal-estable-v2.webp",
+    "description": "Plancha frontal isométrica: los antebrazos y las puntas de los pies siguen apoyados durante todo el bucle, con respiración suave.",
     "width": 512,
-    "height": 192,
+    "height": 252,
     "variantNote": "El vídeo ilustra la posición: no marca la duración de tu serie."
+  },
+  {
+    "guideName": "Extensión tríceps cuerda (empuje abajo)",
+    "aliases": [
+      "Extensión tríceps con cuerda"
+    ],
+    "video": "extension-triceps-cuerda-dos-manos-v2.mp4",
+    "poster": "extension-triceps-cuerda-dos-manos-v2.webp",
+    "description": "Empuje bilateral en polea alta, con un extremo de la cuerda en cada mano. Los codos se mantienen cerca del torso.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Cuerda a dos manos, distinta de la extensión unilateral con asa."
+  },
+  {
+    "guideName": "Elevación lateral mancuernas",
+    "aliases": [],
+    "video": "elevacion-lateral-mancuernas-v2.mp4",
+    "poster": "elevacion-lateral-mancuernas-v2.webp",
+    "description": "Elevación lateral de pie con dos mancuernas. Los brazos suben a los lados, sin impulso y con los codos ligeramente flexionados.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Dos mancuernas a la vez, distinta de la variante unilateral con polea."
+  },
+  {
+    "guideName": "Press plano con mancuernas",
+    "aliases": [],
+    "video": "press-plano-mancuernas-v2.mp4",
+    "poster": "press-plano-mancuernas-v2.webp",
+    "description": "Press bilateral con dos mancuernas en banco horizontal. La cabeza, la espalda alta y los glúteos permanecen apoyados.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Banco plano, no inclinado; dos mancuernas, no barra."
+  },
+  {
+    "guideName": "Peso muerto rumano con mancuernas",
+    "aliases": [],
+    "video": "peso-muerto-rumano-mancuernas-v2.mp4",
+    "poster": "peso-muerto-rumano-mancuernas-v2.webp",
+    "description": "Bisagra de cadera con dos mancuernas cerca de las piernas y las rodillas ligeramente flexionadas.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Dos mancuernas, no barra. No hace falta tocar el suelo."
+  },
+  {
+    "guideName": "Remo pecho en banco mancuernas",
+    "aliases": [],
+    "video": "remo-pecho-apoyado-mancuernas-v2.mp4",
+    "poster": "remo-pecho-apoyado-mancuernas-v2.webp",
+    "description": "Remo bilateral con agarre neutro y pecho apoyado en un banco inclinado. Las mancuernas suben hacia los lados del torso sin despegar el pecho.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Banco y dos mancuernas; no usa polea ni asa individual."
+  },
+  {
+    "guideName": "Curl martillo alterno de pie",
+    "aliases": [],
+    "video": "curl-martillo-alterno-de-pie-v2.mp4",
+    "poster": "curl-martillo-alterno-de-pie-v2.webp",
+    "description": "Curl martillo de pie, una mancuerna por mano. Termina la repetición de un brazo antes de mover el otro, sin girar las muñecas.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Alterna los brazos; no es el curl martillo bilateral ni la versión de cuerda."
+  },
+  {
+    "guideName": "Curl de bíceps con barra Z",
+    "aliases": [],
+    "video": "curl-biceps-barra-z-rigida-v3.mp4",
+    "poster": "curl-biceps-barra-z-rigida-v2.webp",
+    "description": "El encuadre cercano muestra la barra Z con forma constante, codos estables y agarre supino.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Elevación posterior mancuernas con apoyo",
+    "aliases": [],
+    "video": "elevacion-posterior-apoyo-cuello-neutro-v3.mp4",
+    "poster": "elevacion-posterior-apoyo-cuello-neutro-v2.webp",
+    "description": "Dos mancuernas visibles durante el recorrido, con el pecho apoyado y el cuello alineado.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Extensión unilateral de cuádriceps",
+    "aliases": [],
+    "video": "extension-unilateral-cuadriceps-v2.mp4",
+    "poster": "extension-unilateral-cuadriceps-v2.webp",
+    "description": "Extensión de una rodilla en máquina: la otra pierna permanece quieta.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "El modelo mostrado es de referencia; alinea el eje con la rodilla de la pierna que trabaja."
+  },
+  {
+    "guideName": "Curl de bíceps sentado mancuernas",
+    "aliases": [],
+    "video": "curl-sentado-mancuernas-v2.mp4",
+    "poster": "curl-sentado-mancuernas-v2.webp",
+    "description": "Curl sentado bilateral con mancuernas y palmas hacia arriba; torso erguido.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Press sentado con mancuernas agarre neutro",
+    "aliases": [],
+    "video": "press-sentado-neutro-recorrido-completo-v2.mp4",
+    "poster": "press-sentado-neutro-recorrido-completo-v2.webp",
+    "description": "Impulso vertical sin perder el agarre neutro; ambas mancuernas quedan dentro del encuadre durante todo el movimiento.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Plancha frontal inclinada",
+    "aliases": [],
+    "video": "plancha-frontal-inclinada-v2.mp4",
+    "poster": "plancha-frontal-inclinada-v2.webp",
+    "description": "Apoyo elevado de antebrazos en banco y puntas de los pies en el suelo; postura isométrica.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Dead bug con deslizamiento de talón",
+    "aliases": [],
+    "video": "dead-bug-deslizamiento-talon-v2.mp4",
+    "poster": "dead-bug-deslizamiento-talon-v2.webp",
+    "description": "Desde el suelo, un talón se desliza sin despegarse; la otra pierna se mantiene quieta.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Se muestra un lado; alterna las piernas durante el ejercicio."
+  },
+  {
+    "guideName": "Extensión de tríceps tumbado con mancuernas",
+    "aliases": [],
+    "video": "extension-triceps-tumbado-mancuernas-v2.mp4",
+    "poster": "extension-triceps-tumbado-mancuernas-v2.webp",
+    "description": "Extensión tumbada con una mancuerna por mano. Los codos se flexionan sin convertir el movimiento en press.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Sentadilla a banco con mancuerna",
+    "aliases": [],
+    "video": "sentadilla-banco-mancuerna-v2.mp4",
+    "poster": "sentadilla-banco-mancuerna-v2.webp",
+    "description": "Sentadilla con una mancuerna al pecho. Los glúteos tocan levemente el banco.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Aducción de cadera en polea",
+    "aliases": [],
+    "video": "aduccion-cadera-polea-v2.mp4",
+    "poster": "aduccion-cadera-polea-v2.webp",
+    "description": "La pierna del lado de la polea se acerca a la línea media con tobillera y apoyo de una mano.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Extensión de muñeca mancuerna sentado",
+    "aliases": [],
+    "video": "extension-muneca-mancuerna-sentado-v2.mp4",
+    "poster": "extension-muneca-mancuerna-sentado-v2.webp",
+    "description": "Con el antebrazo apoyado y la palma hacia abajo, la muñeca eleva una mancuerna.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Abducción de cadera de pie en polea",
+    "aliases": [],
+    "video": "abduccion-cadera-polea-pie-v2.mp4",
+    "poster": "abduccion-cadera-polea-pie-v2.webp",
+    "description": "La pierna del lado opuesto a la polea se abre hacia fuera mientras el tronco se mantiene estable.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Remo a una mano con mancuerna",
+    "aliases": [],
+    "video": "remo-unilateral-mancuerna-v2.mp4",
+    "poster": "remo-unilateral-mancuerna-v2.webp",
+    "description": "Remo unilateral con una mancuerna, mano y rodilla contrarias apoyadas en el banco.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Curl femoral sentado",
+    "aliases": [],
+    "video": "curl-femoral-sentado-v2.mp4",
+    "poster": "curl-femoral-sentado-v2.webp",
+    "description": "Flexión bilateral de rodillas en una máquina de curl sentado con sujeción sobre los muslos.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Abductor máquina",
+    "aliases": [],
+    "video": "abductor-maquina-v2.mp4",
+    "poster": "abductor-maquina-v2.webp",
+    "description": "Abducción bilateral en máquina con almohadillas en la parte externa de los muslos.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Sentadilla búlgara",
+    "aliases": [],
+    "video": "sentadilla-bulgara-v2.mp4",
+    "poster": "sentadilla-bulgara-v2.webp",
+    "description": "Sentadilla dividida con pie trasero elevado en banco y dos mancuernas.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Sentadilla abierta con mancuerna",
+    "aliases": [],
+    "video": "sentadilla-abierta-mancuerna-v2.mp4",
+    "poster": "sentadilla-abierta-mancuerna-v2.webp",
+    "description": "Sentadilla de base abierta con una mancuerna vertical al pecho.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Curl a una mano polea baja",
+    "aliases": [],
+    "video": "curl-una-mano-polea-baja-v2.mp4",
+    "poster": "curl-una-mano-polea-baja-v2.webp",
+    "description": "Curl de pie con asa de polea baja y un solo brazo; palma hacia arriba.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Colócate de frente o en ligera diagonal sin que la polea tire del codo hacia atrás."
+  },
+  {
+    "guideName": "Curl martillo en polea con cuerda",
+    "aliases": [],
+    "video": "curl-martillo-polea-cuerda-v2.mp4",
+    "poster": "curl-martillo-polea-cuerda-v2.webp",
+    "description": "Curl bilateral de pie con cuerda en la polea baja y palmas enfrentadas.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Curl concentrado con mancuerna",
+    "aliases": [],
+    "video": "curl-concentrado-mancuerna-v2.mp4",
+    "poster": "curl-concentrado-mancuerna-v2.webp",
+    "description": "Curl sentado unilateral, con el brazo apoyado en la cara interna del muslo.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Sentadilla Smith",
+    "aliases": [],
+    "video": "sentadilla-smith-v3.mp4",
+    "poster": "sentadilla-smith-v2.webp",
+    "description": "Sentadilla con postura media y barra guiada en Smith.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Curl predicador con barra Z",
+    "aliases": [],
+    "video": "curl-predicador-barra-z-v3.mp4",
+    "poster": "curl-predicador-barra-z-v2.webp",
+    "description": "Curl con barra Z y los dos brazos apoyados en un banco predicador.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Press francés barra Z",
+    "aliases": [],
+    "video": "press-frances-barra-z-v2.mp4",
+    "poster": "press-frances-barra-z-v2.webp",
+    "description": "Extensión de codos tumbado en banco plano, con una barra Z y ambas manos.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Elevación a mentón (trapecio)",
+    "aliases": [],
+    "video": "elevacion-menton-barra-z-v2.mp4",
+    "poster": "elevacion-menton-barra-z-v2.webp",
+    "description": "Tirón vertical de pie con barra Z; los codos guían y la barra sube solo al pecho.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Se muestra con barra Z. Mantén un recorrido cómodo; no es necesario subir hasta el mentón."
+  },
+  {
+    "guideName": "Subida a escalón bajo con apoyo",
+    "aliases": [],
+    "video": "subida-escalon-bajo-apoyo-v3.mp4",
+    "poster": "subida-escalon-bajo-apoyo-v2.webp",
+    "description": "Step-up con escalón bajo y apoyo de una mano.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Hip thrust",
+    "aliases": [],
+    "video": "hip-thrust-smith-v3.mp4",
+    "poster": "hip-thrust-smith-v2.webp",
+    "description": "Hip thrust en máquina Smith con barra guiada sobre la pelvis y espalda alta apoyada en banco.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "El bucle muestra la variante Smith, no Glute Trainer ni la variante con barra libre."
+  },
+  {
+    "guideName": "Elevación posterior mancuernas",
+    "aliases": [],
+    "video": "elevacion-posterior-mancuernas-pie-v2.mp4",
+    "poster": "elevacion-posterior-mancuernas-pie-v2.webp",
+    "description": "Apertura posterior bilateral de pie con bisagra de cadera, sin apoyo.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Curl concentrado en máquina",
+    "aliases": [],
+    "video": "curl-concentrado-maquina-v2.mp4",
+    "poster": "curl-concentrado-maquina-v2.webp",
+    "description": "Curl de bíceps en máquina con almohadilla predicador y una palanca con dos agarres.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Press inclinado Smith",
+    "aliases": [],
+    "video": "press-inclinado-smith-v2.mp4",
+    "poster": "press-inclinado-smith-v2.webp",
+    "description": "Press de pecho inclinado con barra guiada por los rieles Smith.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Fondos libres",
+    "aliases": [],
+    "video": "fondos-asistidos-maquina-v2.mp4",
+    "poster": "fondos-asistidos-maquina-v2.webp",
+    "description": "Fondos en barras paralelas con apoyo de rodillas en plataforma de asistencia.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Aunque la ficha antigua dice «Fondos libres», el equipo y los kg registrados son de asistencia. El vídeo muestra fondos asistidos, con plataforma bajo las rodillas."
+  },
+  {
+    "guideName": "Flexión de muñeca polea baja",
+    "aliases": [],
+    "video": "flexion-muneca-polea-baja-v2.mp4",
+    "poster": "flexion-muneca-polea-baja-v2.webp",
+    "description": "Flexión unilateral con palma hacia arriba, antebrazo apoyado y asa en polea.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Sentadilla abierta Smith",
+    "aliases": [],
+    "video": "sentadilla-abierta-smith-v3.mp4",
+    "poster": "sentadilla-abierta-smith-v2.webp",
+    "description": "Sentadilla en Smith con base ancha y puntas orientadas hacia fuera.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Press cerrado con mancuernas",
+    "aliases": [],
+    "video": "press-cerrado-mancuernas-v2.mp4",
+    "poster": "press-cerrado-mancuernas-v2.webp",
+    "description": "Press horizontal con las dos mancuernas juntas y agarre neutro.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Elevación unilateral isométrica",
+    "aliases": [],
+    "video": "elevacion-unilateral-isometrica-v2.mp4",
+    "poster": "elevacion-unilateral-isometrica-v2.webp",
+    "description": "Elevación lateral con una mancuerna y una pausa visible de 1,4 segundos arriba.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Pausa sin elevar el hombro ni inclinar el tronco."
+  },
+  {
+    "guideName": "Crunch en polea con cuerda",
+    "aliases": [],
+    "video": "crunch-polea-cuerda-v2.mp4",
+    "poster": "crunch-polea-cuerda-v2.webp",
+    "description": "Crunch arrodillado de frente a una polea alta, con la cuerda en ambas manos.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Press militar Smith",
+    "aliases": [],
+    "video": "press-militar-smith-v3.mp4",
+    "poster": "press-militar-smith-v2.webp",
+    "description": "Press de hombros sentado en máquina Smith. La barra sube en línea vertical por delante de la cara.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Extensión de muñeca polea baja",
+    "aliases": [],
+    "video": "extension-muneca-polea-baja-v2.mp4",
+    "poster": "extension-muneca-polea-baja-v2.webp",
+    "description": "Extensión unilateral con el antebrazo apoyado, palma hacia abajo y asa de cable.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Curl de pie polea a dos manos",
+    "aliases": [],
+    "video": "curl-polea-baja-dos-manos-v2.mp4",
+    "poster": "curl-polea-baja-dos-manos-v2.webp",
+    "description": "Curl bilateral de pie con barra recta en polea baja y palmas hacia arriba.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Sentadilla Perfect Squat",
+    "aliases": [],
+    "video": "sentadilla-perfect-squat-v2.mp4",
+    "poster": "sentadilla-perfect-squat-v2.webp",
+    "description": "Sentadilla con hombreras y plataforma inclinada, guiada por palancas de la Perfect Squat.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Referencia de mecanismo: Matrix Varsity Perfect Squat. No es una Smith ni una hack squat."
+  },
+  {
+    "guideName": "Dead bug (toques de talón)",
+    "aliases": [],
+    "video": "dead-bug-toques-talon-v2.mp4",
+    "poster": "dead-bug-toques-talon-v2.webp",
+    "description": "Con ambos brazos arriba, una pierna se mantiene elevada y el talón de la otra toca suavemente la colchoneta.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "La guía muestra un lado; alterna las piernas. No es la variante con deslizamiento."
+  },
+  {
+    "guideName": "Curl femoral unilateral sentado",
+    "aliases": [],
+    "video": "curl-femoral-unilateral-sentado-v3.mp4",
+    "poster": "curl-femoral-unilateral-sentado-v3.webp",
+    "description": "Flexión de una sola rodilla en máquina de curl sentado; la otra pierna se mantiene quieta.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Encogimiento de hombros polea baja",
+    "aliases": [],
+    "video": "encogimiento-hombros-polea-baja-v2.mp4",
+    "poster": "encogimiento-hombros-polea-baja-v2.webp",
+    "description": "Elevación de ambos hombros con la barra de polea baja y codos quietos.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Curl inclinado mancuernas",
+    "aliases": [],
+    "video": "curl-inclinado-mancuernas-v2.mp4",
+    "poster": "curl-inclinado-mancuernas-v2.webp",
+    "description": "Curl con dos mancuernas, palmas hacia arriba y espalda apoyada en banco inclinado.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Remo unilateral banco en polea",
+    "aliases": [],
+    "video": "remo-unilateral-banco-polea-v2.mp4",
+    "poster": "remo-unilateral-banco-polea-v2.webp",
+    "description": "Remo de una mano con polea baja y apoyo de la mano y rodilla contrarias en banco.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Remo unilateral máquina",
+    "aliases": [],
+    "video": "remo-unilateral-maquina-v2.mp4",
+    "poster": "remo-unilateral-maquina-v2.webp",
+    "description": "Remo de una mano en máquina con almohadilla de pecho y agarre neutro.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Geometría ilustrativa del modelo de palanca; lo que se conserva es el apoyo del pecho y el movimiento de un solo brazo."
+  },
+  {
+    "guideName": "Elevación posterior sentado",
+    "aliases": [],
+    "video": "elevacion-posterior-sentado-recorrido-v3.mp4",
+    "poster": "elevacion-posterior-sentado-recorrido-v2.webp",
+    "description": "Dos mancuernas con recorrido claro desde abajo, con el torso inclinado y el apoyo de los pies sin cambios.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Gemelo en prensa",
+    "aliases": [],
+    "video": "gemelo-prensa-v2.mp4",
+    "poster": "gemelo-prensa-v2.webp",
+    "description": "Elevación de gemelos en prensa inclinada; los talones quedan libres y el movimiento sale del tobillo.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Press inclinado con mancuernas agarre neutro",
+    "aliases": [],
+    "video": "press-inclinado-mancuernas-neutro-v2.mp4",
+    "poster": "press-inclinado-mancuernas-neutro-v2.webp",
+    "description": "Press de pecho inclinado con dos mancuernas orientadas de cabeza a pies y las palmas enfrentadas.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Abdominales estilo bicicleta",
+    "aliases": [],
+    "video": "abdominales-bicicleta-v2.mp4",
+    "poster": "abdominales-bicicleta-v2.webp",
+    "description": "Bicicleta abdominal alterna: una pierna se estira mientras la rodilla contraria se acerca y rota el tronco.",
+    "width": 512,
+    "height": 512
   }
 ]

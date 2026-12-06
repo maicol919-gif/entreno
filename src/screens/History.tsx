@@ -50,7 +50,7 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
   useEffect(() => {
-    void loadPast(ex.id).then(setPast).catch(()=>{setPast([]);setError('No se pudo cargar el historial.')})
+    void loadPast(ex.id, undefined, true).then(setPast).catch(()=>{setPast([]);setError('No se pudo cargar el historial.')})
   }, [ex.id])
   async function save(change:{preference?:number;avoid_in_plans?:boolean}){
     if(saving)return
@@ -61,8 +61,9 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
       else await reload()
     }finally{setSaving(false)}
   }
-  const chronological = (past ?? []).slice(0, 12).reverse()
-  const repsReference=past?.[0]?.sets.find(x=>x.reps!=null && x.load_kg!=null)?.reps
+  const standard = (past ?? []).filter(s=>!s.method)
+  const chronological = standard.slice(0, 12).reverse()
+  const repsReference=standard[0]?.sets.find(x=>x.reps!=null && x.load_kg!=null)?.reps
   const tops = chronological.map((s) => {
     const loads = s.sets.filter(x=>repsReference==null || x.reps===repsReference).map((x) => x.load_kg).filter((x): x is number => x != null)
     return loads.length ? (ex.load_type === 'assistance' ? Math.min(...loads) : Math.max(...loads)) : null
@@ -78,11 +79,11 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
     <div className="screen">
       <button className="link back" onClick={onBack}>← Historial</button>
       <h2>{ex.name}</h2>
-      {past?.[0]&&<section className="card"><h3>Última vez</h3><span className="muted">{fmtDate(past[0].date)}</span><p>{isometricCore(ex.name)?past[0].sets.map(s=>s.reps+' s').join(' · '):fmtSets(past[0].sets)}</p></section>}
+      {past?.[0]&&<section className="card"><h3>Última vez</h3><span className="muted">{fmtDate(past[0].date)}{past[0].method ? ' · Método '+past[0].method : ''}</span><p>{isometricCore(ex.name)?past[0].sets.map(s=>s.reps+' s').join(' · '):fmtSets(past[0].sets)}</p></section>}
       {error&&<p className="err" role="alert">{error}</p>}
       {past === null && <p>Cargando…</p>}
       {past && past.length === 0 && <p className="muted">Sin sesiones registradas.</p>}
-      {past && past.length > 0 && <section className="card history-chart-card">
+      {standard.length > 0 && <section className="card history-chart-card">
         <h3>Evolución reciente</h3>{metric==='load'&&repsReference!=null&&<p className="muted">Comparando series de {repsReference} reps</p>}
         {!isometricCore(ex.name)&&<div className="subtabs history-metrics" aria-label="Métrica del gráfico">
           <button className={metric === 'load' ? 'active' : ''} onClick={() => setMetric('load')}>Carga</button>
@@ -100,7 +101,7 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
       </section>
       {past?.slice(1).map((s) => (
         <section key={s.session_id} className="card">
-          <p className="muted">{fmtDate(s.date)}</p>
+          <p className="muted">{fmtDate(s.date)}{s.method ? ' · Método '+s.method : ''}</p>
           <p>{isometricCore(ex.name)?s.sets.map(x=>x.reps+' s').join(' · '):fmtSets(s.sets)}</p>
           {s.note && <p className="note">“{s.note}”</p>}
         </section>

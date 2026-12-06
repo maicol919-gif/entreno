@@ -63,6 +63,7 @@ export interface SavedWorkout {
   restSeconds: number
   week: number
   skipped?: number
+  curl37ExerciseId?: string
   freeStyle?: import('./lib/freeWorkout').FreeStyle
   freeSteps?: import('./lib/freeWorkout').FreeStep[]
   freeEndedElapsed?: number
@@ -88,6 +89,7 @@ export interface PastSet {
 }
 
 export interface PastSession {
+  method?: "3/7"
   session_id: string
   date: string
   sets: PastSet[]
