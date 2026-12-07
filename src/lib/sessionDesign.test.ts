@@ -46,15 +46,16 @@ describe('bloques y cambios de una sesión',()=>{
     const day = [row(rower)]
     expect(variedCore(day,day,[rower,twist,side,dead],'B').map(i=>i.exercise_id)).toEqual([rower.id,twist.id,side.id])
   })
-  it('deja la muñeca fuera hasta pedirla y la cuenta dentro del tiempo si se incluye',()=>{
-    const optional = [{ id:'core',sets:2,group:'core' as const },{ id:'wrist',sets:2,group:'grip' as const }]
-    const defaultPlan = wholeWorkout(optional,60,10,60,false)
-    const withGrip = wholeWorkout(optional,60,10,60,true)
-    expect(defaultPlan.sets.wrist).toBe(0)
-    expect(defaultPlan.grip).toBe(0)
-    expect(withGrip.sets.wrist).toBe(2)
-    expect(withGrip.grip).toBeGreaterThan(0)
-    expect(withGrip.totalMin).toBeGreaterThan(defaultPlan.totalMin)
+  it('integra antebrazo en fuerza sin casilla, solo en una rutina adecuada y con equipo disponible',()=>{
+    const wrist={...ex('Flexión de muñeca mancuerna sentado'),muscle_primary:'Antebrazo'}
+    const press={...ex('Press de pecho máquina horizontal'),muscle_primary:'Pecho'}
+    const leg={...ex('Prensa de piernas'),muscle_primary:'Cuádriceps'}
+    expect(fullVariant([row(press)],[press,wrist],'A').items.map(x=>x.exercise_id)).toContain(wrist.id)
+    expect(fullVariant([row(press)],[press,{...wrist,available:false}],'A').items.map(x=>x.exercise_id)).not.toContain(wrist.id)
+    expect(fullVariant([row(leg)],[leg,wrist],'A').items.map(x=>x.exercise_id)).not.toContain(wrist.id)
+    const result = wholeWorkout([{id:'press',sets:2,group:'strength'}, {id:'wrist',sets:2,group:'strength'}],60,10,60)
+    expect(result.sets.wrist).toBe(2)
+    expect(result.strength).toBe(9)
   })
   it('permite una preferencia sin convertir el ejercicio en fijo',()=>{
     const fav=catalog.map(e=>e.id===cable.id?{...e,preference:1}:e)

@@ -8,7 +8,7 @@ const exercises=[
 ['push','Press de pecho máquina horizontal','Pecho'],['incl','Press banca inclinado mancuernas','Pecho'],
 ['press','Press militar mancuernas','Hombros'],['lateral','Elevación lateral polea baja','Hombros'],
 ['rear','Elevación posterior sentado','Hombros'],['tri','Extensión tríceps polea alta (una mano)','Tríceps'],
-['apertura','Apertura con mancuernas','Pecho'],['trap','Encogimiento de hombros mancuernas','Trapecio'],
+['wrist','Flexión de muñeca mancuerna sentado','Antebrazo'],['apertura','Apertura con mancuernas','Pecho'],['trap','Encogimiento de hombros mancuernas','Trapecio'],
 ['elevy','Elevación en Y con mancuernas','Trapecio'],['pull','Pullover con mancuerna','Pecho'],
 ['pressc','Press cerrado con mancuernas','Tríceps'],['rot','Rotación externa en polea','Hombros'],
 ['machine','Crunch abdominal máquina','Abdomen'],['crunch','Crunch','Abdomen'],
@@ -72,23 +72,33 @@ async function main(){
      const mins = label => p.locator('dl.whole-time dt').filter({hasText:label}).locator('xpath=following-sibling::dd[1]').innerText().then(s=>parseInt(s));
      return { target,total:await mins('Total estimado'),strength:await mins('Fuerza'),core:await mins('Core'),cardio:await mins('Cardio · al final') };
    };
+   const suggested=p.getByRole('button',{name:/^Sugerido · \d+ min$/});
+   assert.equal(await suggested.getAttribute('aria-pressed'),'true');
+   assert.equal(await button('75 min').count(),0);
+   assert.equal(await button('Sin objetivo').count(),0);
+   assert.equal(await p.getByRole('checkbox',{name:/agarre/i}).count(),0);
+   await button('45 min').click();
+   assert.equal(await suggested.getAttribute('aria-pressed'),'false');
+   await suggested.click();
+   assert.equal(await suggested.getAttribute('aria-pressed'),'true');
    const rows=[];
-   for (const target of [45,60,75,90,105,120]) rows.push(await details(target));
+   for (const target of [45,60,90,105,120]) rows.push(await details(target));
    for (let i=0;i<rows.length;i++) {
      assert(Math.abs(rows[i].target-rows[i].total)<=4,JSON.stringify(rows[i]));
      assert(rows[i].strength>0);
      if (i>0) assert(rows[i].total>rows[i-1].total);
    }
-   assert(rows[5].strength>rows[4].strength);
-   assert.equal(rows[5].cardio,rows[4].cardio);
+   assert(rows[4].strength>rows[3].strength);
+   assert.equal(rows[4].cardio,rows[3].cardio);
    assert.equal(writes.length,0);
    await button('Empezar sesión').click();
    await p.locator('#training-plan').waitFor();
    const snap=db.sessions[0].workout_plan;
    assert.equal(snap.targetMinutes,120); assert.equal(snap.maxMinutes,null);
-   assert.equal(snap.cardioMinutes,rows[5].cardio);
+   assert.equal(snap.cardioMinutes,rows[4].cardio);
    assert.equal(snap.items.filter(i=>['machine','crunch','pallof','plank','dead'].includes(i.exercise_id)).length,3);
    assert(snap.items.some(i=>i.id.includes('-extra-')));
+   assert(snap.items.some(i=>i.exercise_id==='wrist'));
    await p.clock.fastForward(123*60000);
    await p.getByRole('button',{name:/Cardio en cinta/}).click();
    await p.getByRole('button',{name:/Resistencia para fútbol/}).click();

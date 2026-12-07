@@ -1,3 +1,9 @@
+## 3.50 · Duración sugerida
+
+- Sugerido calcula una duración a partir de la rutina y las sesiones recientes.
+- Duraciones manuales: 45, 60, 90, 105 y 120 minutos.
+- El antebrazo cuenta dentro de Fuerza cuando está programado; ya no hay casilla de agarre.
+
 ## 3.49 · Duración objetivo
 
 - El tiempo elegido guía toda la sesión sin interrumpirla al cumplirse.

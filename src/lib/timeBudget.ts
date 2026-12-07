@@ -89,8 +89,6 @@ export function fitToTime(items: BudgetItem[], availableMin: number | null, card
   return result(true)
 }
 
-export const TIME_OPTIONS = [60, 75, 90, 105, 120]
-
 /** Descanso largo en los ejercicios principales (s): mejora el rendimiento de las series siguientes. */
 export const LONG_REST_SEC = 180
 /** minutos de una serie de aproximación */

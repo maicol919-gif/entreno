@@ -27,7 +27,7 @@ describe('flujo de Entreno',()=>{
   it('respeta la prioridad, alterna si puede y deja abdomen y agarre al final',()=>{
     const xs=[ex('Press','Pecho'),ex('Aperturas','Pecho'),ex('Remo','Espalda'),ex('Agarre','Antebrazo'),ex('Core','Abdomen')]
     const plan=orderWorkout(xs.map(item),new Map(xs.map(x=>[x.id,x])))
-    expect(plan.map(i=>i.exercise_id)).toEqual(['Press','Remo','Aperturas','Core','Agarre'])
+    expect(plan.map(i=>i.exercise_id)).toEqual(['Press','Remo','Aperturas','Agarre','Core'])
   })
   it('permite aplazar solo con cero series y continúa sin sustituir el ejercicio',()=>{
     expect(canDefer(true,0,true)).toBe(true)
@@ -52,12 +52,12 @@ describe('flujo de Entreno',()=>{
       ...Array.from({ length: 3 }, (_,i) => ({ id:'core'+i, sets:2, group:'core' as const })),
       ...Array.from({ length: 5 }, (_,i) => ({ id:'extra'+i, sets:2, group:'strength' as const, extra:true })),
     ]
-    const plans = [45,60,75,90,105,120].map(target => wholeWorkout(items, target, 25, 120, false))
+    const plans = [45,60,75,90,105,120].map(target => wholeWorkout(items, target, 25, 120))
     plans.forEach((plan,i) => {
       expect(Math.abs(plan.totalMin - [45,60,75,90,105,120][i])).toBeLessThanOrEqual(4)
       expect(plan.strength).toBeGreaterThan(0)
       expect(plan.cardio).toBeGreaterThanOrEqual(10)
-      expect(plan.totalMin).toBe(plan.warmup + plan.strength + plan.core + plan.grip + plan.cardio + plan.transition)
+      expect(plan.totalMin).toBe(plan.warmup + plan.strength + plan.core + plan.cardio + plan.transition)
       if (i > 0) expect(plan.totalMin).toBeGreaterThan(plans[i-1].totalMin)
     })
     expect(sameWorkoutTiming(plans[4],plans[5])).toBe(false)
@@ -66,10 +66,10 @@ describe('flujo de Entreno',()=>{
     expect(plans[4].cardio).toBe(plans[5].cardio)
     expect(plans[4].core).toBe(plans[5].core)
     expect(plans[5].sets.strength0).toBe(3)
-    expect(wholeWorkout(items,null,25,120,false).sets.extra0).toBe(0)
+    expect(wholeWorkout(items,null,25,120).sets.extra0).toBe(0)
   })
   it('no inventa minutos si el catálogo no permite llegar al objetivo', () => {
-    const result = wholeWorkout([{ id:'one', sets:3, group:'strength' }], 120, 25, 120, false)
+    const result = wholeWorkout([{ id:'one', sets:3, group:'strength' }], 120, 25, 120)
     expect(result.cardio).toBe(25)
     expect(result.totalMin).toBeLessThan(80)
   })
@@ -101,13 +101,13 @@ describe('flujo de Entreno',()=>{
     expect(result.extras.map(x=>x.exercise_id)).not.toContain(xs[11].id)
     expect(result.extras.map(x=>x.exercise_id)).not.toContain(xs[12].id)
   })
-  it('mantiene cardio, core y calentamiento dentro del límite, con agarre voluntario',()=>{
-    const plan=[{id:'core',sets:3,group:'core'},{id:'grip',sets:2,group:'grip'},...['a','b','c','d','e'].map(id=>({id,sets:3,group:'strength'}))] as Parameters<typeof wholeWorkout>[0]
-    const b=wholeWorkout(plan,45,20,120,false)
+  it('cuenta el antebrazo como fuerza en el tiempo total de la sesión',()=>{
+    const plan=[{id:'core',sets:3,group:'core'},{id:'wrist',sets:2,group:'strength'},...['a','b','c','d','e'].map(id=>({id,sets:3,group:'strength'}))] as Parameters<typeof wholeWorkout>[0]
+    const b=wholeWorkout(plan,45,20,120)
     expect(b.totalMin).toBeLessThanOrEqual(45)
-    expect(b.totalMin).toBe(b.warmup+b.strength+b.core+b.grip+b.cardio+b.transition)
-    expect(b.sets.core).toBeGreaterThan(0);expect(b.sets.grip).toBe(0)
-    expect(wholeWorkout(plan,90,20,120,true).sets.grip).toBe(2)
-    expect(wholeWorkout(plan,2,20,120,false).overBudget).toBe(true)
+    expect(b.totalMin).toBe(b.warmup+b.strength+b.core+b.cardio+b.transition)
+    expect(b.sets.core).toBeGreaterThan(0)
+    expect(wholeWorkout(plan,90,20,120).sets.wrist).toBe(2)
+    expect(wholeWorkout(plan,2,20,120).overBudget).toBe(true)
   })
 })
