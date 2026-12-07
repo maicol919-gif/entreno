@@ -2,7 +2,7 @@ import OtherMachine from './OtherMachine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fmtDate } from '../lib/history'
-import { cardioDurationLabel } from '../lib/cardioDuration'
+import { cardioDurationLabel, guidedMinutes } from '../lib/cardioDuration'
 import { toISODate, type CardioPlan } from '../lib/plan'
 import { cardioElapsedSeconds, cardioStartBudget, readRun, writeRun, type Run } from '../lib/cardioRun'
 import {
@@ -203,7 +203,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const cfg: IntervalConfig = run?.cfg ?? { ...nextHard.config, mediumSpeed: nextMed.mediumSpeed }
   const ph = run?.phase ?? phaseEff
   const shownLimit = previewLimit ?? maxMinutes
-  const minutesEff = run ? (run.minutes ?? null) : shownLimit == null ? (minutesAvail ?? plannedMinutes ?? null) : Math.min(shownLimit, minutesAvail ?? plannedMinutes ?? shownLimit)
+  const minutesEff = run ? (run.minutes ?? null) : guidedMinutes(minutesAvail, plannedMinutes, shownLimit)
   const extraEff = run ? run.extraMin ?? 0 : useExtra && plannedMinutes == null && maxMinutes == null && minutesAvail == null && extraMin >= 5 ? extraMin : 0
   const fullSec = useMemo(() => (level ? totalSecondsFull(buildSessionFull(level, ph, cfg, reduced, null)) : 0), [level, ph, cfg, reduced])
   const isShort = minutesEff != null && minutesEff * 60 < fullSec

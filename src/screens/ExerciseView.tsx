@@ -67,6 +67,7 @@ interface Props {
   plannedExerciseIds?: string[]
   postponed?: {name:string; onResume:()=>void}
   remainingMinutes?: number | null
+  durationIsTarget?: boolean
   /** nombre del siguiente ejercicio del día (null si es el último) */
   nextName: string | null
   onNext: () => void
@@ -78,7 +79,7 @@ interface Props {
 }
 
 
-export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, plannedExerciseIds, curl37Active = false, onCurl37Started }: Props) {
+export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started }: Props) {
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [mode, setMode] = useState<'normal'|'3/7'>('normal')
   const [activating,setActivating] = useState(false)
@@ -360,7 +361,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   return (
     <div className="screen">
       <button className="link back" onClick={onBack}>← Sesión</button>
-      {remainingMinutes != null && <span className="workout-time-left">{remainingMinutes} min restantes</span>}
+      {remainingMinutes != null && <span className="workout-time-left">{durationIsTarget ? (remainingMinutes > 0 ? `${remainingMinutes} min hasta el objetivo` : 'Tiempo objetivo alcanzado') : `${remainingMinutes} min restantes`}</span>}
       <div className="exercise-title-actions"><h2>{exercise.name}</h2>
         <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>
         <button type="button" className="exercise-icon" aria-label="Opciones del ejercicio" title="Opciones" aria-expanded={!!action} onClick={()=>{setAction('menu');setChangeError('');setChosenAlt(null);setPreview(null)}}>···</button>

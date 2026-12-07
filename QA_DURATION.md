@@ -1,0 +1,7 @@
+# Objetivos de duración · verificación web
+
+- La duración elegida cubre calentamiento, fuerza con sus descansos habituales, core, agarre opcional y cardio con transición. Se favorecen ejercicios complementarios del catálogo disponible; no se extiende el cardio por tener más tiempo. Si el catálogo no alcanza, la pantalla muestra el margen sin inventar minutos.
+- Los planes nuevos guardan `targetMinutes` y `maxMinutes: null`: alcanzar el objetivo no interrumpe la sesión ni el cardio. Se conserva el comportamiento de sesiones antiguas que ya tenían un límite guardado. No se requiere migración ni se cambian entrenos guardados.
+- En la rutina de prueba, el estimado fue **44 / 59 / 74 / 90 / 106 / 122 min** para los objetivos **45 / 60 / 75 / 90 / 105 / 120**. De 105 a 120 aumentó la fuerza (55 → 71 min), manteniendo el core (16) y el cardio (25).
+- La prueba móvil recorre «Preparar entrenamiento» → «Empezar sesión» → «Resistencia para fútbol» → «Empezar cardio». Con el reloj simulado pasados 123 minutos, arranca el cardio sin recortar los 25 minutos mostrados y usa los mismos tramos de la vista previa.
+- Suite: `npx vitest run` (183 pruebas). Verificación de navegador: generar la web con `VITE_SUPABASE_URL=https://entreno-qa.invalid VITE_SUPABASE_KEY=qa-test-key npm run build`, usar `vite preview --host 127.0.0.1 --port 4179` y ejecutar `node scripts/qa-duration-ui.cjs` con Playwright y Chromium disponibles. Todos los datos y peticiones al servidor en la prueba son simulados. No se probó en el iPhone físico ni con la cuenta del usuario.

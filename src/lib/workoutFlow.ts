@@ -63,7 +63,14 @@ export function startingLoad(exercise: Exercise, history: { source: Exercise; la
 }
 
 export type TimeGroup = 'strength' | 'core' | 'grip'
-export interface TotalItem { id: string; sets: number; group: TimeGroup; restSeconds?: number }
+export interface TotalItem {
+  id: string
+  sets: number
+  group: TimeGroup
+  restSeconds?: number
+  /** Slots listed after the base routine, added only when they help hit the session target. */
+  extra?: boolean
+}
 
 export function sameWorkoutTiming(a: ReturnType<typeof wholeWorkout>, b: ReturnType<typeof wholeWorkout>) {
   return a.warmup === b.warmup && a.strength === b.strength && a.core === b.core && a.grip === b.grip &&
@@ -72,8 +79,14 @@ export function sameWorkoutTiming(a: ReturnType<typeof wholeWorkout>, b: ReturnT
     Object.keys(a.sets).every(id => a.sets[id] === b.sets[id])
 }
 
-export function wholeWorkout(items: TotalItem[], budget: number | null, cardioTarget: number, restSeconds: number, grip: boolean) {
-  const sets = Object.fromEntries(items.map((i) => [i.id, i.group === 'grip' && !grip ? 0 : i.sets]))
+/** Legacy sessions keep their saved cap; sessions with an explicit target are never cut off. */
+export function workoutCutoff(maxMinutes: number | null | undefined, targetMinutes: number | null | undefined, startedAt: number) {
+  return targetMinutes === undefined && maxMinutes != null && Number.isFinite(startedAt)
+    ? startedAt + maxMinutes * 60000 : null
+}
+
+export function wholeWorkout(items: TotalItem[], target: number | null, cardioTarget: number, restSeconds: number, grip: boolean) {
+  const sets = Object.fromEntries(items.map((i) => [i.id, i.extra || (i.group === 'grip' && !grip) ? 0 : i.sets]))
   const warmup = 8, transition = cardioTarget > 0 ? 2 : 0
   let cardio = cardioTarget
   const secs = (g: TimeGroup) => items.filter((i) => i.group === g).reduce((a,i) => {
@@ -81,28 +94,43 @@ export function wholeWorkout(items: TotalItem[], budget: number | null, cardioTa
     return a + (n > 0 ? 75 + n * 60 + (n - 1) * Math.max(restSeconds, i.restSeconds ?? 0) : 0)
   },0)
   const total = () => warmup + cardio + transition + Math.ceil(secs('strength')/60) + Math.ceil(secs('core')/60) + Math.ceil(secs('grip')/60)
-  const fits = () => budget == null || total() <= budget
-  const strength = items.filter((i) => i.group === 'strength')
-  const tail = [...strength.slice(1).reverse(), ...strength.slice(0,1), ...items.filter((i) => i.group !== 'strength')]
-  while (!fits() && tail.some((i) => sets[i.id] > 1)) {
-    for (const i of tail) {
-      if (sets[i.id] > 1) sets[i.id]--
-      if (fits()) break
+  const fits = () => target == null || total() <= target
+  const base = items.filter(i => !i.extra)
+  const strength = base.filter(i => i.group === 'strength')
+  const core = base.filter(i => i.group === 'core')
+  const tail = [...strength.slice(1).reverse(), ...core.slice().reverse(), ...strength.slice(0,1)]
+  const reduce = (rows: TotalItem[], min: number) => {
+    while (!fits() && rows.some(i => sets[i.id] > min)) {
+      for (const i of rows) {
+        if (sets[i.id] > min) sets[i.id]--
+        if (fits()) break
+      }
     }
   }
-  if (!fits()) for (const i of [...items].reverse().filter((i) => i.group === 'grip')) {
-    if (fits()) break
-    sets[i.id] = 0
+  if (target != null) {
+    // When time is short, keep meaningful strength before dropping whole exercises.
+    // First shorten the cardio prescription; every minute here is the same in the guide.
+    while (!fits() && cardio > Math.min(MIN_CARDIO_MIN, cardioTarget)) cardio--
+    reduce(tail, 2)
+    if (!fits()) for (const i of base.filter(i => i.group === 'grip').reverse()) {
+      if (fits()) break
+      sets[i.id] = 0
+    }
+    reduce(tail, 1)
+    if (!fits()) for (const i of [...strength.slice(1).reverse(), ...core.slice(1).reverse()]) {
+      if (fits()) break
+      sets[i.id] = 0
+    }
+    // Add work only when it gets closer to the target, keeping normal rest, no padding,
+    // and allowing a small overage rather than treating the selection as a hard cap.
+    for (const i of items.filter(i => i.extra)) {
+      const before = total()
+      if (before >= target) break
+      if (target - before <= 2) break
+      sets[i.id] = i.sets
+      const after = total()
+      if (after > target + 4 || Math.abs(target-after) >= target-before) sets[i.id] = 0
+    }
   }
-  while (!fits() && cardio > Math.min(MIN_CARDIO_MIN,cardioTarget)) cardio--
-  if (!fits()) for (const i of strength.slice(1).reverse()) {
-    if (fits()) break
-    sets[i.id] = 0
-  }
-  if (!fits()) for (const i of items.filter(i => i.group === 'core').slice(1).reverse()) {
-    if (fits()) break
-    sets[i.id] = 0
-  }
-  if (budget != null && cardioTarget > 0) cardio += Math.min(10, Math.max(0, budget - total()))
-  return { sets, warmup, strength: Math.ceil(secs('strength')/60), core: Math.ceil(secs('core')/60), grip: Math.ceil(secs('grip')/60), cardio, transition, totalMin: total(), overBudget: !fits() }
+  return { sets, warmup, strength: Math.ceil(secs('strength')/60), core: Math.ceil(secs('core')/60), grip: Math.ceil(secs('grip')/60), cardio, transition, totalMin: total(), overBudget: target != null && total() > target + 4 }
 }

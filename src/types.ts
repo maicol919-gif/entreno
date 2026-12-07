@@ -58,6 +58,8 @@ export interface SavedWorkout {
   variant: 'A' | 'B'
   items: RoutineItem[]
   maxMinutes: number | null
+  /** New plans use an estimate, never a timer cutoff. Older plans can still have maxMinutes. */
+  targetMinutes?: number | null
   cardioMinutes: number
   cardioOptional: boolean
   restSeconds: number

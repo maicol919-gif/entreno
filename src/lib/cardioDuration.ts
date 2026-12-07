@@ -16,3 +16,10 @@ export function cardioDurationLabel(seconds: number): string {
   const rest = sec % 60
   return minutes ? minutes + ' min' + (rest ? ' ' + rest + ' s' : '') : rest + ' s'
 }
+
+
+/** Explicitly selected protocol duration, otherwise the saved plan. A legacy cap can only shorten it. */
+export function guidedMinutes(chosen: number | null, planned?: number, legacyLimit: number | null = null) {
+  const preferred = chosen ?? planned ?? null
+  return legacyLimit == null ? preferred : Math.min(preferred ?? legacyLimit, legacyLimit)
+}

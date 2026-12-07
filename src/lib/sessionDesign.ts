@@ -72,3 +72,76 @@ export function amendWorkout(plan: SavedWorkout, itemId: string, alternative: Ex
   const after = alternative ? [{...item,id:item.id+(performed?'-replacement':''),exercise_id:alternative.id,sets:rest,rep_min:alternative.rep_min,rep_max:alternative.rep_max}] : []
   return {...plan, items:plan.items.flatMap(x=>x.id!==itemId?[x]:[...(performed?[{...x,sets:performed}]:[]),...after])}
 }
+
+/** Neighboring muscles to train when the main session has time, not an unrestricted second routine. */
+const accessoryGroups: Record<number, readonly string[]> = {
+  1: ['Gemelos', 'Aductores', 'Glúteos', 'Isquiotibiales'],
+  2: ['Trapecio', 'Hombros', 'Espalda', 'Bíceps'],
+  3: ['Trapecio', 'Hombros', 'Tríceps', 'Pecho'],
+  4: ['Gemelos', 'Aductores', 'Glúteos', 'Isquiotibiales'],
+  5: ['Trapecio', 'Hombros', 'Espalda', 'Pecho', 'Bíceps', 'Tríceps'],
+}
+const strengthExercise = (ex: Exercise) => !['Abdomen','Antebrazo'].includes(ex.muscle_primary)
+const movementFamily = (ex: Exercise) => {
+  const name = ex.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const rule = [
+    /press (de pecho|plano)|press banca plano/, /press.*inclinado/, /press militar|press sentado.*neutro/,
+    /apertura|pec deck/, /remo/, /jalon.*pecho|dominada/, /curl.*martillo/,
+    /curl.*femoral/, /curl.*biceps|curl.*predicador|curl.*concentrado|curl.*polea|curl.*inclinado/,
+    /elevacion.*lateral/, /elevacion.*posterior|face pull/, /encogimiento.*hombro|trapecio/,
+    /triceps|press frances/, /sentadilla|prensa.*pierna|perfect squat/, /extension.*cuadriceps/,
+    /peso muerto|rumano/, /hip thrust|glute trainer/, /abductor|abduccion/,
+    /aductor|aduccion/, /gemelo/,
+  ].findIndex(re => re.test(name))
+  return rule < 0 ? ex.id : `${ex.muscle_primary}:${rule}`
+}
+
+/** Normal routine first; ranked catalog additions for longer targets. No fabricated exercises or rest. */
+export function durationSlots(
+  rows: RoutineItem[], eligible: RoutineItem[], catalog: Exercise[], weekday: number, variant: 'A' | 'B',
+  futureIds: ReadonlySet<string> = new Set(),
+) {
+  const byId = new Map(catalog.map(ex => [ex.id, ex]))
+  const base = [...rows]
+  const source = eligible[0] ?? rows[0]
+  if (!source) return { base, extras: [], fallback: [] }
+  // Last resort only: an older catalog can lack every B variant. Do not prescribe an empty strength block.
+  const fallback: string[] = []
+  if (!base.some(item => strengthExercise(byId.get(item.exercise_id)!))) {
+    for (const row of eligible.filter(i => !i.block || i.block === 'A' || i.block === variant)) {
+      const ex = byId.get(row.exercise_id)
+      if (!ex || !strengthExercise(ex) || !availableForWorkout(ex) || base.some(i => i.exercise_id === ex.id)) continue
+      base.push(row)
+      fallback.push(ex.name)
+    }
+  }
+  const picked = new Set(base.map(item => item.exercise_id))
+  const families = new Set(base.flatMap(i => {
+    const ex = byId.get(i.exercise_id)
+    return ex && strengthExercise(ex) ? [movementFamily(ex)] : []
+  }))
+  const counts = new Map<string,number>()
+  for (const i of base) {
+    const ex = byId.get(i.exercise_id)
+    if (ex && strengthExercise(ex)) counts.set(ex.muscle_primary, (counts.get(ex.muscle_primary) ?? 0)+1)
+  }
+  const groups = accessoryGroups[weekday] ?? [...counts.keys()]
+  const optional = catalog.filter(ex => availableForWorkout(ex) && strengthExercise(ex) && !picked.has(ex.id)
+    && !futureIds.has(ex.id) && groups.includes(ex.muscle_primary)
+    && !families.has(movementFamily(ex)) && !/elevaci[oó]n a ment[oó]n|sentadilla b[uú]lgara|peso muerto/i.test(ex.name))
+  const extras: RoutineItem[] = []
+  // Rank less represented groups first; cap extensions to keep the workload reasonable.
+  while (extras.length < 5) {
+    const next = optional.filter(ex => !picked.has(ex.id) && !families.has(movementFamily(ex)) && (counts.get(ex.muscle_primary) ?? 0) < 3)
+      .sort((a,b) => (counts.get(a.muscle_primary) ?? 0) - (counts.get(b.muscle_primary) ?? 0)
+        || preferenceRank(b)-preferenceRank(a) || groups.indexOf(a.muscle_primary)-groups.indexOf(b.muscle_primary)
+        || (variant === 'A' ? 1 : -1) * a.name.localeCompare(b.name, 'es'))[0]
+    if (!next) break
+    picked.add(next.id)
+    families.add(movementFamily(next))
+    counts.set(next.muscle_primary, (counts.get(next.muscle_primary) ?? 0) + 1)
+    extras.push({ ...source, id:`${source.day_id}-extra-${next.id}`, exercise_id:next.id,
+      position:100 + extras.length, sets:2, rep_min:next.rep_min, rep_max:next.rep_max, rir_target:3, start_week:1, block:null, note:null })
+  }
+  return { base, extras, fallback }
+}

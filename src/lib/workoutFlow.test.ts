@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type {Exercise,RoutineItem,PastSession} from '../types'
-import { calendarVariant, canDefer, nextPlanned, orderWorkout, sameWorkoutTiming, startingLoad, wholeWorkout } from './workoutFlow'
+import { calendarVariant, canDefer, nextPlanned, orderWorkout, sameWorkoutTiming, startingLoad, wholeWorkout, workoutCutoff } from './workoutFlow'
 import { fullVariant } from './fullRotation'
+import { durationSlots, variedCore } from './sessionDesign'
 
 const ex=(name:string,muscle_primary:string,id=name,load_type:Exercise['load_type']='per_hand'):Exercise=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type,bar_kg:0,min_increment_kg:2,rest_seconds:null,rep_min:8,rep_max:12,fixed_note:null,available:true})
 const item=(x:Exercise,position:number):RoutineItem=>({id:'i'+position,day_id:'1',exercise_id:x.id,position,sets:3,rep_min:8,rep_max:12,rir_target:2,start_week:1,block:null,note:null})
@@ -45,13 +46,60 @@ describe('flujo de Entreno',()=>{
     expect(startingLoad(newEx,[{source:{...source,load_type:'total'},last}],8)).toBeNull()
     expect(startingLoad(newEx,[{source,last:{...last,sets:[{...last.sets[0],rir:0}]} }],8)).toBeNull()
   })
-  it('distingue el tiempo elegido del plan cuando 105 y 120 coinciden', () => {
-    const items = [{ id: 'legs', sets: 3, group: 'strength' }, { id: 'core', sets: 2, group: 'core' }] as Parameters<typeof wholeWorkout>[0]
-    const a = wholeWorkout(items, 105, 30, 120, false)
-    const b = wholeWorkout(items, 120, 30, 120, false)
-    expect(sameWorkoutTiming(a,b)).toBe(true)
-    expect(120 - b.totalMin).toBe(105 - a.totalMin + 15)
-    expect(sameWorkoutTiming(a,wholeWorkout(items,45,30,120,false))).toBe(false)
+  it('acerca objetivos distintos a duraciones distintas sin cardio ni descanso de relleno', () => {
+    const items = [
+      ...Array.from({ length: 6 }, (_,i) => ({ id:'strength'+i, sets:3, group:'strength' as const })),
+      ...Array.from({ length: 3 }, (_,i) => ({ id:'core'+i, sets:2, group:'core' as const })),
+      ...Array.from({ length: 5 }, (_,i) => ({ id:'extra'+i, sets:2, group:'strength' as const, extra:true })),
+    ]
+    const plans = [45,60,75,90,105,120].map(target => wholeWorkout(items, target, 25, 120, false))
+    plans.forEach((plan,i) => {
+      expect(Math.abs(plan.totalMin - [45,60,75,90,105,120][i])).toBeLessThanOrEqual(4)
+      expect(plan.strength).toBeGreaterThan(0)
+      expect(plan.cardio).toBeGreaterThanOrEqual(10)
+      expect(plan.totalMin).toBe(plan.warmup + plan.strength + plan.core + plan.grip + plan.cardio + plan.transition)
+      if (i > 0) expect(plan.totalMin).toBeGreaterThan(plans[i-1].totalMin)
+    })
+    expect(sameWorkoutTiming(plans[4],plans[5])).toBe(false)
+    expect(plans[5].sets.extra3).toBe(2)
+    expect(plans[4].sets.extra3).toBe(0)
+    expect(plans[4].cardio).toBe(plans[5].cardio)
+    expect(plans[4].core).toBe(plans[5].core)
+    expect(plans[5].sets.strength0).toBe(3)
+    expect(wholeWorkout(items,null,25,120,false).sets.extra0).toBe(0)
+  })
+  it('no inventa minutos si el catálogo no permite llegar al objetivo', () => {
+    const result = wholeWorkout([{ id:'one', sets:3, group:'strength' }], 120, 25, 120, false)
+    expect(result.cardio).toBe(25)
+    expect(result.totalMin).toBeLessThan(80)
+  })
+  it('solo aplica corte de reloj a sesiones antiguas con un límite guardado', () => {
+    const started = Date.UTC(2026, 11, 7)
+    expect(workoutCutoff(45, undefined, started)).toBe(started + 45*60000)
+    expect(workoutCutoff(45, 45, started)).toBeNull()
+    expect(workoutCutoff(null, 120, started)).toBeNull()
+    expect(workoutCutoff(null, null, started)).toBeNull()
+  })
+  it('rescata fuerza en un catálogo sin variantes B y añade músculos útiles sin clonar ejercicios', () => {
+    const xs = [
+      ex('Press de pecho máquina horizontal','Pecho'), ex('Press plano de pecho','Pecho'),
+      ex('Elevación lateral mancuernas','Hombros'), ex('Encogimiento de hombros mancuernas','Trapecio'),
+      ex('Encogimiento de hombros en polea','Trapecio'), ex('Gemelo en prensa','Gemelos'),
+      ex('Crunch abdominal máquina','Abdomen'), ex('Crunch','Abdomen'), ex('Plancha frontal','Abdomen'),
+      ex('Pallof press de pie','Abdomen'), ex('Dead bug','Abdomen'),
+      {...ex('Press francés barra Z','Tríceps'),avoid_in_plans:true},
+      ex('Extensión tríceps en polea','Tríceps'),
+    ]
+    const eligible = [item(xs[0],0),item(xs[6],1)]
+    const rotated = fullVariant(eligible, xs, 'B')
+    const result = durationSlots(variedCore(rotated.items,eligible,xs,'B'),eligible,xs,3,'B',new Set([xs[12].id]))
+    expect(result.fallback).toEqual([xs[0].name])
+    expect(result.base.map(x => x.exercise_id)).toEqual([xs[7].id,xs[9].id,xs[8].id,xs[0].id])
+    expect(result.extras.filter(x=>x.exercise_id.includes('Encogimiento'))).toHaveLength(1)
+    expect(result.extras.map(x=>x.exercise_id)).toEqual(expect.arrayContaining([xs[2].id]))
+    expect(result.extras.map(x=>x.exercise_id)).not.toContain(xs[5].id)
+    expect(result.extras.map(x=>x.exercise_id)).not.toContain(xs[11].id)
+    expect(result.extras.map(x=>x.exercise_id)).not.toContain(xs[12].id)
   })
   it('mantiene cardio, core y calentamiento dentro del límite, con agarre voluntario',()=>{
     const plan=[{id:'core',sets:3,group:'core'},{id:'grip',sets:2,group:'grip'},...['a','b','c','d','e'].map(id=>({id,sets:3,group:'strength'}))] as Parameters<typeof wholeWorkout>[0]
