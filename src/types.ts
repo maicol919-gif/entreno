@@ -60,6 +60,8 @@ export interface SavedWorkout {
   maxMinutes: number | null
   /** New plans use an estimate, never a timer cutoff. Older plans can still have maxMinutes. */
   targetMinutes?: number | null
+  /** False only for a saved workout below the consistency threshold. */
+  countsForCycle?: boolean
   /** Saved so refreshing or resuming never re-rolls the warm-up. */
   preparation?: {
     rotationIndex: number

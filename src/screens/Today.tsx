@@ -19,7 +19,7 @@ import Cardio from './Cardio'
 import FreeSession from './FreeSession'
 import { STYLE } from '../lib/freeWorkout'
 import { amendWorkout, coreLabel, durationSlots, isometricCore, sessionOptions, variedCore } from '../lib/sessionDesign'
-import { cardioPhase, levelMinutes, MIN_CARDIO_MIN, type LegContext } from '../lib/treadmill'
+import { cardioPhase, levelMinutes, type LegContext } from '../lib/treadmill'
 import { suggestDuration, WORKOUT_DURATION_OPTIONS, type RecentDuration } from '../lib/suggestedDuration'
 import { buildGeneralWarmup, type GeneralWarmupPlan } from '../lib/generalWarmup'
 import { strengthApproach } from '../lib/strengthApproach'
@@ -27,6 +27,7 @@ import { RestBar, RestProvider, useRest } from '../rest'
 import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
 import { totalLoad } from '../lib/progression'
+import { sessionCoverage } from '../lib/sessionCompletion'
 
 interface CycleSummary {
   sessions: number
@@ -200,6 +201,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [startingSession, setStartingSession] = useState(false)
   const [startError, setStartError] = useState('')
   const [confirmFinish, setConfirmFinish] = useState(false)
+  const [recoveringClose, setRecoveringClose] = useState(false)
+  const [closeError, setCloseError] = useState('')
   const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
   const [completedByRoutine, setCompletedByRoutine] = useState<Record<string, number>>({})
   const [recentSessions, setRecentSessions] = useState<(Omit<RecentDuration, 'sameRoutine'> & { day_id: string })[]>([])
@@ -254,7 +257,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     // ciclos: un ciclo se completa al hacer los 5 días (en cualquier orden); un día repetido no cuenta doble
     const { data: doneRows, error: doneError } = await supabase
       .from('sessions')
-      .select('id,date,day_id,started_at,ended_at,sets!inner(id)')
+      .select('id,date,day_id,started_at,ended_at,workout_plan,sets!inner(id)')
       .eq('source', 'app')
       .eq('status', 'done')
       .eq('sets.done', true)
@@ -290,6 +293,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       ))
     }
     const all: CycleSession[] = (doneRows ?? []).flatMap((r) => {
+      if ((r.workout_plan as SavedWorkout | null)?.countsForCycle === false) return []
       const n = days.find((d) => d.id === r.day_id)?.weekday
       return n ? [{ id: r.id as string, date: r.date as string, startedAt: r.started_at as string, dayNumber: n }] : []
     })
@@ -330,7 +334,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     }
     if (cur) {
       if (cur.status === 'in_progress' || !touched.current) setDayId((d) => cur.day_id ?? d)
-      const { data: sets } = await supabase.from('sets').select('exercise_id').eq('session_id', cur.id).eq('done', true)
+      const { data: sets } = await supabase.from('sets').select('exercise_id').eq('session_id', cur.id).eq('done', true).eq('is_warmup', false)
       const c: Record<string, number> = {}
       for (const r of sets ?? []) c[r.exercise_id as string] = (c[r.exercise_id as string] ?? 0) + 1
       setDoneCount(c)
@@ -465,19 +469,57 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     }
   }
 
-  async function finish(incomplete = false) {
-    if (!session) return
-    setConfirmFinish(false)
-    clearRest()
-    let result = await supabase.from('sessions').update({ status: incomplete ? 'incomplete' : 'done', ended_at: new Date().toISOString() }).eq('id', session.id)
-    if (incomplete && result.error?.code === '23514') {
-      result = await supabase.from('sessions').update({ status: 'done', source: 'app_incomplete', ended_at: new Date().toISOString() }).eq('id', session.id)
-    }
-    if (result.error) {
-      setConfirmFinish(true)
-      return
-    }
-    void refresh()
+  async function finish() {
+    if (!session || recoveringClose) return
+    setCloseError('')
+    setRecoveringClose(true)
+    try {
+      const plan = session.workout_plan
+      const hasWork = doneTotal > 0
+      const patch = {
+        status: hasWork || !plan ? 'done' : 'incomplete',
+        ended_at: new Date().toISOString(),
+        ...(plan ? { workout_plan: { ...plan, countsForCycle: coverage.qualifies } } : {}),
+      }
+      let result = await supabase.from('sessions').update(patch).eq('id', session.id).eq('status', 'in_progress').select('id')
+      if (!hasWork && result.error?.code === '23514') {
+        result = await supabase.from('sessions').update({ ...patch, status: 'done', source: 'app_incomplete' })
+          .eq('id', session.id).eq('status', 'in_progress').select('id')
+      }
+      if (result.error || result.data?.length !== 1) {
+        setCloseError('No se pudo cerrar el entreno. Inténtalo otra vez.')
+        setConfirmFinish(true)
+        return
+      }
+      setConfirmFinish(false)
+      clearRest()
+      await refresh()
+    } finally { setRecoveringClose(false) }
+  }
+
+  async function recoverIncomplete() {
+    const target = rawSession
+    const plan = target?.workout_plan
+    if (!target || !target.day_id || !plan || plan.freeStyle || !incompleteSession || !savedCoverage.qualifies || recoveringClose) return
+    setCloseError('')
+    setRecoveringClose(true)
+    try {
+      const existing = await supabase.from('sessions').select('id').eq('date', target.date)
+        .eq('day_id', target.day_id).eq('status', 'done').eq('source', 'app').neq('id', target.id).limit(1)
+      if (existing.error || (existing.data ?? []).length > 0) {
+        setCloseError('No se pudo verificar que no haya otra sesión cerrada. No se modificó el historial.')
+        return
+      }
+      const result = await supabase.from('sessions').update({
+        status: 'done', source: 'app', workout_plan: { ...plan, countsForCycle: true },
+      }).eq('id', target.id).eq('date', target.date).eq('day_id', target.day_id)
+        .eq('status', target.status).eq('source', target.source).select('id')
+      if (result.error || result.data?.length !== 1) {
+        setCloseError('No se pudo recuperar el entreno. No se añadieron datos.')
+        return
+      }
+      await refresh()
+    } finally { setRecoveringClose(false) }
   }
 
   async function finishPast(id: string): Promise<string | null> {
@@ -627,14 +669,15 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const dateLabel = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)
   const routineNames = Object.fromEntries([...days, ...routineDays].map((d) => [d.weekday, d.name]))
 
-  const missing = activeItems
-    .map((item) => {
-      const ex = exById.get(item.exercise_id)
-      return ex ? { name: ex.name, done: doneCount[ex.id] ?? 0, sets: rxFor(item, ex).sets } : null
-    })
-    .filter((x): x is { name: string; done: number; sets: number } => x != null && x.done < x.sets)
-  const cardioMissing = !!cardio && plannedCardio>0 && cardioMin === 0
-  const askFinish = () => (snapshot?.skipped && doneTotal===0 ? setConfirmFinish(true) : missing.length === 0 && !(cardioMissing && !cardio?.optional && (remainingMs == null || Math.floor(remainingMs / 60000) >= MIN_CARDIO_MIN)) ? void finish() : setConfirmFinish(true))
+  const coverage = sessionCoverage(session?.workout_plan?.items ?? activeItems.map(i => ({
+    exercise_id: i.exercise_id, sets: rxFor(i, exById.get(i.exercise_id)!).sets,
+  })), doneCount)
+  const savedCoverage = sessionCoverage(rawSession?.workout_plan?.items ?? [], doneCount)
+  const cardioMissing = !!cardio && plannedCardio > 0 && cardioMin === 0
+  const askFinish = () => {
+    if (!coverage.qualifies || cardioMissing) { setCloseError(''); setConfirmFinish(true) }
+    else void finish()
+  }
 
   function openPractice() {
     if (!day || !readyStrength || starting.current || rawSession?.status === 'in_progress') return
@@ -786,7 +829,11 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       {incompleteSession && (
         <section className="card warn">
           <h3>Sesión incompleta guardada</h3>
-          <p>{doneTotal} {doneTotal === 1 ? 'serie' : 'series'}{cardioMin > 0 ? ` · ${cardioDurationLabel(cardioMin * 60)} de cardio` : ''}. Se conservan los datos; no cuenta para el ciclo ni la progresión.</p>
+          <p>{doneTotal} {doneTotal === 1 ? 'serie guardada' : 'series guardadas'}. Aún no cuenta para Constancia.</p>
+          {savedCoverage.qualifies && <button className="primary" disabled={recoveringClose} onClick={() => void recoverIncomplete()}>
+            {cardioMin > 0 ? 'Contar esta sesión' : 'Contar sin cardio'}
+          </button>}
+          {closeError && <p role="alert">{closeError}</p>}
         </section>
       )}
 
@@ -847,14 +894,17 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
             </button>
           )}
           {session.status === 'in_progress' && !confirmFinish && (
-            <button className="primary" onClick={askFinish}>Terminar sesión</button>
+            <button className="primary" disabled={recoveringClose} onClick={askFinish}>Terminar sesión</button>
           )}
           {session.status === 'in_progress' && confirmFinish && (
             <section className="card warn">
-              <h3>Aún falta algo</h3>
-              {missing.map((m) => <p key={m.name}>{m.name}: {m.done}/{m.sets} series</p>)}
-              {cardioMissing && <p>Cardio sin registrar{cardio?.optional ? ' (opcional hoy)' : ''}.</p>}
-              <button className="primary" onClick={() => void finish(true)}>Guardar sesión incompleta</button>
+              <h3>{coverage.qualifies ? 'Cerrar entrenamiento' : 'Aún no cuenta para Constancia'}</h3>
+              {!coverage.qualifies && <p>Menos del 75 % de las series previstas. Lo que hiciste se conserva para el historial y la progresión.</p>}
+              {cardioMissing && <p>El cardio quedará sin registrar.</p>}
+              {closeError && <p role="alert">{closeError}</p>}
+              <button className="primary" disabled={recoveringClose} onClick={() => void finish()}>
+                {coverage.qualifies && cardioMissing ? 'Terminar sin cardio' : 'Guardar sesión'}
+              </button>
               <button onClick={() => setConfirmFinish(false)}>Seguir entrenando</button>
             </section>
           )}
