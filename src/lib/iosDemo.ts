@@ -41,7 +41,12 @@ function ans(value: unknown, status = 200, headers?: Record<string, string>) {
   return new Response(value === undefined ? null : JSON.stringify(value), { status, headers: { 'content-type': 'application/json', ...headers } })
 }
 function makeRow(table: string, fields: Row): Row {
-  const common = { id: crypto.randomUUID(), user_id: demoUserId, ...fields }
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 15) | 64
+  bytes[8] = (bytes[8] & 63) | 128
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+  const id = [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-')
+  const common = { id, user_id: demoUserId, ...fields }
   if(table === 'exercises') return { available: true, rest_seconds: null, ...common }
   if(table === 'settings') return { rest_seconds: 30, week_offset: 0, ...common }
   if(table === 'sessions') return { source: 'app', status: 'in_progress', started_at: new Date().toISOString(), ended_at: null, ...common }

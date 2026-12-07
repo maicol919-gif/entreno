@@ -34,7 +34,7 @@ jobs:
           cd "$RUNNER_TEMP/stage"
           test -f Payload/App.app/public/index.html
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Payload/App.app/Info.plist)" = com.maycol.entreno.beta
-          lipo -verify_arch arm64 Payload/App.app/App
+          lipo Payload/App.app/App -verify_arch arm64
           ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/Entreno-Beta-iPhone-sin-firmar.ipa"
           unzip -tq "$GITHUB_WORKSPACE/Entreno-Beta-iPhone-sin-firmar.ipa"
       - uses: actions/upload-artifact@v4
