@@ -1,0 +1,45 @@
+name: Entreno Beta iPhone
+on:
+  push:
+    branches:
+      - beta/iphone
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      VITE_ENTRENO_DEMO: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build and verify iPhone bundle
+        run: |
+          set -euxo pipefail
+          npm ci
+          npx vitest run
+          npm run sync:ios
+          find /Applications -maxdepth 1 -name 'Xcode*.app' -print
+          XCODE="$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' -print | sort | tail -1)"
+          if [[ -n "$XCODE" ]]; then export DEVELOPER_DIR="$XCODE/Contents/Developer"; fi
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/entreno-build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          mkdir -p "$RUNNER_TEMP/stage/Payload"
+          ditto "$RUNNER_TEMP/entreno-build/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/stage/Payload/App.app"
+          cd "$RUNNER_TEMP/stage"
+          test -f Payload/App.app/public/index.html
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Payload/App.app/Info.plist)" = com.maycol.entreno.beta
+          lipo -verify_arch arm64 Payload/App.app/App
+          ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/Entreno-Beta-iPhone-sin-firmar.ipa"
+          unzip -tq "$GITHUB_WORKSPACE/Entreno-Beta-iPhone-sin-firmar.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Entreno-Beta-iPhone-sin-firmar
+          path: Entreno-Beta-iPhone-sin-firmar.ipa
+          if-no-files-found: error
+          retention-days: 14

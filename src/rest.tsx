@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { connectNativeRest } from './lib/nativeRest'
 import { recoverRestEnd, restRemaining } from './lib/restClock'
 
 const KEY = 'entreno.rest.endsAt'
@@ -86,6 +87,10 @@ export function RestProvider({ children }: { children: ReactNode }) {
     const t = window.setInterval(() => setNow(Date.now()), 250)
     return () => window.clearInterval(t)
   }, [endsAt, visible, finished])
+
+  useEffect(() => {
+    if (import.meta.env.MODE === 'ios-probe') connectNativeRest(endsAt)
+  }, [endsAt])
 
   const remaining = restRemaining(endsAt, now)
 

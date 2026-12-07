@@ -9,13 +9,13 @@ const BUILD_ID = Date.now().toString(36)
 // versión visible = mayor.menor de package.json (ej. 2.0)
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   define: {
     __VERSION__: JSON.stringify(pkg.version.split('.').slice(0, 2).join('.')),
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')),
   },
-  base: '/entreno/',
+  base: mode === 'ios-probe' ? '/' : '/entreno/',
   plugins: [
     react(),
     {
@@ -29,6 +29,7 @@ export default defineConfig({
       },
     },
     VitePWA({
+      disable: mode === 'ios-probe',
       registerType: 'prompt',
       workbox: {
         // La guía es un documento HTML independiente: sin esta exclusión, la navegación
@@ -50,4 +51,4 @@ export default defineConfig({
     }),
   ],
   test: { environment: 'node' },
-})
+}))

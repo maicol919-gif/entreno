@@ -18,6 +18,7 @@ async function main(){
  const br=await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {headless:true,executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
  const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:60,week_offset:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[]};
  const writes=[];let serial=0,mockStart=baseDate;
+ let networkCut=false, blockedWrites=0;
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
@@ -34,6 +35,7 @@ async function main(){
  }
  await ctx.route('https://entreno-qa.invalid/**',async(route)=>{
    const q=route.request(), u=new URL(q.url()), method=q.method();
+   if (networkCut) { if (method==='PATCH') blockedWrites++; return route.abort('internetdisconnected'); }
    const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,DELETE,HEAD,OPTIONS','access-control-expose-headers':'content-range','content-type':'application/json'};
    const respond=(status,obj,extras={})=>route.fulfill({status,headers:{...cors,...extras},body:obj===undefined?undefined:JSON.stringify(obj)});
    if(method==='OPTIONS')return respond(204);
@@ -100,6 +102,26 @@ async function main(){
     await p.reload();
     await exercise.click();
     await p.getByRole('status').filter({hasText:/1\/10 miniseries · Descanso/}).waitFor();
+    if(process.env.ENTRENO_IOS_PROBE==='1') {
+      console.log('PASS app bundle starts and recovers the saved first set after reopening');
+      networkCut=true;
+      await p.clock.fastForward(16000);
+      await complete(2);
+      await p.waitForFunction(()=>document.body.innerText.includes('2/10 miniseries'));
+      await p.clock.fastForward(5500);
+      assert.ok(blockedWrites>=1);
+      assert.equal(db.sets.find(r=>r.exercise_id==='push'&&r.set_number===2).done,false);
+      await p.reload();
+      await txt('No se pudieron cargar los datos').waitFor();
+      networkCut=false;
+      await p.reload();
+      await exercise.click();
+      await p.getByRole('status').filter({hasText:'1/10 miniseries'}).waitFor();
+      assert.equal(db.sets.find(r=>r.exercise_id==='push'&&r.set_number===2).done,false);
+      console.log('CONFIRMED GAP: the second set entered offline is not recovered after a full reload');
+      return;
+    }
+
     for(let i=2;i<=10;i++){
       await p.clock.fastForward(i===6 ? 151000 : 16000);
       await complete(i);

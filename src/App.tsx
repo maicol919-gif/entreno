@@ -54,7 +54,7 @@ export default function App() {
   if (!auth) return (
     <>
       <Login />
-      <UpdateBanner />
+      {import.meta.env.MODE !== 'ios-probe' && <UpdateBanner />}
     </>
   )
   if (recovering) return <PasswordRecovery onDone={() => setRecovering(false)} />
@@ -62,13 +62,13 @@ export default function App() {
   return (
     <DataProvider>
       <RestProvider>
-      <UpdateBanner />
+      {import.meta.env.MODE !== 'ios-probe' && <UpdateBanner />}
       <RestBar />
       <main>
         <header className="app-header">
           <a className="brand" href="#inicio" onClick={(event) => { event.preventDefault(); setTab('today') }} aria-label="Entreno, ir a Hoy">
             <span className="brand-glyph" aria-hidden="true">E</span>
-            <span>ENTRENO<span className="brand-period">.</span><small>FUERZA · PROGRESO</small></span>
+            <span>ENTRENO<span className="brand-period">.</span><small>{import.meta.env.MODE === 'ios-probe' && import.meta.env.VITE_ENTRENO_DEMO === '1' ? 'BETA · DATOS DE PRUEBA' : 'FUERZA · PROGRESO'}</small></span>
           </a>
           {tab === 'today' ? <div className="notification-slot" ref={setNotificationTarget} />
             : <span className="online-chip"><i /> DATOS AL DÍA</span>}

@@ -137,7 +137,12 @@ const ROUTINE: { weekday: number; calendarWeekday: number; name: string; items: 
 ]
 
 /** Siembra catálogo y rutina la primera vez. Devuelve true si sembró. */
-export async function seedIfEmpty(): Promise<boolean> {
+let seeding: Promise<boolean> | null = null
+export function seedIfEmpty(): Promise<boolean> {
+  if (seeding === null) seeding = seed().finally(() => { seeding = null })
+  return seeding
+}
+async function seed(): Promise<boolean> {
   const { count, error } = await supabase.from('exercises').select('id', { count: 'exact', head: true })
   if (error) throw error
   if ((count ?? 0) > 0) return false
