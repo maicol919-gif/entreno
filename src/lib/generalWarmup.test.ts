@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { buildGeneralWarmup } from './generalWarmup'
+
+const make = (firstMuscle: string, targetMinutes: number | null, rotationIndex = 0, routineGroups: string[] = []) =>
+  buildGeneralWarmup({firstMuscle,targetMinutes,rotationIndex,routineGroups})
+
+describe('calentamiento general dinámico', () => {
+  it('asigna 3 minutos por debajo de 90 y 5 desde 90, con pasos que suman exactamente', () => {
+    for (const [target, minutes] of [[45,3],[60,3],[89,3],[90,5],[105,5],[120,5],[null,5]] as const) {
+      const plan = make('Pecho',target)
+      expect(plan.minutes).toBe(minutes)
+      expect(plan.steps.reduce((sum,step) => sum + step.seconds,0)).toBe(minutes * 60)
+    }
+  })
+  it('prepara primero el patrón del primer ejercicio y combina con otro grupo si está presente', () => {
+    expect(make('Pecho',45,0,['Espalda','Pecho']).steps.map(s=>s.id)).toEqual(['easy-press','scap-glide','hands-extend'])
+    expect(make('Espalda',45,0,['Pecho','Espalda']).steps.map(s=>s.id)).toEqual(['easy-row','elbow-open','easy-curl'])
+    expect(make('Cuádriceps',45,0,['Espalda','Gemelos']).steps.map(s=>s.id)).toEqual(['ankle-rock','scap-glide','calf-rise'])
+  })
+  it('cubre grupos no clasificados con movimientos generales sin caminar obligatoriamente', () => {
+    for (const focus of ['Abdomen','Espalda','Pecho','Glúteos']) {
+      const plan = make(focus,120)
+      expect(plan.steps).toHaveLength(5)
+      expect(plan.steps.every(({label, cue}) => !/caminar|caminata|cinta|bicicleta/i.test(label) && cue.split('. ').length >= 3)).toBe(true)
+    }
+    expect(make('Abdomen',120).steps[0].id).toBe('mixed-shoulders')
+    expect(make('',120,0,['Espalda']).steps[0].id).toBe('easy-row')
+  })
+  it('rota cada repetición de la rutina y conserva la selección al recargar', () => {
+    for (const focus of ['Abdomen','Espalda','Pecho','Glúteos']) {
+      for (const target of [45,120]) {
+        for (let rotation = 0; rotation < 15; rotation++) {
+          const a = make(focus,target,rotation)
+          const b = make(focus,target,rotation+1)
+          expect(make(focus,target,rotation)).toEqual(a)
+          expect(new Set(a.steps.map(s=>s.id)).size).toBe(a.steps.length)
+          expect(a.steps.filter((step,i)=>step.id!==b.steps[i].id).length).toBeGreaterThan(1)
+          expect(b.steps.some(step=>!a.steps.some(previous=>previous.id===step.id))).toBe(true)
+        }
+      }
+    }
+  })
+  it('normaliza grupos e índices inválidos sin romper la lista', () => {
+    expect(make('  GLÚTEOS ',120,NaN)).toEqual(make('Glúteos',120,0))
+    expect(make('Pecho',120,-1)).toEqual(make('Pecho',120,6))
+    expect(make('Pecho',120,Number.MAX_SAFE_INTEGER).steps).toHaveLength(5)
+  })
+})

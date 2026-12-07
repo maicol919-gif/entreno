@@ -1,3 +1,9 @@
+## 3.51 · Calentamiento y aproximación
+
+- El calentamiento dinámico cambia al repetir una rutina y se guarda con la sesión.
+- Cada movimiento tiene instrucciones dentro de Entreno. La caminata no es obligatoria.
+- La aproximación y sus pausas cuentan dentro de Fuerza, no como series de trabajo.
+
 ## 3.50 · Duración sugerida
 
 - Sugerido calcula una duración a partir de la rutina y las sesiones recientes.

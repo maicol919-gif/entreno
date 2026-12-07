@@ -1,3 +1,4 @@
+import type { StrengthApproach } from '../lib/strengthApproach'
 import { useEffect, useRef, useState } from 'react'
 import { useRest } from '../rest'
 import { CURL37_EXERCISE, CURL37_REPS, curl37Eligible, curl37Pause } from '../lib/curl37'
@@ -62,6 +63,7 @@ interface Props {
   restSeconds: number
   /** series de aproximación sugeridas antes de la primera serie de trabajo (no se registran) */
   warmup?: number
+  approach?: StrengthApproach
   onBack: () => void
   onDefer?: () => void
   plannedExerciseIds?: string[]
@@ -79,7 +81,7 @@ interface Props {
 }
 
 
-export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started }: Props) {
+export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started }: Props) {
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [mode, setMode] = useState<'normal'|'3/7'>('normal')
   const [activating,setActivating] = useState(false)
@@ -402,7 +404,17 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         )}
       </section>
 
-      {warmup > 0 && !isometricCore(exercise.name) && (
+      {approach && !isometricCore(exercise.name) && (
+        <section className="card warmup-context" aria-label="Aproximación">
+          <div className="warmup-heading"><span aria-hidden="true">↗</span><div><span className="context-tag">FUERZA</span><h3>Aproximación</h3></div></div>
+          <p>1. {approach.reps[0]} repeticiones ligeras, lejos del fallo.</p>
+          {approach.reps.length === 2 && <p>Descansa <strong>{approach.betweenSeconds / 60} min</strong>. Luego haz {approach.reps[1]} repeticiones con algo más de carga, sin fatigarte.</p>}
+          <p>Descansa <strong>{approach.beforeWorkSeconds / 60} min</strong> antes de la primera serie de trabajo.</p>
+          <small className="muted">Estas repeticiones no cuentan como series de trabajo.</small>
+        </section>
+      )}
+
+      {!approach && warmup > 0 && !isometricCore(exercise.name) && (
         <section className="card warmup-context">
           <div className="warmup-heading"><span aria-hidden="true">↗</span><div><span className="context-tag">PREPARA EL MOVIMIENTO</span><h3>Aproximación</h3></div></div>
           <p className="warmup-lead">{warmup} serie{warmup === 1 ? '' : 's'} ligera{warmup === 1 ? '' : 's'} antes del trabajo efectivo.</p>

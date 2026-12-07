@@ -60,6 +60,12 @@ export interface SavedWorkout {
   maxMinutes: number | null
   /** New plans use an estimate, never a timer cutoff. Older plans can still have maxMinutes. */
   targetMinutes?: number | null
+  /** Saved so refreshing or resuming never re-rolls the warm-up. */
+  preparation?: {
+    rotationIndex: number
+    general: import('./lib/generalWarmup').GeneralWarmupPlan
+    approach?: { itemId: string; plan: import('./lib/strengthApproach').StrengthApproach }
+  }
   cardioMinutes: number
   cardioOptional: boolean
   restSeconds: number

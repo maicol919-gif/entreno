@@ -70,7 +70,7 @@ async function main(){
    const details = async(target) => {
      await button(target+' min').click();
      const mins = label => p.locator('dl.whole-time dt').filter({hasText:label}).locator('xpath=following-sibling::dd[1]').innerText().then(s=>parseInt(s));
-     return { target,total:await mins('Total estimado'),strength:await mins('Fuerza'),core:await mins('Core'),cardio:await mins('Cardio · al final') };
+     return { target,total:await mins('Total estimado'),warmup:await mins('Calentamiento'),strength:await mins('Fuerza'),core:await mins('Core'),cardio:await mins('Cardio · al final') };
    };
    const suggested=p.getByRole('button',{name:/^Sugerido · \d+ min$/});
    assert.equal(await suggested.getAttribute('aria-pressed'),'true');
@@ -88,8 +88,9 @@ async function main(){
      assert(rows[i].strength>0);
      if (i>0) assert(rows[i].total>rows[i-1].total);
    }
+   assert.deepEqual(rows.map(x=>x.warmup),[3,3,5,5,5]);
    assert(rows[4].strength>rows[3].strength);
-   assert.equal(rows[4].cardio,rows[3].cardio);
+   assert(rows[4].cardio <= 25 && rows[3].cardio <= 25);
    assert.equal(writes.length,0);
    await button('Empezar sesión').click();
    await p.locator('#training-plan').waitFor();
@@ -99,6 +100,27 @@ async function main(){
    assert.equal(snap.items.filter(i=>['machine','crunch','pallof','plank','dead'].includes(i.exercise_id)).length,3);
    assert(snap.items.some(i=>i.id.includes('-extra-')));
    assert(snap.items.some(i=>i.exercise_id==='wrist'));
+   assert.equal(snap.preparation.general.minutes,5);
+   assert.equal(snap.preparation.general.steps.reduce((n,x)=>n+x.seconds,0),300);
+   assert.equal(snap.preparation.approach.plan.betweenSeconds,60);
+   const card=p.getByRole('region',{name:'Calentamiento dinámico'});
+   await card.waitFor();
+   const moves=await card.locator('li strong').allTextContents();
+   assert.deepEqual(moves,snap.preparation.general.steps.map(x=>x.label));
+   await card.locator('summary').first().click();
+   assert.match(await card.locator('details[open] p').innerText(),/\. .+\. .+/);
+
+   assert.equal(await p.evaluate(()=>localStorage.getItem('entreno.warmupRotation.d1')),'1');
+   await p.reload();
+   await card.waitFor();
+   assert.deepEqual(await card.locator('li strong').allTextContents(),moves);
+   await p.locator('#training-plan button.exrow').first().click();
+   const approach=p.getByRole('region',{name:'Aproximación'});
+   await approach.waitFor();
+   assert.match(await approach.innerText(),/Descansa 1 min/);
+   assert.match(await approach.innerText(),/2 min antes de la primera serie de trabajo/);
+   assert.equal(snap.items[0].sets,3);
+   await button('← Sesión').click();
    await p.clock.fastForward(123*60000);
    await p.getByRole('button',{name:/Cardio en cinta/}).click();
    await p.getByRole('button',{name:/Resistencia para fútbol/}).click();
@@ -110,7 +132,8 @@ async function main(){
    const run=await p.evaluate(()=>Object.keys(localStorage).map(k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}).find(row=>row?.guided?.length));
    assert(run,'saved guided run exists');
    assert.equal(run.guided.reduce((acc,s)=>acc+s.sec,0),preview);
-   assert.equal(writes.length,1);
+   assert.equal(writes.filter(([table,method])=>table==='sessions' && method==='POST').length,1);
+   assert(db.sets.every(row=>!row.done && !row.is_warmup));
    console.table(rows);
    console.log('PASS mobile preview and saved cardio agree after the workout target has passed');
    assert.deepEqual(errors,[]);

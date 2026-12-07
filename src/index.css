@@ -866,3 +866,11 @@ label { color: #a4b1ad; }
 .exercise-goal-card:has(.load-preview) { position: relative; }
 .load-preview { padding-inline-end: 2.85rem; }
 .exercise-goal-card .load-reason summary { position: absolute; inset-inline-end: .65rem; inset-block-start: 2.25rem; }
+
+.hoy-warmup h3 { margin: 0 0 .45rem; }
+.hoy-warmup ul { list-style: none; margin: 0; padding: 0; }
+.hoy-warmup li { display: grid; grid-template-columns: 1fr auto; gap: .15rem .65rem; padding: .5rem 0; }
+.hoy-warmup li + li { border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.hoy-warmup li details { grid-column: 1 / -1; font-size: .9em; }
+.hoy-warmup li details p { margin: .35rem 0 .1rem; }
+.hoy-warmup p { margin: .45rem 0 0; }

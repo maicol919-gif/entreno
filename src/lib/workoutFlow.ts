@@ -85,14 +85,15 @@ export function workoutCutoff(maxMinutes: number | null | undefined, targetMinut
     ? startedAt + maxMinutes * 60000 : null
 }
 
-export function wholeWorkout(items: TotalItem[], target: number | null, cardioTarget: number, restSeconds: number) {
+interface PreparationTiming { warmup: number; approach?: { itemId: string; seconds: number } }
+export function wholeWorkout(items: TotalItem[], target: number | null, cardioTarget: number, restSeconds: number, timing?: PreparationTiming) {
   const sets = Object.fromEntries(items.map((i) => [i.id, i.extra ? 0 : i.sets]))
-  const warmup = 8, transition = cardioTarget > 0 ? 2 : 0
+  const warmup = timing?.warmup ?? 8, transition = cardioTarget > 0 ? 2 : 0
   let cardio = cardioTarget
   const secs = (g: TimeGroup) => items.filter((i) => i.group === g).reduce((a,i) => {
     const n = sets[i.id]
     return a + (n > 0 ? 75 + n * 60 + (n - 1) * Math.max(restSeconds, i.restSeconds ?? 0) : 0)
-  },0)
+  },0) + (g === 'strength' && timing?.approach && sets[timing.approach.itemId] > 0 ? timing.approach.seconds : 0)
   const total = () => warmup + cardio + transition + Math.ceil(secs('strength')/60) + Math.ceil(secs('core')/60)
   const fits = () => target == null || total() <= target
   const base = items.filter(i => !i.extra)

@@ -21,6 +21,8 @@ import { STYLE } from '../lib/freeWorkout'
 import { amendWorkout, coreLabel, durationSlots, isometricCore, sessionOptions, variedCore } from '../lib/sessionDesign'
 import { cardioPhase, levelMinutes, MIN_CARDIO_MIN, type LegContext } from '../lib/treadmill'
 import { suggestDuration, WORKOUT_DURATION_OPTIONS, type RecentDuration } from '../lib/suggestedDuration'
+import { buildGeneralWarmup, type GeneralWarmupPlan } from '../lib/generalWarmup'
+import { strengthApproach } from '../lib/strengthApproach'
 import { useRest } from '../rest'
 import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
@@ -54,6 +56,29 @@ const SORENESS_LEVELS: { value: number; label: string; hint: string }[] = [
 
 const BUDGET_KEY = 'entreno.timeBudget'
 const DEFER_KEY = 'entreno.deferred.'
+const WARMUP_ROTATION_KEY = 'entreno.warmupRotation.'
+function getWarmupRotation(dayId: string): number {
+  try {
+    const n = Number(localStorage.getItem(WARMUP_ROTATION_KEY + dayId))
+    return Number.isSafeInteger(n) && n >= 0 ? n : 0
+  } catch { return 0 }
+}
+function advanceWarmupRotation(dayId: string, lastUsed: number) {
+  try {
+    localStorage.setItem(WARMUP_ROTATION_KEY + dayId, String(Math.max(getWarmupRotation(dayId), lastUsed + 1)))
+  } catch { /* el historial completado sigue dando rotación */ }
+}
+function WarmupCard({ plan }: { plan: GeneralWarmupPlan }) {
+  return <section className="card hoy-warmup" aria-label="Calentamiento dinámico">
+    <h3>Calentamiento · {plan.minutes} min</h3>
+    <ul>{plan.steps.map(step => <li key={step.id}>
+      <strong>{step.label}</strong><span>{step.seconds % 60 === 0 ? step.seconds / 60 + ' min' : step.seconds + ' s'}</span>
+      <details><summary>Cómo hacerlo</summary><p>{step.cue}</p></details>
+    </li>)}</ul>
+    <p className="muted">Ve despacio y usa un rango cómodo. Omite lo que moleste. Si llegas frío, puedes cambiar el primer tramo por una caminata suave.</p>
+  </section>
+}
+
 function readDeferred(id: string): string[] {
   try { const x: unknown = JSON.parse(localStorage.getItem(DEFER_KEY + id) ?? '[]'); return Array.isArray(x) ? x.filter((i): i is string => typeof i === 'string') : [] }
   catch { return [] }
@@ -111,6 +136,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [startError, setStartError] = useState('')
   const [confirmFinish, setConfirmFinish] = useState(false)
   const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
+  const [completedByRoutine, setCompletedByRoutine] = useState<Record<string, number>>({})
   const [recentSessions, setRecentSessions] = useState<(Omit<RecentDuration, 'sameRoutine'> & { day_id: string })[]>([])
   const [deferred, setDeferred] = useState<string[]>([])
   const [tick, setTick] = useState(() => Date.now())
@@ -172,6 +198,9 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       .order('started_at', { ascending: true })
     if (!doneError && doneRows) {
       setLastRoutineDates(latestRoutineDates(doneRows, today))
+      const counts: Record<string,number> = {}
+      for (const row of doneRows) if (row.day_id && row.date <= today) counts[row.day_id]=(counts[row.day_id] ?? 0)+1
+      setCompletedByRoutine(counts)
       const earliest = new Date(now)
       earliest.setDate(earliest.getDate() - 42)
       const from = toISODate(earliest)
@@ -351,12 +380,13 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       const workout_plan: SavedWorkout = { version: 1, variant, items: activeItems.map(i => {
         const rx = rxFor(i, exById.get(i.exercise_id)!)
         return { ...i, sets:rx.sets, rep_min:rx.repMin, rep_max:rx.repMax, rir_target:rx.rirTarget }
-      }), maxMinutes:null, targetMinutes:budget, cardioMinutes:timePlan.cardio, cardioOptional:cardio?.optional ?? true, restSeconds:settings.rest_seconds, week }
+      }), maxMinutes:null, targetMinutes:budget, cardioMinutes:timePlan.cardio, cardioOptional:cardio?.optional ?? true, restSeconds:settings.rest_seconds, week, preparation }
       const { data, error } = await supabase.from('sessions').insert({ date: today, day_id: dayId, workout_plan }).select('*').single()
       if (error?.code === '23505') {
         await refresh()
         controls.current?.close()
       } else if (data) {
+        if (preparation) advanceWarmupRotation(dayId, preparation.rotationIndex)
         setDoneCount({})
         setCardioMin(0)
         setSession(data as Session)
@@ -471,13 +501,39 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     return [{ id:item.id, sets:snapshot ? item.sets : baseRx(item,ex).sets, group, extra:extraIds.has(item.id), restSeconds: ex.rest_seconds ?? undefined }]
   })
   const restSeconds = snapshot?.restSeconds ?? settings.rest_seconds
-  const basePlan = wholeWorkout(timeItems, null, plannedCardio, restSeconds)
-  const durationPlans = session ? [] : WORKOUT_DURATION_OPTIONS.map(target => ({
-    target, ...wholeWorkout(timeItems, target, plannedCardio, restSeconds),
-  }))
+  const primer = dayItems.find(i => {
+    const muscle = exById.get(i.exercise_id)?.muscle_primary
+    return !!muscle && !['Abdomen','Antebrazo'].includes(muscle) && !extraIds.has(i.id)
+  })
+  const primerExercise = primer ? exById.get(primer.exercise_id) : undefined
+  const warmupTurn = dayId ? Math.max(getWarmupRotation(dayId), completedByRoutine[dayId] ?? 0) : 0
+  const routineGroups = dayItems.flatMap(i => {
+    const muscle = exById.get(i.exercise_id)?.muscle_primary
+    return muscle && !['Abdomen','Antebrazo'].includes(muscle) && !extraIds.has(i.id) ? [muscle] : []
+  })
+  function prepare(target: number | null): NonNullable<SavedWorkout['preparation']> {
+    return {
+      rotationIndex: warmupTurn,
+      general: buildGeneralWarmup({targetMinutes:target, firstMuscle:primerExercise?.muscle_primary, routineGroups, rotationIndex:warmupTurn}),
+      approach: primer && primerExercise ? {itemId:primer.id, plan:strengthApproach(primerExercise, baseRx(primer,primerExercise).repMin)} : undefined,
+    }
+  }
+  function calculateTime(target: number | null, prep: SavedWorkout['preparation']) {
+    return wholeWorkout(timeItems,target,plannedCardio,restSeconds,prep && {
+      warmup:prep.general.minutes,
+      approach:prep.approach ? {itemId:prep.approach.itemId,seconds:prep.approach.plan.estimatedSeconds} : undefined,
+    })
+  }
+  const basePlan = calculateTime(null, session ? snapshot?.preparation : prepare(null))
+  const durationPlans = session ? [] : WORKOUT_DURATION_OPTIONS.map(target => {
+    const preparation = prepare(target)
+    return { target, preparation, ...calculateTime(target,preparation) }
+  })
   const suggested = suggestDuration(durationPlans, recentSessions.map(r => ({ ...r, sameRoutine:r.day_id === dayId })), basePlan.totalMin)
   const budget = manualDuration ?? suggested
-  const timePlan = durationPlans.find(p => p.target === budget) ?? basePlan
+  const selectedPlan = durationPlans.find(p => p.target === budget)
+  const timePlan = selectedPlan ?? basePlan
+  const preparation = selectedPlan?.preparation
   const timeMargin = budget == null ? 0 : budget - timePlan.totalMin
   function rxFor(item: RoutineItem, ex: Exercise): Prescription {
     if (snapshot) return { sets:item.sets, repMin:item.rep_min, repMax:item.rep_max, rirTarget:item.rir_target, label:null }
@@ -539,7 +595,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         onDefer={canMove ? () => { if (!nextItem) return; updateDeferred(session.id, [...new Set([...deferred,openItem.id])]); openWorkoutItem(nextItem) } : undefined}
         plannedExerciseIds={activeItems.map(i=>i.exercise_id)}
         postponed={waiting ? { name:exById.get(waiting.exercise_id)?.name ?? '', onResume:()=>openWorkoutItem(waiting) } : undefined}
-        warmup={openItem.id===activeItems[0]?.id ? 1 : 0}
+        warmup={!snapshot?.preparation && openItem.id===activeItems[0]?.id ? 1 : 0}
+        approach={snapshot?.preparation?.approach?.itemId === openItem.id ? snapshot.preparation.approach.plan : undefined}
         onBack={() => setOpenItem(null)}
         nextName={nextEx?.name ?? (!waiting && cardio && cardioMin === 0 ? 'Cardio en cinta' : null)}
         onNext={() => {
@@ -613,6 +670,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
           </div>
           <div className="notification-actions" aria-live="polite">
             <dl className="whole-time"><dt>Calentamiento</dt><dd>{timePlan.warmup} min</dd><dt>Fuerza · con descansos</dt><dd>{timePlan.strength} min</dd>{timePlan.core > 0 && <><dt>Core</dt><dd>{timePlan.core} min</dd></>}{cardio && <><dt>Cardio · al final</dt><dd>{timePlan.cardio} min</dd><dt>Cambio a cardio</dt><dd>{timePlan.transition} min</dd></>}<dt><strong>Total estimado</strong></dt><dd><strong>{timePlan.totalMin} min</strong></dd></dl>
+            {preparation?.approach && <p className="muted">La aproximación y sus pausas están incluidas en Fuerza.</p>}
             {timeMargin > 4 && <p className="muted">El plan queda {timeMargin} min por debajo del objetivo con los ejercicios y el cardio disponibles.</p>}
             {timePlan.overBudget && <p className="muted">El plan mínimo supera el objetivo en {-timeMargin} min.</p>}
             {!readyStrength && <p className="muted">No hay ejercicios de fuerza disponibles para esta rutina.</p>}
@@ -679,6 +737,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
       {day && session?.status === 'in_progress' && (
         <section id="training-plan" className="hoy-active-session" aria-label="Ejercicios en curso">
+          {snapshot?.preparation && <WarmupCard plan={snapshot.preparation.general} />}
           {activeItems.map((item) => {
             const ex = exById.get(item.exercise_id)
             if (!ex) return null
