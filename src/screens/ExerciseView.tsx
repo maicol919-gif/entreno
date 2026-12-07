@@ -13,6 +13,7 @@ import { getAnimatedGuide } from '../data/animatedGuides'
 import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
+import { equipmentKey, previousSetSummary } from '../lib/exerciseRecord'
 import { knownVariantCandidates } from '../lib/fullRotation'
 import type { Exercise, PastSession, SetRow } from '../types'
 
@@ -105,6 +106,21 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [past, setPast] = useState<PastSession[]>([])
   const [sugg, setSugg] = useState<Suggestion | null>(null)
   const [note, setNote] = useState('')
+  const [rating, setRating] = useState<number | null>(null)
+  const [discomfortReason, setDiscomfortReason] = useState<string | null>(null)
+  const [feedbackSaving, setFeedbackSaving] = useState(false)
+  const [feedbackError, setFeedbackError] = useState('')
+  const [equipmentSetting, setEquipmentSetting] = useState('')
+  const [equipmentEditing, setEquipmentEditing] = useState(false)
+  const [equipmentDraft, setEquipmentDraft] = useState('')
+  const [equipmentError, setEquipmentError] = useState('')
+  useEffect(() => {
+    try { setEquipmentSetting(practice ? '' : localStorage.getItem(equipmentKey(exercise.id)) ?? '') }
+    catch { setEquipmentSetting('') }
+    setEquipmentEditing(false); setEquipmentError('')
+  }, [exercise.id, practice])
+  const timed = isometricCore(exercise.name)
+  const canAdjustEquipment = !timed && /banco|m[aá]quina|polea|smith|prensa/i.test(exercise.equipment ?? '')
   const [noteType, setNoteType] = useState('otra')
   const [noteTypeAvailable, setNoteTypeAvailable] = useState<boolean | null>(null)
   const { start: startTimer } = useRest()
@@ -112,7 +128,13 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const setsRef = useRef<SetRow[] | null>(null)
   const [pending, setPending] = useState(0)
   const [showGuide, setShowGuide] = useState(false)
-  const [action, setAction] = useState<'menu'|'discomfort'|'change'|'discomfort-change'|null>(null)
+  const [action, setAction] = useState<'menu'|'rating'|'discomfort'|'change'|'discomfort-change'|null>(null)
+  useEffect(() => {
+    if (!action) return
+    function dismiss(e: KeyboardEvent) { if (e.key === 'Escape') setAction(null) }
+    document.addEventListener('keydown', dismiss)
+    return () => document.removeEventListener('keydown', dismiss)
+  }, [action])
   const [chosenAlt,setChosenAlt]=useState<string|null>(null)
   const [preview, setPreview] = useState<Exercise|null>(null)
   const [changing, setChanging]=useState(false)
@@ -164,7 +186,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       }
       const cur = await supabase.from('sets').select('*').eq('session_id', sessionId).eq('exercise_id', exercise.id).order('set_number')
       const nt = await supabase.from('session_exercise_notes').select('note,note_type,uncomfortable,discomfort_reason,rating').eq('session_id', sessionId).eq('exercise_id', exercise.id).maybeSingle()
-      let noteData = nt.data as { note?: string | null; note_type?: string | null; rating?: number | null } | null
+      let noteData = nt.data as { note?: string | null; note_type?: string | null; rating?: number | null; uncomfortable?: boolean; discomfort_reason?: string | null } | null
       let canClassifyNotes = !nt.error
       if (nt.error?.code === '42703') {
         const legacy = await supabase.from('session_exercise_notes').select('note,uncomfortable,discomfort_reason,rating').eq('session_id', sessionId).eq('exercise_id', exercise.id).maybeSingle()
@@ -193,6 +215,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       setPast(p)
       setSugg(s)
       setSets(rows)
+      setRating(noteData?.rating ?? null)
+      setDiscomfortReason(noteData?.uncomfortable ? noteData.discomfort_reason ?? 'otra' : null)
       setNote(noteData?.note ?? '')
       setNoteType(noteData?.note_type ?? 'otra')
       setNoteTypeAvailable(canClassifyNotes)
@@ -271,7 +295,13 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       return
     }
     if (activating) return
-    if (!row.done && isometricCore(exercise.name)) { patch(row.id, {done:true}, true); startRest(); return }
+    if (timed) {
+      if (!row.done && (!Number.isInteger(row.reps) || Number(row.reps) <= 0)) { setMethodError('Indica los segundos que hiciste.'); return }
+      setMethodError('')
+      patch(row.id, {done:!row.done}, true)
+      if (!row.done) startRest()
+      return
+    }
     if (!row.done && row.rir == null) {
       setNeedRir(row.id)
       return
@@ -307,19 +337,43 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     setSets((cur) => (cur ?? []).filter((r) => r.id !== row.id))
   }
 
-  async function saveNote() {
-    await saveExerciseNote()
+  async function saveExerciseNote(extra: Record<string, unknown> = {}) {
+    if (practice) return true
+    const base = { session_id: sessionId, exercise_id: exercise.id, note, ...extra }
+    try {
+      const payload = noteTypeAvailable ? { ...base, note_type: noteType } : base
+      const { error } = await supabase.from('session_exercise_notes').upsert(payload as never)
+      if (error?.code === '42703' && noteTypeAvailable) {
+        setNoteTypeAvailable(false)
+        return !(await supabase.from('session_exercise_notes').upsert(base as never)).error
+      }
+      return !error
+    } catch { return false }
   }
 
-  async function saveExerciseNote(extra: Record<string, unknown> = {}) {
-    if (practice) return
-    const base = { session_id: sessionId, exercise_id: exercise.id, note, ...extra }
-    const payload = noteTypeAvailable ? { ...base, note_type: noteType } : base
-    const { error } = await supabase.from('session_exercise_notes').upsert(payload as never)
-    if (error?.code === '42703' && noteTypeAvailable) {
-      setNoteTypeAvailable(false)
-      await supabase.from('session_exercise_notes').upsert(base as never)
-    }
+  async function saveFeedback(kind: 'rating' | 'discomfort', value: number | string | null) {
+    if (feedbackSaving) return
+    setFeedbackSaving(true); setFeedbackError('')
+    const data = kind === 'rating' ? { rating: value } : { uncomfortable: value != null, discomfort_reason: value }
+    const ok = await saveExerciseNote(data)
+    if (ok) {
+      if (kind === 'rating') setRating(value as number | null)
+      else setDiscomfortReason(value as string | null)
+      setAction(null)
+    } else setFeedbackError('No se pudo guardar. Inténtalo otra vez.')
+    setFeedbackSaving(false)
+  }
+
+  function storeEquipment(event: React.FormEvent) {
+    event.preventDefault()
+    const value = equipmentDraft.trim()
+    try {
+      if (!practice) {
+        if (value) localStorage.setItem(equipmentKey(exercise.id), value)
+        else localStorage.removeItem(equipmentKey(exercise.id))
+      }
+      setEquipmentSetting(value); setEquipmentEditing(false); setEquipmentError('')
+    } catch { setEquipmentError('No se pudo guardar el ajuste en este dispositivo.') }
   }
 
   // puntuación media de este ejercicio y, si es nuevo, referencia de un ejercicio parecido
@@ -357,8 +411,6 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     })
   }
   const last = past[0]
-  const previousWeight = last ? baseLoad(last.sets, rx.repMin, exercise.load_type) : null
-  const previousSet = last?.sets.find(set => set.load_kg === previousWeight && set.reps != null)
   const suggestedWeight = sugg?.targets[0]?.load_kg
   const formatWeight = (kg: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(kg) + ' ' + LOAD_LABEL[exercise.load_type]
   async function doReplace(id:string|null,discomfort:boolean){
@@ -366,7 +418,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     setChanging(true);setChangeError('')
     try {
       const n=setsRef.current.filter(x=>x.done).length
-      if(discomfort)await saveExerciseNote({uncomfortable:true,discomfort_reason:'dolor'})
+      if(discomfort && !await saveExerciseNote({uncomfortable:true,discomfort_reason:discomfortReason ?? 'otra'})) { setChangeError('No se pudo guardar la molestia. Inténtalo otra vez.'); return }
       if(!await onReplace(id,n))setChangeError('No se pudo cambiar. Comprueba que las series estén guardadas.')
     }finally{setChanging(false)}
   }
@@ -396,20 +448,34 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       {remainingMinutes != null && <span className="workout-time-left">{durationIsTarget ? (remainingMinutes > 0 ? `${remainingMinutes} min hasta el objetivo` : 'Tiempo objetivo alcanzado') : `${remainingMinutes} min restantes`}</span>}
       <div className="exercise-title-actions"><h2>{exercise.name}</h2>
         <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>
-        <button type="button" className="exercise-icon" aria-label="Opciones del ejercicio" title="Opciones" aria-expanded={!!action} onClick={()=>{setAction('menu');setChangeError('');setChosenAlt(null);setPreview(null)}}>···</button>
+        <div className="exercise-menu-anchor">
+          <button type="button" className="exercise-icon" aria-label="Opciones del ejercicio" title="Opciones" aria-expanded={action === 'menu'} onClick={()=>{setAction(action === 'menu' ? null : 'menu');setChangeError('');setFeedbackError('');setChosenAlt(null);setPreview(null)}}>···</button>
+          {action === 'menu' && <><button type="button" className="exercise-menu-dismiss" aria-label="Cerrar opciones" onClick={()=>setAction(null)} /><div className="card exercise-popover" aria-label="Opciones del ejercicio">
+            <button type="button" onClick={()=>setAction('rating')}><span aria-hidden="true">{rating ? '★' : '☆'}</span> Valorar</button>
+            <button type="button" onClick={()=>setAction('discomfort')}><span aria-hidden="true">⚑</span> Me molestó</button>
+          </div></>}
+        </div>
       </div>
       <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{rx.sets} × {rx.repMin}–{rx.repMax}{isometricCore(exercise.name) ? ' s' : ` · RIR ${rx.rirTarget}`}</>}</p>
       {pending > 0 && <p className="muted">Por sincronizar: {pending} serie(s) pendientes de guardar.</p>}
-      {exercise.fixed_note && <p className="fixed">{exercise.fixed_note}</p>}
+      {exercise.fixed_note && !/^anota la inclinaci[oó]n del banco/i.test(exercise.fixed_note.trim()) && !timed && <p className="fixed">{exercise.fixed_note}</p>}
       {flag && <p className="muted">Este ejercicio te incomodó antes.</p>}
       {showGuide && <GuidePanel key={exercise.id} exercise={exercise}/>}
       {changeError && !action && <p className="err" role="alert">{changeError}</p>}
-      {action && <div className="exercise-sheet-backdrop" onClick={()=>{if(!changing) setAction(null)}}>
-        <section className="card exercise-action-sheet" role="dialog" aria-modal="true" aria-label={action==='discomfort'?'Me molesta':'Opciones del ejercicio'} onClick={e=>e.stopPropagation()}>
-          <button type="button" className="exercise-icon sheet-close" onClick={()=>setAction(null)} disabled={changing} aria-label="Cerrar">×</button>
-          {action==='menu' ? <button className="link" onClick={()=>setAction('discomfort')}>⚠ Me molesta</button> : action==='discomfort' ? <>
-            <h3>¿Te molesta?</h3><p className="muted">Lo que ya hiciste queda guardado.</p>
-            <button type="button" className="primary" onClick={()=>setAction('discomfort-change')}>Ver alternativas</button>
+      {action && action !== 'menu' && <div className="exercise-sheet-backdrop" onClick={()=>{if(!changing && !feedbackSaving) setAction(null)}}>
+        <section className="card exercise-action-sheet" role="dialog" aria-modal="true" aria-label={action==='discomfort'?'Me molestó':action==='rating'?'Valorar ejercicio':'Opciones del ejercicio'} onClick={e=>e.stopPropagation()}>
+          <button type="button" className="exercise-icon sheet-close" onClick={()=>setAction(null)} disabled={changing || feedbackSaving} aria-label="Cerrar">×</button>
+          {action==='rating' ? <>
+            <h3>¿Qué tal el ejercicio?</h3>
+            <div className="exercise-stars" aria-label="Valorar ejercicio">{[1,2,3,4,5].map(n=><button type="button" key={n} aria-label={n===1?'1 estrella':n+' estrellas'} aria-pressed={rating===n} disabled={feedbackSaving || !sets} onClick={()=>void saveFeedback('rating',n)}>{rating!=null && n<=rating?'★':'☆'}</button>)}</div>
+            {rating != null && <button className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('rating',null)}>Quitar valoración</button>}
+            {feedbackError && <p className="err" role="alert">{feedbackError}</p>}
+          </> : action==='discomfort' ? <>
+            <h3>¿Qué te molestó?</h3>
+            <div className="exercise-feedback-choices">{[['posicion','Posición'],['agarre','Agarre'],['equipo','Equipo'],['otra','Otro']].map(([value,label])=><button type="button" key={value} aria-pressed={discomfortReason===value} disabled={feedbackSaving || !sets} onClick={()=>void saveFeedback('discomfort',value)}>{label}</button>)}</div>
+            {discomfortReason && <button className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('discomfort',null)}>Quitar marca</button>}
+            <button type="button" className="link" disabled={feedbackSaving || !sets} onClick={()=>setAction('discomfort-change')}>Ver alternativas</button>
+            {feedbackError && <p className="err" role="alert">{feedbackError}</p>}
           </> : <>
             <h3>{action==='change'?'Cambiar ejercicio':'Alternativas'}</h3>
             {!replacementOptions.length&&<p className="muted">No hay una alternativa disponible que no repita el plan.</p>}
@@ -426,7 +492,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         {last ? (
           <>
             <p className="muted">{fmtDate(last.date)}</p>
-            <div className="previous-set-list">{last.sets.map((set, index) => <span className="previous-set-pill" key={`${set.set_number}-${index}`}><b>S{index + 1}</b><strong>{set.reps ?? '–'} reps</strong><span>{set.load_kg ?? '–'} kg{set.rir != null ? ` · RIR ${set.rir >= 3 ? '3+' : set.rir}` : ''}</span></span>)}</div>
+            <p className="exercise-summary">{previousSetSummary(last.sets, formatWeight, timed)}</p>
             {last.note && <p className="note">“{last.note}”</p>}
           </>
         ) : (
@@ -470,17 +536,15 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {suggestedWeight != null && exercise.load_type !== 'bodyweight' ? <>
             <div className="workout-reference load-preview">
               <strong>{formatWeight(suggestedWeight)}{sugg.referenceOnly ? ' · referencia anterior' : ' · carga sugerida'}</strong>
-              {last && previousWeight != null && <span>Última vez: {formatWeight(previousWeight)}{previousSet ? ` × ${previousSet.reps}` : ''} · {fmtDate(last.date)}</span>}
             </div>
-            <details className="load-reason">
-              <summary aria-label="Por qué esta carga" title="Por qué esta carga">ⓘ</summary>
-              <p>{sugg.message}</p>
-            </details>
+            {(sugg.kind === 'raise' || sugg.referenceOnly) ? <p className="muted exercise-summary">{sugg.message}</p> :
+              sugg.kind === 'repeat' && !flag && !last?.uncomfortable && rx.rirTarget > 0 && last?.sets.some(s=>s.load_kg===suggestedWeight && s.rir===0)
+                ? <p className="muted exercise-summary">Mantén la carga: con ese peso llegaste a RIR 0.</p> : null}
           </> : <p>{sugg.message}</p>}
           {sugg.kind !== 'new' && (
             <div className="target-chips" aria-label="Series objetivo">{sugg.targets.map((t, i) => <span className="target-chip" key={i}><small>S{i + 1}</small><strong>{t.reps} <small>reps</small></strong><b>{t.load_kg ?? '–'} <small>kg</small></b></span>)}</div>
           )}
-          {sugg.kind !== 'new' && !flag && !last?.uncomfortable && <button type="button" className="goal-apply" disabled={!sets?.some(r=>!r.done)} onClick={useSuggestion}>Aplicar a series sin marcar</button>}
+          {sugg.kind !== 'new' && !flag && !last?.uncomfortable && <button type="button" className="goal-apply" disabled={!sets?.some(r=>!r.done)} onClick={useSuggestion}>Aplicar</button>}
 
           {sugg.kind === 'new' && ref && !flag && <>
             <div className="workout-reference">
@@ -508,18 +572,18 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       )}
       {methodError&&<p className="err" role="alert">{methodError}</p>}
       <section className="card">
-        <h3>Registro <span className="muted">({LOAD_LABEL[exercise.load_type]})</span></h3>
-        <div className="set head"><span>#</span><span>{isometricCore(exercise.name)?'Seg':'Reps'}</span><span>Carga</span><span>RIR</span><span /></div>
+        <h3>Registro {!timed && <span className="muted">({LOAD_LABEL[exercise.load_type]})</span>}</h3>
+        <div className={'set head' + (timed ? ' timed' : '')}><span>#</span><span>{timed ? 'Segundos' : 'Reps'}</span>{!timed && <><span>Carga</span><span>RIR</span></>}<span /></div>
         <fieldset disabled={activating} style={{border:0,padding:0,margin:0,minWidth:0}}>
         {(sets ?? []).map((r) => (
-          <div className={`set ${r.done ? 'done' : ''}`} key={r.id}>
+          <div className={`set ${r.done ? 'done' : ''}${timed ? ' timed' : ''}`} key={r.id}>
             <span>{r.set_number}</span>
-            <input aria-label={`Repeticiones de la serie ${r.set_number}`} disabled={curl37Active&&r.done} inputMode="numeric" value={r.reps ?? ''} onChange={(e) => patch(r.id, { reps: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => save(setsRef.current!.find((x) => x.id === r.id)!)} />
-            <input disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} aria-label={`Carga de la serie ${r.set_number}`} type="text" inputMode="decimal" value={loadDrafts[r.id] ?? (r.load_kg == null ? '' : String(r.load_kg))} onChange={(e) => { const raw = e.target.value; setLoadDrafts((cur) => ({ ...cur, [r.id]: raw })); const value = parsedLoad(raw); if (value !== undefined) patch(r.id, { load_kg: value }) }} onBlur={() => commitLoad(r.id)} />
+            <input aria-label={`${timed ? 'Segundos' : 'Repeticiones'} de la serie ${r.set_number}`} disabled={curl37Active&&r.done} inputMode="numeric" value={r.reps ?? ''} onChange={(e) => patch(r.id, { reps: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => save(setsRef.current!.find((x) => x.id === r.id)!)} />
+            {!timed && <><input disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} aria-label={`Carga de la serie ${r.set_number}`} type="text" inputMode="decimal" value={loadDrafts[r.id] ?? (r.load_kg == null ? '' : String(r.load_kg))} onChange={(e) => { const raw = e.target.value; setLoadDrafts((cur) => ({ ...cur, [r.id]: raw })); const value = parsedLoad(raw); if (value !== undefined) patch(r.id, { load_kg: value }) }} onBlur={() => commitLoad(r.id)} />
             <select disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} className={needRir === r.id ? 'bad' : ''} value={r.rir == null ? '' : Math.min(r.rir, 3)} onChange={(e) => patch(r.id, { rir: e.target.value === '' ? null : Number(e.target.value) }, true)}>
               <option value="">RIR</option>
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 3 ? '3+' : n}</option>)}
-            </select>
+            </select></>}
             <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id)} onClick={() => toggleDone(r)} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:'Serie hecha'}>✓</button>
           </div>
         ))}
@@ -542,12 +606,21 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       >
         {allDone && postponed ? 'Continuar ›' : nextName ? 'Siguiente: ' + nextName + ' →' : 'Volver a la sesión ✓'}
       </button>
-      {!allDone && sets && sets.length > 0 && <p className="muted center-text">Aún tienes series sin marcar.</p>}
+      {canAdjustEquipment && <section className="card exercise-note-card">
+        <div className="exercise-equipment-header">
+          <h3>Ajustes del equipo</h3>
+          {!equipmentEditing && <button type="button" className="link" onClick={()=>{setEquipmentDraft(equipmentSetting);setEquipmentEditing(true)}}>{equipmentSetting?'Editar':'Añadir'}</button>}
+        </div>
+        {equipmentEditing ? <form onSubmit={storeEquipment}>
+          <input aria-label="Ajustes del equipo" maxLength={100} value={equipmentDraft} onChange={e=>setEquipmentDraft(e.target.value)} placeholder="Ej.: banco 3, asiento 4 o polea 7" />
+          <div className="row"><button type="submit">Guardar</button><button type="button" className="link" onClick={()=>{setEquipmentEditing(false);setEquipmentError('')}}>Cancelar</button></div>
+          {equipmentError && <p className="err" role="alert">{equipmentError}</p>}
+        </form> : <p className="muted">{equipmentSetting || 'Banco, asiento o altura de polea.'}</p>}
+      </section>}
 
       <section className="card exercise-note-card">
         <h3>Nota de hoy</h3>
-        <p className="muted">Un recordatorio breve para la próxima vez; se guarda automáticamente al salir del campo.</p>
-        <textarea rows={3} placeholder="Ej.: asiento 3, agarre neutro o cómo se sintió el hombro…" value={note} onChange={(e) => setNote(e.target.value)} onBlur={saveNote} />
+        <textarea rows={2} aria-label="Nota de hoy" placeholder="Algo que quieras recordar…" value={note} onChange={(e) => setNote(e.target.value)} onBlur={()=>{void saveExerciseNote().then(ok=>{if(!ok)setMethodError('No se pudo guardar la nota. Vuelve a intentarlo.')})}} />
       </section>
 
       {past.length > 1 && (

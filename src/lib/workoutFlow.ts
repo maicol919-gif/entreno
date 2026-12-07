@@ -42,6 +42,11 @@ const pairs = [
 ] as const
 
 export function comparableCandidates(exercise: Exercise, all: Exercise[]): Exercise[] {
+  const verticalCable = ['Jalón al pecho', 'Jalón al pecho agarre neutro']
+  if (exercise.load_type === 'total' && verticalCable.includes(exercise.name) && /\bpolea\b/i.test(exercise.equipment ?? '')) {
+    return all.filter(x => x.id !== exercise.id && verticalCable.includes(x.name) && x.load_type === 'total'
+      && x.muscle_primary === exercise.muscle_primary && /\bpolea\b/i.test(x.equipment ?? ''))
+  }
   const pair: readonly string[] | undefined = pairs.find((group: readonly string[]) => group.includes(exercise.name))
   if (!pair || exercise.load_type !== 'per_hand') return []
   return all.filter((x) => x.id !== exercise.id && pair.includes(x.name) && x.load_type === exercise.load_type

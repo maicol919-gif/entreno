@@ -111,3 +111,12 @@ describe('flujo de Entreno',()=>{
     expect(wholeWorkout(plan,2,20,120).overBudget).toBe(true)
   })
 })
+
+it('estimates neutral pulldown from a recent compatible cable movement, never from lever or row',()=>{
+  const pull={...ex('Jalón al pecho agarre neutro','Espalda','neutral','total'),equipment:'Polea + agarre neutro',min_increment_kg:2.5}
+  const source={...ex('Jalón al pecho','Espalda','straight','total'),equipment:'Polea / máquina'}
+  const last:PastSession={date:'2026-12-06',session_id:'s',note:'',sets:[{load_kg:50,reps:10,rir:2,set_number:1}]}
+  expect(startingLoad(pull,[{source,last}],8)?.kg).toBe(42.5)
+  for(const incompatible of [{...source,equipment:'Máquina de palanca'},{...source,name:'Remo sentado en polea baja'}]) expect(startingLoad(pull,[{source:incompatible,last}],8)).toBeNull()
+  expect(startingLoad(pull,[{source,last:{...last,sets:[{...last.sets[0],rir:0}]}}],8)).toBeNull()
+})

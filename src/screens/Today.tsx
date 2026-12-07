@@ -71,12 +71,13 @@ function advanceWarmupRotation(dayId: string, lastUsed: number) {
 }
 function WarmupCard({ plan }: { plan: GeneralWarmupPlan }) {
   return <section className="card hoy-warmup" aria-label="Calentamiento dinámico">
-    <h3>Calentamiento · {plan.minutes} min</h3>
+    <details className="warmup-disclosure"><summary>Calentamiento · {plan.minutes} min</summary>
     <ul>{plan.steps.map(step => <li key={step.id}>
       <strong>{step.label}</strong><span>{step.seconds % 60 === 0 ? step.seconds / 60 + ' min' : step.seconds + ' s'}</span>
       <details><summary>Cómo hacerlo</summary><p>{step.cue}</p></details>
     </li>)}</ul>
     <p className="muted">Ve despacio y usa un rango cómodo. Omite lo que moleste. Si llegas frío, puedes cambiar el primer tramo por una caminata suave.</p>
+    </details>
   </section>
 }
 

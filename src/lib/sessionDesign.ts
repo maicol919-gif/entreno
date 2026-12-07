@@ -54,6 +54,7 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
   }))
   const available = all.filter(e => {
     if (!availableForWorkout(e)) return false
+    if (/pallof/i.test(ex.name) && /pallof/i.test(e.name)) return false
     if (ex.muscle_primary !== 'Abdomen') return true
     const p = corePattern(e)
     return !!p && !occupiedPatterns.has(p) && (p !== 'stability' || isometricCore(e.name))

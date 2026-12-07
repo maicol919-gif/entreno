@@ -99,3 +99,8 @@ describe('sesiones libres',()=>{
   })
   it('sin equipo compatible no promete una sesión falsa',()=>expect(generateFree('calisthenics',35,new Set(['treadmill']),catalog)).toEqual([]))
 })
+
+it('does not offer another Pallof as a genuinely different replacement',()=>{
+  const pause = ex('Pallof press con pausa')
+  expect(sessionOptions(pallof,[pallof,pause,plank,crunch],[row(pallof),row(crunch)]).map(e=>e.id)).toEqual([plank.id])
+})
