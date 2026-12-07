@@ -1,14 +1,14 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
-import { adjustForSoreness, cardioFor, prescribe, toISODate, weekdayOf, type Prescription } from '../lib/plan'
+import { adjustForSoreness, cardioFor, prescribe, toISODate, weekdayOf, type Prescription, type CardioPlan } from '../lib/plan'
 import { blockFor, itemsForBlock } from '../lib/rotation'
 import { fullVariant } from '../lib/fullRotation'
 import { calendarVariant, canDefer, nextPlanned, orderWorkout, wholeWorkout, workoutCutoff } from '../lib/workoutFlow'
 import { computeCycles, nextPendingDay, routineOrder, type CycleSession } from '../lib/cycles'
 import { readRun } from '../lib/cardioRun'
 import { cardioDurationLabel, recordedCardioSeconds } from '../lib/cardioDuration'
-import type { Exercise, RoutineItem, SavedWorkout, Session } from '../types'
+import type { Exercise, RoutineItem, SavedWorkout, Session, SetRow } from '../types'
 import { withCurl37 } from '../lib/curl37'
 import ExerciseView from './ExerciseView'
 import WorkoutNotifications from './WorkoutNotifications'
@@ -23,7 +23,7 @@ import { cardioPhase, levelMinutes, MIN_CARDIO_MIN, type LegContext } from '../l
 import { suggestDuration, WORKOUT_DURATION_OPTIONS, type RecentDuration } from '../lib/suggestedDuration'
 import { buildGeneralWarmup, type GeneralWarmupPlan } from '../lib/generalWarmup'
 import { strengthApproach } from '../lib/strengthApproach'
-import { useRest } from '../rest'
+import { RestBar, RestProvider, useRest } from '../rest'
 import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
 import { totalLoad } from '../lib/progression'
@@ -76,6 +76,70 @@ function WarmupCard({ plan }: { plan: GeneralWarmupPlan }) {
       <details><summary>Cómo hacerlo</summary><p>{step.cue}</p></details>
     </li>)}</ul>
     <p className="muted">Ve despacio y usa un rango cómodo. Omite lo que moleste. Si llegas frío, puedes cambiar el primer tramo por una caminata suave.</p>
+  </section>
+}
+
+type PracticePlan = {
+  name: string
+  strength: { item: RoutineItem; exercise: Exercise; rx: Prescription; flag: Flag | null }[]
+  preparation?: SavedWorkout['preparation']
+  cardio: CardioPlan | null
+  cardioMinutes: number
+  week: number
+  restSeconds: number
+  date: string
+  legCtx: LegContext
+}
+
+function WorkoutPractice({ plan, onExit }: { plan: PracticePlan; onExit: () => void }) {
+  const [tab, setTab] = useState<'warmup' | 'strength' | 'cardio'>('warmup')
+  const [open, setOpen] = useState<number | null>(null)
+  const [cardioKey, setCardioKey] = useState(0)
+  const rows = useRef(new Map<string, SetRow[]>())
+  const { clear } = useRest()
+  useKeepAwake(true)
+  function show(next: typeof tab) {
+    clear(); setOpen(null); setTab(next); window.scrollTo({top:0})
+  }
+  const current = open == null ? null : plan.strength[open]
+  const next = open == null ? null : plan.strength[open + 1]
+  return <section className="practice-mode" aria-label="Modo prueba">
+    <div className="practice-header">
+      <strong>MODO PRUEBA</strong>
+      <button type="button" className="link" onClick={onExit}>Salir de la prueba</button>
+    </div>
+    <div className="screen practice-intro">
+      <span className="eyebrow">{plan.name}</span>
+      <p className="muted">Nada se guarda en tu historial ni en tu constancia.</p>
+      <nav className="timechips" aria-label="Fases de la prueba">
+        <button type="button" className={'levelchip ' + (tab === 'warmup' ? 'on' : '')} aria-pressed={tab === 'warmup'} onClick={() => show('warmup')}>Calentamiento</button>
+        <button type="button" className={'levelchip ' + (tab === 'strength' ? 'on' : '')} aria-pressed={tab === 'strength'} onClick={() => show('strength')}>Fuerza</button>
+        <button type="button" className={'levelchip ' + (tab === 'cardio' ? 'on' : '')} aria-pressed={tab === 'cardio'} onClick={() => show('cardio')}>Cardio</button>
+      </nav>
+      {tab === 'warmup' && (plan.preparation ? <WarmupCard plan={plan.preparation.general} /> : <p>Esta rutina no tiene calentamiento asignado.</p>)}
+      {tab === 'strength' && !current && <section className="card">
+        <h2>Fuerza</h2>
+        <p className="muted">Abre cualquier ejercicio para probar series y descansos.</p>
+        {plan.strength.map(({item,exercise,rx}, idx) => <button type="button" className="choice" key={item.id} onClick={() => setOpen(idx)}>
+          <strong>{exercise.name}</strong> <span className="muted">· {rows.current.get(exercise.id)?.filter(r=>r.done).length ?? 0}/{rx.sets} series</span>
+        </button>)}
+      </section>}
+    </div>
+    {tab === 'strength' && current && <ExerciseView
+      key={current.item.id} practice practiceRows={rows.current} sessionId="practice"
+      exercise={current.exercise} rx={current.rx} flag={current.flag}
+      restSeconds={Math.max(plan.restSeconds, current.exercise.rest_seconds ?? 0)}
+      approach={plan.preparation?.approach?.itemId === current.item.id ? plan.preparation.approach.plan : undefined}
+      onBack={() => {clear();setOpen(null)}}
+      nextName={next?.exercise.name ?? null}
+      onNext={() => {clear();setOpen(i=>i==null || i+1>=plan.strength.length ? null : i+1);window.scrollTo({top:0})}}
+      getAlternatives={() => []}
+      onReplace={async () => false} />}
+    {tab === 'cardio' && (plan.cardio ? <Cardio
+      key={cardioKey} practice plan={plan.cardio} sessionId="practice" sessionDate={plan.date}
+      legCtx={plan.legCtx} week={plan.week} plannedMinutes={plan.cardioMinutes}
+      onBack={() => {setCardioKey(k=>k+1);show('strength')}} /> : <p className="screen muted">Esta rutina no tiene cardio asignado.</p>)}
+    <RestBar />
   </section>
 }
 
@@ -132,6 +196,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [currentCycleNumber, setCurrentCycleNumber] = useState(1)
   const [todayPanel, setTodayPanel] = useState<'routine' | 'prepare'>('prepare')
   const controls = useRef<HTMLDialogElement>(null)
+  const [practicePlan, setPracticePlan] = useState<PracticePlan | null>(null)
   const [startingSession, setStartingSession] = useState(false)
   const [startError, setStartError] = useState('')
   const [confirmFinish, setConfirmFinish] = useState(false)
@@ -571,6 +636,19 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const cardioMissing = !!cardio && plannedCardio>0 && cardioMin === 0
   const askFinish = () => (snapshot?.skipped && doneTotal===0 ? setConfirmFinish(true) : missing.length === 0 && !(cardioMissing && !cardio?.optional && (remainingMs == null || Math.floor(remainingMs / 60000) >= MIN_CARDIO_MIN)) ? void finish() : setConfirmFinish(true))
 
+  function openPractice() {
+    if (!day || !readyStrength || starting.current || rawSession?.status === 'in_progress') return
+    const strength = activeItems.flatMap(item => {
+      const exercise = exById.get(item.exercise_id)
+      return exercise ? [{ item, exercise, rx: rxFor(item, exercise), flag: flags[exercise.id] ?? null }] : []
+    })
+    setPracticePlan({name:day.name,strength,preparation,cardio,cardioMinutes:timePlan.cardio,week:visibleWeek,restSeconds:settings.rest_seconds,date:today,legCtx})
+    controls.current?.close()
+    window.scrollTo({top:0})
+  }
+
+  if (practicePlan) return <RestProvider practice><WorkoutPractice plan={practicePlan} onExit={() => {setPracticePlan(null);window.scrollTo({top:0})}} /></RestProvider>
+
   if (openFree) return <FreeSession key={rawSession?.workout_plan?.freeStyle && rawSession.status==='in_progress' ? rawSession.id : 'prepare'} active={rawSession?.workout_plan?.freeStyle && rawSession.status==='in_progress' ? rawSession : null} date={today} week={week} onBack={()=>{setOpenFree(false);void refresh()}} onStarted={setSession} />
 
   if (openItem && session) {
@@ -681,6 +759,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
             <button type="button" className="primary" disabled={!day || !readyStrength || startingSession} onClick={() => void start()}>
               {startingSession ? 'Iniciando…' : day && cycleOrder.includes(day.weekday) ? 'Repetir rutina' : 'Empezar sesión'}
             </button>
+            <button type="button" className="link practice-entry" disabled={!day || !readyStrength || startingSession || rawSession?.status === 'in_progress'} onClick={openPractice}>▷ Probar sin guardar</button>
           </div>
         </>}
       </dialog>

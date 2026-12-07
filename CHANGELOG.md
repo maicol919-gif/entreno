@@ -299,3 +299,7 @@ Para publicar una versión: sube `version` en `package.json`, añade una entrada
 
 ## 1.0 · 2026-10-01
 - Primera versión: rutina de 5 días, registro por serie con RIR, "Última vez", historial, agujetas y descarga.
+
+## 3.52 · Modo de prueba
+
+- Prueba el plan elegido por fases, sin guardar sesiones, series, notas ni cardio.

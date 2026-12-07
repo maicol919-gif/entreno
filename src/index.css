@@ -874,3 +874,14 @@ label { color: #a4b1ad; }
 .hoy-warmup li details { grid-column: 1 / -1; font-size: .9em; }
 .hoy-warmup li details p { margin: .35rem 0 .1rem; }
 .hoy-warmup p { margin: .45rem 0 0; }
+
+.practice-header {
+  position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between;
+  align-items: center; gap: .75rem; padding: .5rem .85rem;
+  background: color-mix(in srgb, #24183e 88%, #9c7fff); color: #fff;
+  border-radius: .75rem; margin: .55rem .75rem 0;
+}
+.practice-header strong { font-size: .73rem; letter-spacing: .07em; }
+.practice-header .link { color: #f0e5ff; padding: .5rem; }
+.practice-intro { padding-bottom: 0; }
+.practice-entry { align-self: center; min-height: 44px; }

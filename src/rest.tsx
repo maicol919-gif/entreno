@@ -59,8 +59,8 @@ export function beep() {
 }
 
 /** El descanso se guarda como hora de fin: no se pierde al cambiar de pantalla, recargar o bloquear el celular. */
-export function RestProvider({ children }: { children: ReactNode }) {
-  const [endsAt, setEndsAt] = useState<number | null>(() => readEnd())
+export function RestProvider({ children, practice = false }: { children: ReactNode; practice?: boolean }) {
+  const [endsAt, setEndsAt] = useState<number | null>(() => practice ? null : readEnd())
   const [now, setNow] = useState(() => Date.now())
   const [finished, setFinished] = useState(false)
   const [visible, setVisible] = useState(() => !document.hidden)
@@ -79,7 +79,7 @@ export function RestProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('pageshow', sync)
       window.removeEventListener('focus', sync)
     }
-  }, [])
+  }, [practice])
 
   useEffect(() => {
     if (endsAt == null || !visible || finished) return
@@ -93,21 +93,20 @@ export function RestProvider({ children }: { children: ReactNode }) {
     if (endsAt != null && remaining === 0 && visible && !document.hidden && !alerted.current) {
       alerted.current = true
       if (recoverRestEnd(String(endsAt), Date.now()) == null) {
-        writeEnd(null)
+        if (!practice) writeEnd(null)
         setEndsAt(null)
         return
       }
-      navigator.vibrate?.([300, 150, 300, 150, 300])
-      beep()
+      if (!practice) { navigator.vibrate?.([300, 150, 300, 150, 300]); beep() }
       setFinished(true)
-      writeEnd(null)
+      if (!practice) writeEnd(null)
       const t = window.setTimeout(() => {
         setFinished(false)
         setEndsAt(null)
       }, 8000)
       return () => window.clearTimeout(t)
     }
-  }, [endsAt, remaining, visible])
+  }, [endsAt, remaining, visible, practice])
 
   const start = useCallback((seconds: number) => {
     const end = Date.now() + seconds * 1000
@@ -115,24 +114,24 @@ export function RestProvider({ children }: { children: ReactNode }) {
     setFinished(false)
     setNow(Date.now())
     setEndsAt(end)
-    writeEnd(end)
-  }, [])
+    if (!practice) writeEnd(end)
+  }, [practice])
 
   const add = useCallback((seconds: number) => {
     setEndsAt((cur) => {
       if (cur == null) return cur
       const next = Math.max(Date.now() + 1000, cur + seconds * 1000)
-      writeEnd(next)
+      if (!practice) writeEnd(next)
       return next
     })
-  }, [])
+  }, [practice])
 
   const clear = useCallback(() => {
     alerted.current = true
     setFinished(false)
     setEndsAt(null)
-    writeEnd(null)
-  }, [])
+    if (!practice) writeEnd(null)
+  }, [practice])
 
   return <Ctx.Provider value={{ remaining, finished, start, add, clear }}>{children}</Ctx.Provider>
 }

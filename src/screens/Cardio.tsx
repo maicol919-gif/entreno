@@ -110,6 +110,7 @@ function MatchChips({ value, onChange }: { value: MatchSoon; onChange: (m: Match
 }
 
 interface Props {
+  practice?: boolean
   /** minutos de caminata suave extra que sugiere el plan de tiempo de hoy */
   extraMin?: number
   plan: CardioPlan
@@ -125,9 +126,10 @@ interface Props {
   onBack: () => void
 }
 
-export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, extraMin = 0, maxMinutes = null, recordedMinutes = 0, plannedMinutes, workoutDeadline = null, workoutStarted = null, onBack }: Props) {
+export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, extraMin = 0, maxMinutes = null, recordedMinutes = 0, plannedMinutes, workoutDeadline = null, workoutStarted = null, onBack, practice = false }: Props) {
   const { clear: clearRest } = useRest()
-  const saved = useRef((() => { const r = readRun(); if (!r || r.sessionId !== sessionId) return null; if (!r.saveId) { r.saveId = crypto.randomUUID(); writeRun(r) }; return r })())
+  function persistRun(value: Run | null) { if (!practice) writeRun(value) }
+  const saved = useRef((() => { const r = practice ? null : readRun(); if (!r || r.sessionId !== sessionId) return null; if (!r.saveId) { r.saveId = crypto.randomUUID(); persistRun(r) }; return r })())
   const [logs, setLogs] = useState<LogRow[] | null>(null)
   const [other, setOther] = useState(false)
   const [another,setAnother] = useState(false)
@@ -238,21 +240,21 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     const idx = pos ? pos.index : segs.length
     if (idx !== lastIndex.current) {
       if (lastIndex.current !== -1) {
-        navigator.vibrate?.(idx >= segs.length ? [300, 150, 300, 150, 300] : segs[idx].kind === 'fast' ? [200, 100, 200] : [200])
-        beep()
+        if (!practice) navigator.vibrate?.(idx >= segs.length ? [300, 150, 300, 150, 300] : segs[idx].kind === 'fast' ? [200, 100, 200] : [200])
+        if (!practice) beep()
         setFlash({ key: Date.now(), kind: idx >= segs.length ? 'cool' : segs[idx].kind })
       }
       lastIndex.current = idx
     }
-  }, [run, pos, segs])
+  }, [run, pos, segs, practice])
 
   // aviso fuerte cuando llega el momento de decir la frase del test de habla
   useEffect(() => {
-    if (!speechNow) return
+    if (!speechNow || practice) return
     navigator.vibrate?.([400, 150, 400, 150, 400])
     beep()
     window.setTimeout(beep, 350)
-  }, [speechNow])
+  }, [speechNow, practice])
 
   // el tramo actual siempre queda visible en la lista
   useEffect(() => {
@@ -278,6 +280,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
 
   /** Molestia leve que ya pasó: se levanta la pausa sin esperar otra sesión. */
   async function resolveHold() {
+    if (practice) { setLogs(cur => (cur ?? []).map(l => ({...l, resolved_at: new Date().toISOString()}))); return }
     const target = (logs ?? []).find((l) => l.discomfort)
     if (!target) return
     const when = new Date().toISOString()
@@ -299,7 +302,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     const r: Run = { start, saveId: crypto.randomUUID(), sessionId, sessionDate, level, phase: phaseEff, cfg, reduced, feel, match, minutes: total/60, guided:segs, reducedFromPlan:isShort, extraMin: extraEff }
     setNow(r.start)
     setRun(r)
-    writeRun(r)
+    persistRun(r)
   }
 
   function beginPersonalProtocol() {
@@ -318,7 +321,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     }
     setNow(r.start)
     setRun(r)
-    writeRun(r)
+    persistRun(r)
   }
 
   function stop() {
@@ -327,12 +330,12 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     const ended = { ...run, endedAt: run.pausedAt ?? at }
     setRun(ended)
     setNow(at)
-    writeRun(ended)
+    persistRun(ended)
     setPhase('form')
   }
 
   function discard() {
-    writeRun(null)
+    persistRun(null)
     setRun(null)
     setPreviewLimit(maxMinutes)
     setPreviewChanged(false)
@@ -346,6 +349,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
 
   async function save() {
     if (!run || savingRef.current || done) return
+    if (practice) { discard(); onBack(); return }
     if (workedSec<1) {setErr('Inicia el cardio antes de registrar tiempo.');return}
     if (needsSpeech && !speech) {
       setErr('Haz el test de habla y elige el resultado.')
@@ -371,7 +375,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           : { phase: run.phase }
     if (run.mode !== 'custom' && run.minutes != null) Object.assign(protocol, { short: !completed || (run.reducedFromPlan ?? true), minutes: run.minutes })
     const saveId = run.saveId ?? crypto.randomUUID()
-    if (!run.saveId) { run.saveId=saveId; writeRun(run) }
+    if (!run.saveId) { run.saveId=saveId; persistRun(run) }
     Object.assign(protocol, {save_id:saveId, elapsed_seconds:workedSec})
     const { error } = await supabase.from('cardio_logs').insert({
       id:saveId, session_id: run.sessionId,
@@ -395,7 +399,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
       setErr(error.message)
       return
     }
-    writeRun(null)
+    persistRun(null)
     setDone(true)
     window.setTimeout(onBack, 700)
   }
@@ -472,8 +476,13 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         <button className="primary" onClick={()=>{
           const at=Date.now()
           const next = run.pausedAt ? {...run,start:run.start+at-run.pausedAt,pausedAt:undefined} : {...run,pausedAt:at}
-          setNow(at); setRun(next); writeRun(next)
+          setNow(at); setRun(next); persistRun(next)
         }}>{run.pausedAt ? 'Reanudar' : 'Pausar'}</button>
+        {practice && <button className="link" onClick={() => {
+          const at = Date.now()
+          const target = starts[pos.index+1] ?? total
+          setNow(at); setRun({...run, start:at-target*1000, pausedAt:undefined})
+        }}>Saltar tramo</button>}
         <button className="link" onClick={stop}>Terminar antes</button>
       </div>
     )
@@ -535,14 +544,14 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           )}
           <label>Nota<textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           {err && <p className="err">{err}</p>}
-          <button className="primary" onClick={save} disabled={saving || done}>{done ? 'Guardado ✓' : saving ? 'Guardando…' : 'Guardar cardio'}</button>
+          <button className="primary" onClick={save} disabled={saving || done}>{done ? 'Guardado ✓' : saving ? 'Guardando…' : practice ? 'Volver a la prueba' : 'Guardar cardio'}</button>
           <button className="link" onClick={discard} disabled={saving || done}>Descartar</button>
         </section>
       </div>
     )
   }
 
-  if (other) return <OtherMachine sessionId={sessionId} sessionDate={sessionDate} onBack={() => setOther(false)} onSaved={onBack} maxMinutes={maxMinutes} />
+  if (other && !practice) return <OtherMachine sessionId={sessionId} sessionDate={sessionDate} onBack={() => setOther(false)} onSaved={onBack} maxMinutes={maxMinutes} />
 
   if (route === 'choose') return (
     <div className="screen cardio-hub">
@@ -561,11 +570,11 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           <span><strong>Mi caminata inclinada</strong><small>Tu protocolo personal de 30–45 min. Tiene un pico exigente de 14 %; no es una zona especial de quema de grasa.</small></span>
           <b aria-hidden="true">›</b>
         </button>
-        <button className="cardio-route" onClick={() => setOther(true)}>
+        {!practice && <button className="cardio-route" onClick={() => setOther(true)}>
           <span className="route-icon machine">＋</span>
           <span><strong>Otra máquina o actividad</strong><small>Registra el cardio que sí hiciste sin cambiar la progresión de la cinta.</small></span>
           <b aria-hidden="true">›</b>
-        </button>
+        </button>}
       </section>
       <p className="muted cardio-separation">En cualquiera de los dos planes puedes parar o bajar el esfuerzo si aparece dolor o inestabilidad. El cardio después de pierna es opcional.</p>
     </div>

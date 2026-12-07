@@ -55,6 +55,8 @@ if (typeof window !== 'undefined') {
 }
 
 interface Props {
+  practice?: boolean
+  practiceRows?: Map<string, SetRow[]>
   exercise: Exercise
   sessionId: string
   curl37Active?: boolean
@@ -81,7 +83,7 @@ interface Props {
 }
 
 
-export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started }: Props) {
+export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started, practice = false, practiceRows }: Props) {
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [mode, setMode] = useState<'normal'|'3/7'>('normal')
   const [activating,setActivating] = useState(false)
@@ -89,6 +91,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [methodError,setMethodError] = useState('')
   const restKey = 'entreno:curl37:' + sessionId + ':' + exercise.id
   const [methodEnd,setMethodEnd] = useState<number|null>(() => {
+    if (practice) return null
     try { return recoverRestEnd(localStorage.getItem(restKey),Date.now()) } catch { return null }
   })
   const [now,setNow] = useState(Date.now)
@@ -147,6 +150,18 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         loadType: exercise.load_type,
         increment: exercise.min_increment_kg,
       }, exercise, today, comparable, !!flag, rx.label === 'Descarga')
+      if (practice) {
+        const rows: SetRow[] = practiceRows?.get(exercise.id) ?? s.targets.map((t, i) => ({
+          id: 'practice:' + exercise.id + ':' + i, session_id: sessionId, exercise_id: exercise.id,
+          set_number: i+1, reps: t.reps, load_kg: flag || p[0]?.uncomfortable ? null : t.load_kg,
+          rir: null, is_warmup: false, done: false,
+        }))
+        setsRef.current = rows
+        setSets(rows)
+        setPast(p)
+        setSugg(s)
+        return
+      }
       const cur = await supabase.from('sets').select('*').eq('session_id', sessionId).eq('exercise_id', exercise.id).order('set_number')
       const nt = await supabase.from('session_exercise_notes').select('note,note_type,uncomfortable,discomfort_reason,rating').eq('session_id', sessionId).eq('exercise_id', exercise.id).maybeSingle()
       let noteData = nt.data as { note?: string | null; note_type?: string | null; rating?: number | null } | null
@@ -184,18 +199,20 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     })().catch(()=>{ if(!cancelled) setMethodError('No pude cargar el ejercicio. Revisa la conexión y vuelve a abrirlo.') })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, rx.label, curl37Active, candidateKey, !!flag])
+  }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, rx.label, curl37Active, candidateKey, !!flag, practice, practiceRows])
 
   async function save(row: SetRow) {
+    if (practice) return
     await saveRow(row)
     setPending(unsaved.size)
   }
 
   // indicador de lo pendiente (el reintento en sí vive fuera del componente)
   useEffect(() => {
+    if (practice) return
     const t = window.setInterval(() => setPending(unsaved.size), 1000)
     return () => window.clearInterval(t)
-  }, [])
+  }, [practice])
 
   function patch(id: string, p: Partial<SetRow>, persist = false) {
     const cur = setsRef.current
@@ -203,6 +220,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     const next = cur.map((r) => (r.id === id ? { ...r, ...p } : r))
     setsRef.current = next // síncrono: dos toques seguidos ven siempre el estado más reciente
     setSets(next)
+    if (practice) practiceRows?.set(exercise.id, next)
     // se guarda aquí y no dentro de setSets: así un cambio de pantalla inmediato no lo cancela
     if (persist) void save(next.find((r) => r.id === id)!)
   }
@@ -228,7 +246,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   }
 
   async function activateCurl37() {
-    if (!onCurl37Started || activation.current || !curl37Eligible(exercise.name,remainingMinutes,!!setsRef.current?.length,!!setsRef.current?.some(r=>r.done))) return
+    if (practice || !onCurl37Started || activation.current || !curl37Eligible(exercise.name,remainingMinutes,!!setsRef.current?.length,!!setsRef.current?.some(r=>r.done))) return
     if (setsRef.current?.some(r=>unsaved.has(r.id))) { setMethodError('Espera a que se guarden tus cambios.'); return }
     activation.current=true;setActivating(true);setMethodError('')
     try {
@@ -265,6 +283,12 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
   async function addSet() {
     const last = sets?.[sets.length - 1]
+    if (practice) {
+      const n = (last?.set_number ?? 0) + 1
+      const next = [...(setsRef.current ?? []), { id: 'practice:' + exercise.id + ':extra:' + n, session_id: sessionId, exercise_id: exercise.id, set_number:n, reps:last?.reps ?? rx.repMin, load_kg:last?.load_kg ?? null, done:false, rir:null, is_warmup:false }]
+      setsRef.current = next; setSets(next); practiceRows?.set(exercise.id, next)
+      return
+    }
     const { data } = await supabase
       .from('sets')
       .insert({ session_id: sessionId, exercise_id: exercise.id, set_number: (last?.set_number ?? 0) + 1, reps: last?.reps ?? rx.repMin, load_kg: last?.load_kg ?? null })
@@ -274,6 +298,11 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   }
 
   async function removeSet(row: SetRow) {
+    if (practice) {
+      const next = (setsRef.current ?? []).filter(r => r.id !== row.id)
+      setsRef.current = next; setSets(next); practiceRows?.set(exercise.id, next)
+      return
+    }
     await supabase.from('sets').delete().eq('id', row.id)
     setSets((cur) => (cur ?? []).filter((r) => r.id !== row.id))
   }
@@ -283,6 +312,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   }
 
   async function saveExerciseNote(extra: Record<string, unknown> = {}) {
+    if (practice) return
     const base = { session_id: sessionId, exercise_id: exercise.id, note, ...extra }
     const payload = noteTypeAvailable ? { ...base, note_type: noteType } : base
     const { error } = await supabase.from('session_exercise_notes').upsert(payload as never)

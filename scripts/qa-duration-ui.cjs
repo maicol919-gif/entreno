@@ -54,6 +54,8 @@ async function main(){
       const input=q.postDataJSON(), rows=Array.isArray(input)?input:[input];
       result=rows.map(x=>name==='sessions'?{id:'s'+(++serial),source:'app',day_id:null,status:'in_progress',started_at:mockStart,ended_at:null,...x}:name==='sets'?{id:'set'+(++serial),done:false,rir:null,is_warmup:false,...x}:{id:'row'+(++serial),...x});
       writes.push([name,method,rows]); table.push(...result);
+   } else if(method==='DELETE'){
+      writes.push([name,method,result]);
    } else if(method==='PATCH'){
       const data=q.postDataJSON();writes.push([name,method,data]); const ids=result.map(x=>x.id);
       result=table.filter(x=>ids.includes(x.id)).map(x=>Object.assign(x,data));
@@ -92,9 +94,39 @@ async function main(){
    assert(rows[4].strength>rows[3].strength);
    assert(rows[4].cardio <= 25 && rows[3].cardio <= 25);
    assert.equal(writes.length,0);
+   const storageBefore=await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage)));
+   await p.getByRole('button',{name:/Probar sin guardar/}).click();
+   const trial=p.getByRole('region',{name:'Modo prueba'});
+   await trial.waitFor();
+   const warm=trial.getByRole('region',{name:'Calentamiento dinámico'});
+   await warm.locator('summary').first().click();
+   const trialMoves=await warm.locator('li strong').allTextContents();
+   assert.equal(trialMoves.length,5);
+   await trial.getByRole('button',{name:'Fuerza',exact:true}).click();
+   await trial.locator('button.choice').first().click();
+   await trial.getByRole('region',{name:'Aproximación'}).waitFor();
+   await trial.locator('.set select').first().selectOption('2');
+   await trial.getByRole('button',{name:'Serie hecha'}).first().click();
+   await p.getByRole('timer').waitFor();
+   await button('← Sesión').click();
+   assert.match(await trial.locator('button.choice').first().innerText(),/1\//);
+   await trial.getByRole('button',{name:'Cardio',exact:true}).click();
+   await p.getByRole('button',{name:/Resistencia para fútbol/}).click();
+   await p.getByRole('button',{name:/Cargadas/i}).click();
+   await button('Empezar cardio').click();
+   await button('Saltar tramo').click();
+   await button('Terminar antes').click();
+   await button('Volver a la prueba').click();
+   await button('Salir de la prueba').click();
+   assert.deepEqual(await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage))),storageBefore);
+   assert.deepEqual(writes,[]);
+   assert.equal(db.sessions.length+db.sets.length+db.cardio_logs.length+db.session_exercise_notes.length,0);
+   console.log('PASS practice: zero database writes, browser storage unchanged');
+   await button('Preparar entrenamiento').click();
    await button('Empezar sesión').click();
    await p.locator('#training-plan').waitFor();
    const snap=db.sessions[0].workout_plan;
+   assert.deepEqual(snap.preparation.general.steps.map(x=>x.label),trialMoves);
    assert.equal(snap.targetMinutes,120); assert.equal(snap.maxMinutes,null);
    assert.equal(snap.cardioMinutes,rows[4].cardio);
    assert.equal(snap.items.filter(i=>['machine','crunch','pallof','plank','dead'].includes(i.exercise_id)).length,3);
