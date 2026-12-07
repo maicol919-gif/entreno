@@ -1,3 +1,9 @@
+## 3.49 · Duración objetivo
+
+- El tiempo elegido guía toda la sesión sin interrumpirla al cumplirse.
+- Las rutinas largas suman ejercicios complementarios sin alargar los descansos ni el cardio.
+- El cardio guiado respeta la duración mostrada en la vista previa.
+
 ## 3.48 · Peso sugerido
 
 - Usa repeticiones y RIR; si el ejercicio no es reciente, compara el progreso registrado en variantes equivalentes durante los últimos siete días.
