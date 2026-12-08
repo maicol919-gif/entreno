@@ -37,3 +37,27 @@ describe('tiempo de cardio de hoy', () => {
     expect(original[0].sec).toBe(60)
   })
 })
+
+describe('coherencia entre tiempo elegido, tramos y temporizador', () => {
+  const cases = (['suave','media','dura'] as const).flatMap(level =>
+    ([0,1,2] as const).map(phase => ({level, phase})))
+  it.each(cases)('$level fase $phase conserva el total y los límites de los tramos', ({level,phase}) => {
+    for (const minutes of [10, 12, 13, 15, 20, 25, 30, 35, 40, 45]) {
+      const segments = guidedSegments(level, phase, DEFAULT_CONFIG, false, minutes)
+      const displayed = totalSeconds(segments)
+      expect(displayed).toBe(minutes * 60)
+      expect(segments.every(segment => segment.sec > 0)).toBe(true)
+      const start = 10_000
+      expect(displayed - cardioElapsedSeconds({start}, start, null)).toBe(displayed)
+      expect(displayed - cardioElapsedSeconds({start}, start + 1000, null)).toBe(displayed - 1)
+    }
+  })
+  it.each(['media','dura'] as const)('al alargar %s no añade minutos al enfriamiento ni al bloque rápido', level => {
+    const normal = guidedSegments(level, 0, DEFAULT_CONFIG, false)
+    const extended = guidedSegments(level, 0, DEFAULT_CONFIG, false, 45)
+    expect(extended.at(-1)).toEqual(normal.at(-1))
+    expect(extended.filter(s => s.kind === 'fast')).toEqual(normal.filter(s => s.kind === 'fast'))
+    expect(speechWindow(extended)).toEqual(speechWindow(normal))
+    expect(extended.at(-2)?.label).toBe('Caminata suave extra')
+  })
+})

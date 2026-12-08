@@ -503,5 +503,9 @@ export function guidedSegments(level: Level, phase: Phase, cfg: IntervalConfig, 
   const delta = total - totalSeconds(known)
   const tail = known.at(-1)
   if (!tail || tail.sec + delta < 45) return []
-  return [...known.slice(0,-1),{...tail,sec:tail.sec + delta}]
+  const beforeCooldown = known.slice(0, -1)
+  if (delta <= 0) return [...beforeCooldown, { ...tail, sec: tail.sec + delta }]
+  // Durations longer than the base protocol extend easy work, not the intervals
+  // or the cooldown. Keep the final speaking-test segment intact.
+  return [...beforeCooldown, seg('Caminata suave extra', delta, 4.5, 1, 'rec'), tail]
 }

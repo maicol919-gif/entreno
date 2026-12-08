@@ -1,3 +1,9 @@
+## 3.55 · Cardio con un tiempo claro
+
+- El botón «Del plan» muestra los minutos previstos. El temporizador separa el tiempo de este tramo del tiempo total del cardio.
+- Si un entreno antiguo tiene un límite fijo y queda menos tiempo, el guiado actualiza primero la vista previa; no arranca con una duración distinta sin avisar.
+- Si eliges más minutos que el protocolo base de resistencia, el extra es una caminata suave, sin alargar los intervalos rápidos ni el enfriamiento.
+
 ## 3.51 · Calentamiento y aproximación
 
 - El calentamiento dinámico cambia al repetir una rutina y se guarda con la sesión.

@@ -199,16 +199,18 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const baseLevel = feel ? capLevel(levelFor(feel), capEff) : null
   const hardBlocked = baseLevel === 'dura' && warnings.length > 0
   const recommended: Level | null = baseLevel ? (hardBlocked ? 'suave' : baseLevel) : null
-  const level: Level | null = run?.level ?? levelChoice ?? recommended
+  const level: Level | null = run?.level ?? (levelChoice ? capLevel(levelChoice, capEff) : recommended)
 
   const reduced = run?.reduced ?? (feel === 'cargadas' && level === 'suave')
   const cfg: IntervalConfig = run?.cfg ?? { ...nextHard.config, mediumSpeed: nextMed.mediumSpeed }
   const ph = run?.phase ?? phaseEff
-  const shownLimit = previewLimit ?? maxMinutes
+  const shownLimit = previewLimit == null ? maxMinutes : Math.min(previewLimit, maxMinutes ?? Infinity)
   const minutesEff = run ? (run.minutes ?? null) : guidedMinutes(minutesAvail, plannedMinutes, shownLimit)
   const extraEff = run ? run.extraMin ?? 0 : useExtra && plannedMinutes == null && maxMinutes == null && minutesAvail == null && extraMin >= 5 ? extraMin : 0
   const fullSec = useMemo(() => (level ? totalSecondsFull(buildSessionFull(level, ph, cfg, reduced, null)) : 0), [level, ph, cfg, reduced])
   const isShort = minutesEff != null && minutesEff * 60 < fullSec
+  const durationOptions = [...new Set([MIN_CARDIO_MIN, 15, 20, 25, 30, 40]
+    .filter(m => m !== plannedMinutes && (m * 60 < fullSec || m === minutesAvail)))].sort((a, b) => a - b)
   const segs: Segment[] = useMemo(() => {
     if (run?.mode === 'custom') return run.customSegments ?? []
     if (run?.guided) return run.guided
@@ -448,13 +450,14 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             </div>
           </div>
           <p className="runleft">{fmt(pos.left)}</p>
+          <small>Tiempo de este tramo</small>
         </div>
 
         <div className="progress marks">
           <div style={{ width: `${Math.min(100, (elapsed / total) * 100)}%` }} />
           {marks.map((m, k) => <i key={k} style={{ left: `${m}%` }} />)}
         </div>
-        <p className="muted center-text">Quedan {fmt(remaining)} de {fmt(total)}</p>
+        <p className="muted center-text">Cardio total: quedan {fmt(remaining)} de {fmt(total)}</p>
         {workoutStarted!=null&&workoutDeadline!=null&&<p className="muted center-text">Sesión {Math.min(Math.floor((workoutDeadline-workoutStarted)/60000),Math.max(0,Math.floor((now-workoutStarted)/60000)))} / {Math.round((workoutDeadline-workoutStarted)/60000)} min</p>}
 
         <ol className="seglist">
@@ -688,13 +691,13 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           {maxMinutes == null && <section className="card">
             <h3>Duración del protocolo</h3>
             <div className="timechips">
-              {[MIN_CARDIO_MIN, 15, 20, 25, 30, 40].filter((m) => m * 60 < fullSec).map((m) => (
+              {durationOptions.map((m) => (
                 <button key={m} className={`levelchip ${minutesAvail === m ? 'on' : ''}`} onClick={() => setMinutesAvail(m)}>
                   <strong>{m} min</strong>
                 </button>
               ))}
               <button className={`levelchip ${minutesAvail == null && extraEff === 0 ? 'on' : ''}`} onClick={() => { setMinutesAvail(null); setUseExtra(false) }}>
-                <strong>{plannedMinutes == null ? 'Completo' : 'Del plan'}</strong>
+                <strong>{plannedMinutes == null ? `Completo · ${fmt(fullSec)}` : `Del plan · ${plannedMinutes} min`}</strong>
               </button>
               {extraMin >= 5 && level !== 'suave' && (
                 <button className={`levelchip ${extraEff > 0 ? 'on' : ''}`} onClick={() => { setMinutesAvail(null); setUseExtra(true) }}>
@@ -707,7 +710,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
 
           <div className="levels">
             {(['dura', 'media', 'suave'] as Level[]).map((l) => (
-              <button key={l} disabled={(l === 'dura' && capEff !== 'dura') || (l === 'media' && capEff === 'suave')} className={`levelchip ${level === l ? 'on' : ''}`} onClick={() => { setPreviewLimit(maxMinutes); setPreviewChanged(false); setLevelChoice(l) }}>
+              <button key={l} disabled={(l === 'dura' && capEff !== 'dura') || (l === 'media' && capEff === 'suave')} className={`levelchip ${level === l ? 'on' : ''}`} onClick={() => { setPreviewChanged(false); setLevelChoice(l) }}>
                 <strong>{LEVEL_LABEL[l]}</strong>
                 {recommended === l && <small>recomendado</small>}
               </button>
@@ -740,7 +743,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
 
           <section className="card">
             <h3>Cardio de hoy · {fmt(total)}</h3>
-            {previewChanged ? <p role="status">Queda menos tiempo. Revisa los tramos ajustados y pulsa de nuevo para empezar.</p>
+            {previewChanged ? <p role="status">{total ? 'Queda menos tiempo. Revisa los tramos ajustados y pulsa de nuevo para empezar.' : `Quedan menos de ${MIN_CARDIO_MIN} min. No se inició el cardio.`}</p>
               : isShort && maxMinutes != null ? <p className="muted">Ajustado al tiempo de tu entreno.</p> : null}
             <ol className="seglist">
               {segs.map((s, i) => {

@@ -140,7 +140,8 @@ async function main(){
    const moves=await card.locator('li strong').allTextContents();
    assert.deepEqual(moves,snap.preparation.general.steps.map(x=>x.label));
    await card.locator('summary').first().click();
-   assert.match(await card.locator('details[open] p').innerText(),/\. .+\. .+/);
+   await card.locator('li details summary').first().click();
+   assert.match(await card.locator('li details[open] p').first().innerText(),/\. .+\. .+/);
 
    assert.equal(await p.evaluate(()=>localStorage.getItem('entreno.warmupRotation.d1')),'1');
    await p.reload();
@@ -160,7 +161,14 @@ async function main(){
    const toSeconds=s=>s.split(':').reduce((n,x)=>n*60+Number(x),0);
    const preview=(await p.locator('ol.seglist .dur').allTextContents()).map(toSeconds).reduce((a,b)=>a+b,0);
    assert.equal(preview,snap.cardioMinutes*60);
+   assert.equal(await button('Del plan · ' + snap.cardioMinutes + ' min').count(),1);
    await button('Empezar cardio').click();
+   assert.match(await p.locator('.runcard').innerText(),/Tiempo de este tramo/);
+   const full = String(snap.cardioMinutes).padStart(2, '0') + ':00';
+   const countdown=p.getByText('Cardio total:', {exact:false});
+   assert.match(await countdown.innerText(),new RegExp('de ' + full + '$'));
+   await p.clock.fastForward(1000);
+   assert.match(await countdown.innerText(),new RegExp('de ' + full + '$'));
    const run=await p.evaluate(()=>Object.keys(localStorage).map(k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}).find(row=>row?.guided?.length));
    assert(run,'saved guided run exists');
    assert.equal(run.guided.reduce((acc,s)=>acc+s.sec,0),preview);
