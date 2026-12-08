@@ -21,7 +21,8 @@ import { STYLE } from '../lib/freeWorkout'
 import { amendWorkout, coreLabel, durationSlots, isometricCore, sessionOptions, variedCore } from '../lib/sessionDesign'
 import { cardioPhase, levelMinutes, type LegContext } from '../lib/treadmill'
 import { suggestDuration, WORKOUT_DURATION_OPTIONS, type RecentDuration } from '../lib/suggestedDuration'
-import { buildGeneralWarmup, type GeneralWarmupPlan } from '../lib/generalWarmup'
+import { buildGeneralWarmup } from '../lib/generalWarmup'
+import WarmupCard from './WarmupCard'
 import { strengthApproach } from '../lib/strengthApproach'
 import { RestBar, RestProvider, useRest } from '../rest'
 import { useKeepAwake } from '../lib/keepAwake'
@@ -69,18 +70,6 @@ function advanceWarmupRotation(dayId: string, lastUsed: number) {
     localStorage.setItem(WARMUP_ROTATION_KEY + dayId, String(Math.max(getWarmupRotation(dayId), lastUsed + 1)))
   } catch { /* el historial completado sigue dando rotación */ }
 }
-function WarmupCard({ plan }: { plan: GeneralWarmupPlan }) {
-  return <section className="card hoy-warmup" aria-label="Calentamiento dinámico">
-    <details className="warmup-disclosure"><summary>Calentamiento · {plan.minutes} min</summary>
-    <ul>{plan.steps.map(step => <li key={step.id}>
-      <strong>{step.label}</strong><span>{step.seconds % 60 === 0 ? step.seconds / 60 + ' min' : step.seconds + ' s'}</span>
-      <details><summary>Cómo hacerlo</summary><p>{step.cue}</p></details>
-    </li>)}</ul>
-    <p className="muted">Ve despacio y usa un rango cómodo. Omite lo que moleste. Si llegas frío, puedes cambiar el primer tramo por una caminata suave.</p>
-    </details>
-  </section>
-}
-
 type PracticePlan = {
   name: string
   strength: { item: RoutineItem; exercise: Exercise; rx: Prescription; flag: Flag | null }[]

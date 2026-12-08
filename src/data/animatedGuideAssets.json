@@ -2,11 +2,12 @@
   {
     "guideName": "Press banca inclinado mancuernas",
     "aliases": [],
-    "video": "press-inclinado-mancuernas-v2.mp4",
-    "poster": "press-inclinado-mancuernas-v2.webp",
-    "description": "Press inclinado con mancuernas y agarre prono. Se ven la inclinación del banco y el recorrido de ambas mancuernas.",
+    "video": "press-inclinado-mancuernas-v3.mp4",
+    "poster": "press-inclinado-mancuernas-v3.webp",
+    "description": "Press en banco inclinado con dos mancuernas. Se ven ambos agarres y el recorrido de subida y bajada.",
     "width": 512,
-    "height": 512
+    "height": 512,
+    "variantNote": "Banco inclinado; palmas hacia delante, no agarre neutro."
   },
   {
     "guideName": "Press de pecho máquina horizontal",
@@ -176,12 +177,12 @@
   {
     "guideName": "Crunch abdominal máquina",
     "aliases": [],
-    "video": "crunch-abdominal-maquina-v2.mp4",
-    "poster": "crunch-abdominal-maquina-v2.webp",
-    "description": "Crunch sentado en máquina. El torso se redondea para acercar las costillas a la pelvis sin tirar de las asas; los pies y la cadera permanecen apoyados.",
+    "video": "crunch-abdominal-maquina-v3.mp4",
+    "poster": "crunch-abdominal-maquina-v3.webp",
+    "description": "Crunch sentado con agarres altos y apoyos de antebrazos. El torso se flexiona mientras los pies permanecen apoyados.",
     "width": 512,
     "height": 512,
-    "variantNote": "Máquina de referencia con almohadilla delante del pecho. La colocación de las asas puede variar según la máquina."
+    "variantNote": "Variante con agarres altos y apoyos para los antebrazos, basada en la máquina del gimnasio."
   },
   {
     "guideName": "Jalón al pecho agarre neutro",
@@ -248,12 +249,12 @@
   {
     "guideName": "Press plano con mancuernas",
     "aliases": [],
-    "video": "press-plano-mancuernas-v2.mp4",
-    "poster": "press-plano-mancuernas-v2.webp",
-    "description": "Press bilateral con dos mancuernas en banco horizontal. La cabeza, la espalda alta y los glúteos permanecen apoyados.",
+    "video": "press-plano-mancuernas-v3.mp4",
+    "poster": "press-plano-mancuernas-v3.webp",
+    "description": "Press bilateral en banco plano. Ambas mancuernas suben juntas sin tocarse; la cabeza descansa en el banco.",
     "width": 512,
     "height": 512,
-    "variantNote": "Banco plano, no inclinado; dos mancuernas, no barra."
+    "variantNote": "Banco plano y dos mancuernas, no barra."
   },
   {
     "guideName": "Peso muerto rumano con mancuernas",

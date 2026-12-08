@@ -1,3 +1,9 @@
+## 3.56
+
+- Guías revisadas para press plano, press inclinado convencional y crunch de agarres altos.
+- Demostraciones en bucle y con texto para los 28 movimientos del calentamiento, solo al abrir «Cómo hacerlo».
+- Sin cambios en entrenos guardados, progresión, temporizadores ni datos.
+
 ## 3.55 · Cardio con un tiempo claro
 
 - El botón «Del plan» muestra los minutos previstos. El temporizador separa el tiempo de este tramo del tiempo total del cardio.
