@@ -1,3 +1,6 @@
+## 3.57
+- Cardio: intervalos en cinta caminando, 4×2 de inicio o 4×4 completo, sin modificar la caminata habitual.
+
 ## 3.56
 
 - Guías revisadas para press plano, press inclinado convencional y crunch de agarres altos.

@@ -8,6 +8,7 @@ export interface Run {
   start: number
   saveId?: string
   mode?: 'guided' | 'custom'
+  protocolId?: string
   protocolTitle?: string
   customSegments?: Segment[]
   guided?: Segment[]
