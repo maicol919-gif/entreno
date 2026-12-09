@@ -11,11 +11,24 @@ describe('intervalos opcionales caminando en cinta', () => {
     expect(locate(segments,600)).toEqual({index:2,left:work})
     expect(locate(segments,minutes*60)).toBeNull()
   })
-  it('respeta descanso, molestias, pierna y partido', () => {
-    expect(norwegianWalkBlock('frescas','dura',false,[])).toBeNull()
-    expect(norwegianWalkBlock('cargadas','dura',false,[])).not.toBeNull()
-    expect(norwegianWalkBlock('frescas','media',false,[])).not.toBeNull()
-    expect(norwegianWalkBlock('frescas','dura',true,[])).not.toBeNull()
-    expect(norwegianWalkBlock('frescas','dura',false,['Ayer'])).not.toBeNull()
+  const ready = {feel:'frescas',cap:'dura',optional:false,hold:false,match:'no',warnings:[]} as const
+  const getBlock = (change: Partial<Parameters<typeof norwegianWalkBlock>[0]> = {}) => norwegianWalkBlock({...ready,warnings:[],...change})
+  it('habilita el inicio al elegir cómo están las piernas', () => {
+    expect(getBlock({feel:null})).toMatch(/Indica/)
+    expect(getBlock()).toBeNull()
+    expect(getBlock({feel:'normales'})).toBeNull()
+  })
+  it('explica el motivo real del bloqueo en vez de un mensaje genérico', () => {
+    expect(getBlock({feel:'cargadas'})).toMatch(/piernas cargadas/)
+    expect(getBlock({cap:'media',optional:true})).toMatch(/día de pierna/)
+    expect(getBlock({cap:'suave',optional:true})).toMatch(/descarga/)
+    expect(getBlock({hold:true})).toMatch(/molestia registrada/)
+    expect(getBlock({match:'manana'})).toMatch(/partido mañana/)
+    expect(getBlock({warnings:['Ayer']})).toMatch(/recientemente/)
+  })
+  it('permite probar el temporizador sin levantar las restricciones del entreno real', () => {
+    const legs = {cap:'media',optional:true} as const
+    expect(getBlock(legs)).not.toBeNull()
+    expect(getBlock({...legs,practice:true})).toBeNull()
   })
 })

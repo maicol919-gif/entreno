@@ -1,4 +1,4 @@
-import type { LegsFeel, Level, Segment } from './treadmill'
+import type { LegsFeel, Level, MatchSoon, Segment } from './treadmill'
 
 export type NorwegianWalk = 'intro' | 'full'
 export const NORWEGIAN_WALK_ID = 'cinta_4x4'
@@ -18,9 +18,23 @@ export function norwegianWalk(variant: NorwegianWalk): Segment[] {
   return segments
 }
 
-export function norwegianWalkBlock(feel: LegsFeel | null, cap: Level, optional: boolean, warnings: string[]): string | null {
-  if (optional || cap !== 'dura') return 'Mejor otro día: evita estos intervalos si entrenaste pierna hoy, tienes partido cerca o hay una pausa por molestia.'
-  if (warnings.length) return 'Ya hiciste intervalos intensos recientemente. Hoy, mejor cardio suave o descanso.'
+export function norwegianWalkBlock({
+  feel, cap, optional, hold, match, warnings, practice = false,
+}: {
+  feel: LegsFeel | null
+  cap: Level
+  optional: boolean
+  hold: boolean
+  match: MatchSoon
+  warnings: string[]
+  practice?: boolean
+}): string | null {
+  if (!practice && hold) return 'Tienes una pausa de cardio intenso por una molestia registrada.'
+  if (match !== 'no') return match === 'hoy' ? 'Tienes partido hoy. Mejor cardio suave.' : 'Tienes partido mañana. Mejor cardio suave.'
+  if (!practice && cap === 'suave') return 'Tu plan de descarga solo permite cardio suave.'
+  if (!practice && (optional || cap === 'media')) return 'Esta rutina está configurada como día de pierna. Deja los intervalos para otro día.'
+  if (!practice && warnings.length) return 'Hiciste intervalos intensos recientemente. Hoy, mejor cardio suave o descanso.'
   if (feel === 'cargadas') return 'Con las piernas cargadas, elige una caminata suave.'
+  if (!feel) return 'Indica cómo sientes las piernas para empezar.'
   return null
 }

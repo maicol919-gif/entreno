@@ -1,3 +1,6 @@
+## 3.58
+- Cardio 4×4: explica junto al botón por qué no arranca y permite probar el reloj sin guardar, incluso en un día de pierna.
+
 ## 3.57
 - Cardio: intervalos en cinta caminando, 4×2 de inicio o 4×4 completo, sin modificar la caminata habitual.
 

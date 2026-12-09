@@ -330,7 +330,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
 
   const walkSegments = norwegianWalk(walkVariant)
   const walkTotal = totalSeconds(walkSegments)
-  const walkBlock = norwegianWalkBlock(feel, capEff, plan.optional, warnings)
+  const walkBlock = norwegianWalkBlock({ feel, cap: plan.cap, optional: plan.optional, hold: hold.active, match, warnings, practice })
+  const walkFits = cardioStartBudget(walkTotal, Date.now(), workoutDeadline, maxMinutes).fits
   function beginNorwegianWalk() {
     if (run || !feel || walkBlock) return
     const start = Date.now()
@@ -624,7 +625,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
       <p className="muted">Adaptación caminando del 4×4 noruego. Empieza por 4×2 y pasa al completo solo si los cuatro tramos te salen con control y sin molestias.</p>
       <section className="card">
         <h3>¿Cómo están tus piernas?</h3>
-        <div className="levels">{FEEL_OPTIONS.map(o => <button key={o.value} className={`levelchip ${feel===o.value?'on':''}`} aria-pressed={feel===o.value} onClick={() => setFeel(o.value)}>{o.label}</button>)}</div>
+        <div className="levels">{FEEL_OPTIONS.map(o => <button key={o.value} className={`levelchip ${feel===o.value?'on':''}`} aria-pressed={feel===o.value} onClick={() => {setFeel(o.value); setPreviewChanged(false)}}>{o.label}</button>)}</div>
         <h3>¿Tienes partido cerca?</h3>
         <MatchChips value={match} onChange={setMatch} />
       </section>
@@ -635,6 +636,10 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           <button className={`levelchip ${walkVariant==='full'?'on':''}`} aria-pressed={walkVariant==='full'} onClick={() => {setWalkVariant('full'); setPreviewChanged(false)}}>4×4 Completo · 38 min</button>
         </div>
         <p className="muted">Velocidad e inclinación orientativas, se ajustan en la cinta. Mantén una caminata exigente pero controlada; cambia solo una de las dos si hace falta. Para si aparece dolor o inestabilidad.</p>
+        {practice && <p className="muted">Solo estás probando el reloj. No se guarda ni se recomienda hacer el protocolo hoy.</p>}
+        {walkBlock && <p className="fixed" role="status">{walkBlock}</p>}
+        {(previewChanged || !walkFits) && <p role="status">No quedan {walkTotal / 60} min dentro del límite de esta sesión. Elige un cardio más corto, sin recortar el calentamiento ni las recuperaciones.</p>}
+        <button className="primary" onClick={beginNorwegianWalk} disabled={!!walkBlock || !walkFits}>Empezar intervalos</button>
         <ol className="seglist">{walkSegments.map((s,i) => {
           const start = walkTime
           walkTime += s.sec
@@ -643,9 +648,6 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             <span className="spd">{s.speed.toFixed(1)} km/h</span><span className="lbl">{s.label}</span><span className="dur">{fmt(s.sec)}</span>
           </li>
         })}</ol>
-        {walkBlock && <p className="fixed" role="status">{walkBlock}</p>}
-        {(previewChanged || (maxMinutes != null && walkTotal > maxMinutes*60)) && <p role="status">No queda tiempo suficiente. No recortes el calentamiento ni las recuperaciones para hacerlo caber.</p>}
-        <button className="primary" onClick={beginNorwegianWalk} disabled={!feel || !!walkBlock || (maxMinutes != null && walkTotal > maxMinutes*60)}>Empezar intervalos</button>
         <p className="muted"><a href="https://pubmed.ncbi.nlm.nih.gov/17414804/" target="_blank" rel="noreferrer">Estudio original (realizado corriendo)</a></p>
       </section>
     </div>
