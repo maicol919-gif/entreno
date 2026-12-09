@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { fmtDate } from '../lib/history'
 import { cardioDurationLabel, guidedMinutes } from '../lib/cardioDuration'
 import { toISODate, type CardioPlan } from '../lib/plan'
-import { cardioElapsedSeconds, cardioStartBudget, readRun, writeRun, type Run } from '../lib/cardioRun'
+import { canRecordCardioSpeech, cardioElapsedSeconds, cardioStartBudget, readRun, writeRun, type Run } from '../lib/cardioRun'
 import {
   EFFORT_LEVELS,
   LEVEL_LABEL,
@@ -148,7 +148,6 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const [phase, setPhase] = useState<'plan' | 'form'>(saved.current?.endedAt != null ? 'form' : 'plan')
   const [previewLimit, setPreviewLimit] = useState<number | null>(null)
   const [previewChanged, setPreviewChanged] = useState(false)
-  const [speech, setSpeech] = useState<SpeechTest | null>(null)
   const [effort, setEffort] = useState<number | null>(null)
   const [discomfort, setDiscomfort] = useState(false)
   const [severity, setSeverity] = useState<Severity | null>(null)
@@ -229,8 +228,17 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const pos = run ? locate(segs, elapsed) : null
   const finished = run != null && pos == null
   const sw = useMemo(() => speechWindow(segs), [segs])
-  const speechNow = run != null && sw != null && elapsed >= sw.from && elapsed < sw.to
-  const speechSoon = run != null && sw != null && elapsed >= sw.from - 20 && elapsed < sw.from
+  const speech = run?.speechResult
+  const guidedSpeech = run != null && run.mode !== 'custom' && run.level !== 'suave'
+  const speechNow = phase === 'plan' && canRecordCardioSpeech(run, elapsed, sw)
+  const speechSoon = guidedSpeech && phase === 'plan' && run?.pausedAt == null && sw != null && elapsed >= sw.from - 10 && elapsed < sw.from
+
+  function recordSpeech(result: SpeechTest) {
+    if (!run || phase !== 'plan' || !canRecordCardioSpeech(run, cardioElapsedSeconds(run, Date.now(), workoutDeadline), sw)) return
+    const updated = { ...run, speechResult: result }
+    setRun(updated)
+    persistRun(updated)
+  }
 
   useEffect(() => {
     if (!run || finished || run.endedAt != null) return
@@ -257,7 +265,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     if (!speechNow || practice) return
     navigator.vibrate?.([400, 150, 400, 150, 400])
     beep()
-    window.setTimeout(beep, 350)
+    const timer = window.setTimeout(beep, 350)
+    return () => window.clearTimeout(timer)
   }, [speechNow, practice])
 
   // el tramo actual siempre queda visible en la lista
@@ -372,17 +381,11 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
 
   const workedSec = Math.min(total, elapsed)
   const completed = run != null && (finished || workedSec >= total)
-  const needsSpeech = run != null && completed && run.level !== 'suave'
-  const asksSpeech = run != null && completed && (run.protocolId !== NORWEGIAN_WALK_ID && (run.mode === 'custom' || run.level !== 'suave'))
 
   async function save() {
     if (!run || savingRef.current || done) return
     if (practice) { discard(); onBack(); return }
     if (workedSec<1) {setErr('Inicia el cardio antes de registrar tiempo.');return}
-    if (needsSpeech && !speech) {
-      setErr('Haz el test de habla y elige el resultado.')
-      return
-    }
     if (discomfort && !severity) {
       setErr('Indica qué tan fuerte fue la molestia.')
       return
@@ -402,7 +405,9 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         : run.level === 'media'
           ? { mediumSpeed: run.cfg.mediumSpeed, phase: run.phase }
           : { phase: run.phase }
-    if (run.mode !== 'custom' && run.minutes != null) Object.assign(protocol, { short: !completed || (run.reducedFromPlan ?? true), minutes: run.minutes })
+    if (run.mode !== 'custom' && (!completed || run.minutes != null)) {
+      Object.assign(protocol, { short: !completed || (run.minutes != null && (run.reducedFromPlan ?? true)), ...(run.minutes != null ? { minutes: run.minutes } : {}) })
+    }
     const saveId = run.saveId ?? crypto.randomUUID()
     if (!run.saveId) { run.saveId=saveId; persistRun(run) }
     Object.assign(protocol, {save_id:saveId, elapsed_seconds:workedSec})
@@ -413,7 +418,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
       machine: 'Trotadora',
       minutes: Math.max(0.1, Math.round((workedSec / 60) * 10) / 10),
       rpe: effort,
-      speech_test: asksSpeech ? speech : null,
+      speech_test: guidedSpeech ? speech ?? null : null,
       discomfort,
       discomfort_severity: discomfort ? severity : null,
       protocol,
@@ -455,12 +460,18 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           <div className={`speechbanner ${speechNow ? 'now' : 'soon'}`} role="alert">
             {speechNow ? (
               <>
-                <strong>Prueba del habla · {fmt(Math.max(0, sw.to - elapsed))}</strong>
-                <div className="speech-prompt">“{SPEECH_PHRASE}”</div>
-                <small>Dila de corrido, respirando normal. Al acabar, marca si salió entera, en dos partes o no pudiste terminarla.</small>
+                <strong>Ahora, si te resulta cómodo</strong>
+                <p className="speech-prompt">“{SPEECH_PHRASE}”</p>
+                <small>{run.level === 'dura' ? 'Comprueba cómo te recuperaste.' : 'Comprueba si el ritmo te deja hablar.'} No fuerces la respiración.</small>
+                <div className="speech-responses" aria-label="Resultado opcional">
+                  {([['entera', 'Cómodo'], ['dos', 'Con pausas'], ['mitad', 'No pude']] as [SpeechTest, string][]).map(([k, label]) => (
+                    <button type="button" key={k} aria-pressed={speech === k} onClick={() => recordSpeech(k)}>{label}</button>
+                  ))}
+                </div>
+                <small role="status">{speech ? 'Registrado para ajustar la próxima sesión.' : 'Si lo saltas, puedes guardar igual.'}</small>
               </>
             ) : (
-              <><strong>En {Math.max(1, Math.ceil(sw.from - elapsed))} s aparecerá la prueba del habla</strong><small>Cuando salga la frase, intenta decirla sin tomar aire antes.</small></>
+              <strong>Comprobación opcional en {Math.max(1, Math.ceil(sw.from - elapsed))} s</strong>
             )}
           </div>
         )}
@@ -526,31 +537,11 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         <h2>{completed ? 'Cardio completo' : 'Cardio parcial'} · {run.mode === 'custom' ? run.protocolTitle : LEVEL_LABEL[run.level]}</h2>
         <p className="muted">Tiempo: {fmt(workedSec)}</p>
 
-        {asksSpeech && (
-          <section className="card">
-            <h3>{run.mode === 'custom' ? '¿Cómo estuvo tu respiración?' : 'Test de habla'}</h3>
-            <p className="muted">
-              {run.mode === 'custom'
-                ? <>Si quieres registrarlo, al acabar el tramo más exigente di: <em>“{SPEECH_PHRASE}”</em>. Es opcional y no cambia la progresión de la cinta.</>
-                : <>{run.level === 'dura' ? 'Al final de la última recuperación' : 'En el último minuto del último bloque'}, di de corrido: <em>“{SPEECH_PHRASE}”</em></>}
-            </p>
-            {(
-              [
-                ['entera', 'Entera, de un tirón'],
-                ['dos', 'Partida en dos'],
-                ['mitad', 'No pasé de la mitad'],
-              ] as [SpeechTest, string][]
-            ).map(([k, label]) => (
-              <button key={k} className={`choice ${speech === k ? 'on' : ''}`} onClick={() => setSpeech(k)}>{label}</button>
-            ))}
-          </section>
-        )}
-
         <section className="card">
-          <h3>¿Qué tan duro fue?</h3>
-          <p className="muted">Es el esfuerzo que sentiste, no cómo quedaron las piernas.</p>
+          <h3>¿Cómo se sintió el cardio?</h3>
+          <p className="muted">Opcional. Valora el esfuerzo general; registra aparte si algo te molestó.</p>
           {EFFORT_LEVELS.map((e) => (
-            <button key={e.value} className={`choice ${effort === e.value ? 'on' : ''}`} onClick={() => setEffort(e.value)}>
+            <button key={e.value} className={`choice ${effort === e.value ? 'on' : ''}`} aria-pressed={effort === e.value} onClick={() => setEffort(e.value)}>
               <strong>{e.label}</strong> <span className="muted">· {e.hint}</span>
             </button>
           ))}
@@ -573,7 +564,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
               </div>
             </>
           )}
-          <label>Nota<textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <details><summary>Añadir nota (opcional)</summary><label>Nota<textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></label></details>
           {err && <p className="err">{err}</p>}
           <button className="primary" onClick={save} disabled={saving || done}>{done ? 'Guardado ✓' : saving ? 'Guardando…' : practice ? 'Volver a la prueba' : 'Guardar cardio'}</button>
           <button className="link" onClick={discard} disabled={saving || done}>Descartar</button>

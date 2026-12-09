@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardioElapsedSeconds, cardioStartBudget } from './cardioRun'
+import { canRecordCardioSpeech, cardioElapsedSeconds, cardioStartBudget } from './cardioRun'
 import { DEFAULT_CONFIG, guidedSegments, mergeSteadySegments, speechWindow, totalSeconds, type Segment } from './treadmill'
 
 describe('tiempo de cardio de hoy', () => {
@@ -59,5 +59,21 @@ describe('coherencia entre tiempo elegido, tramos y temporizador', () => {
     expect(extended.filter(s => s.kind === 'fast')).toEqual(normal.filter(s => s.kind === 'fast'))
     expect(speechWindow(extended)).toEqual(speechWindow(normal))
     expect(extended.at(-2)?.label).toBe('Caminata suave extra')
+  })
+})
+
+describe('comprobación de habla opcional', () => {
+  const window = {from: 100,to: 115}
+  const run = {level:'media',mode:'guided'} as const
+  it('solo registra el resultado durante su ventana', () => {
+    expect(canRecordCardioSpeech(run,99,window)).toBe(false)
+    expect(canRecordCardioSpeech(run,100,window)).toBe(true)
+    expect(canRecordCardioSpeech(run,114,window)).toBe(true)
+    expect(canRecordCardioSpeech(run,115,window)).toBe(false)
+  })
+  it('no lo pide a un cardio personalizado, suave, pausado o finalizado', () => {
+    for (const change of [{mode:'custom'}, {level:'suave'}, {pausedAt:100}, {endedAt:100}] as const) {
+      expect(canRecordCardioSpeech({...run,...change},110,window)).toBe(false)
+    }
   })
 })

@@ -1,3 +1,6 @@
+## 3.59
+- Cierre de cardio: esfuerzo y molestia, sin frase al final. Comprobación opcional durante el cardio guiado que la usa para progresar.
+
 ## 3.58
 - Cardio 4×4: explica junto al botón por qué no arranca y permite probar el reloj sin guardar, incluso en un día de pierna.
 

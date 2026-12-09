@@ -53,7 +53,7 @@ export const MAX_LAST_BLOCK = 11.0
 export const STABLE_SESSIONS = 3
 export const MEDIUM_SPEED_RANGE: [number, number] = [7.5, 9.5]
 
-export const SPEECH_PHRASE = 'Hoy es viernes y estoy terminando el último bloque.'
+export const SPEECH_PHRASE = 'Puedo decir esta frase sin forzar la respiración.'
 
 const REC_SPEED = 5.5
 
@@ -287,7 +287,7 @@ function stableCount(recent: LastInterval[], speed: number): number {
   let n = 0
   for (const r of recent) {
     const p = { ...DEFAULT_CONFIG, ...r.protocol }
-    if (r.discomfort || p.recoverySec > MIN_RECOVERY_SEC || p.lastBlockSpeed !== speed) break
+    if (r.discomfort || (r.speech_test !== 'entera' && r.speech_test !== 'dos') || p.recoverySec > MIN_RECOVERY_SEC || p.lastBlockSpeed !== speed) break
     n += 1
   }
   return n
@@ -297,7 +297,7 @@ export function nextInterval(last: LastInterval | null, recent: LastInterval[] =
   if (!last) {
     return {
       config: DEFAULT_CONFIG,
-      message: 'Intervalos duros: calentamiento 5→9 km/h, bloques a 9,5-10 km/h y recuperaciones a 5,5 km/h. Al final, test de habla.',
+      message: 'Intervalos duros: calentamiento 5→9 km/h, bloques a 9,5-10 km/h y recuperaciones a 5,5 km/h. En la última recuperación aparece una comprobación opcional.',
       suggestSoft: false,
     }
   }
@@ -343,7 +343,7 @@ export function nextInterval(last: LastInterval | null, recent: LastInterval[] =
   }
   return {
     config: prev,
-    message: last.speech_test === 'dos' ? 'Frase partida en dos: nivel correcto, repite.' : 'Repite la misma sesión y haz el test de habla al final.',
+    message: last.speech_test === 'dos' ? 'Frase partida en dos: nivel correcto, repite.' : 'Sin comprobación registrada: mantén el mismo plan.',
     suggestSoft: false,
   }
 }

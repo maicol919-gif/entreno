@@ -1,4 +1,4 @@
-import type { IntervalConfig, Level, LegsFeel, MatchSoon, Phase, Segment } from './treadmill'
+import type { IntervalConfig, Level, LegsFeel, MatchSoon, Phase, Segment, SpeechTest } from './treadmill'
 
 const KEY = 'entreno.cardio.run'
 /** Un cardio en curso se considera abandonado pasadas 12 h. */
@@ -13,6 +13,8 @@ export interface Run {
   customSegments?: Segment[]
   guided?: Segment[]
   reducedFromPlan?: boolean
+  /** Comprobación opcional, marcada mientras el aviso está activo. */
+  speechResult?: SpeechTest
   pausedAt?: number
   /** Hora de cierre anticipado, congelada al volver o recargar. */
   endedAt?: number
@@ -58,4 +60,11 @@ export function cardioStartBudget(plannedSec: number, at: number, deadline: numb
 
 export function cardioElapsedSeconds(run: Pick<Run, 'start' | 'pausedAt' | 'endedAt'>, at: number, deadline: number | null) {
   return Math.max(0, Math.floor((Math.min(at, deadline ?? Infinity, run.pausedAt ?? Infinity, run.endedAt ?? Infinity) - run.start) / 1000))
+}
+
+/** No reutilizar la pausa al cerrar ni registrar una comprobación fuera de su momento. */
+export function canRecordCardioSpeech(run: Pick<Run, 'mode' | 'level' | 'pausedAt' | 'endedAt'> | null, seconds: number, window: { from: number; to: number } | null): boolean {
+  return run != null && run.mode !== 'custom' && run.level !== 'suave' &&
+    run.pausedAt == null && run.endedAt == null && window != null &&
+    seconds >= window.from && seconds < window.to
 }

@@ -324,6 +324,10 @@ describe('subir el último bloque más allá de 10 km/h', () => {
     expect(n.config.lastBlockSpeed).toBe(10)
     expect(n.message).toContain('2 de ' + STABLE_SESSIONS)
   })
+  it('un resultado omitido no cuenta como sesión estable para subir', () => {
+    const recent = [at(10), {...at(10),speech_test:null}, at(10)]
+    expect(nextInterval(recent[0], recent).config.lastBlockSpeed).toBe(10)
+  })
   it('una molestia en las últimas 3 lo impide', () => {
     const recent = [at(10), at(10, true), at(10)]
     expect(nextInterval(recent[0], recent).config.lastBlockSpeed).toBe(10)
