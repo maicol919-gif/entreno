@@ -1,5 +1,6 @@
 import type { Exercise, PastSession, RoutineItem } from '../types'
 import { MIN_CARDIO_MIN } from './treadmill'
+import { supersetSavingsSeconds } from './supersets'
 
 /** Calendario civil: ancla lunes 30/11/2026, sin saltos al cambiar de año o pasar al horario de verano. */
 export function calendarVariant(date: string): 'A' | 'B' {
@@ -90,25 +91,32 @@ export function workoutCutoff(maxMinutes: number | null | undefined, targetMinut
     ? startedAt + maxMinutes * 60000 : null
 }
 
-interface PreparationTiming { warmup: number; approach?: { itemId: string; seconds: number } }
+interface PreparationTiming { warmup: number; approach?: { itemId: string; seconds: number }; superset?: { firstId: string; secondId: string }; minimumSets?: Readonly<Record<string, number>> }
 export function wholeWorkout(items: TotalItem[], target: number | null, cardioTarget: number, restSeconds: number, timing?: PreparationTiming) {
   const sets = Object.fromEntries(items.map((i) => [i.id, i.extra ? 0 : i.sets]))
   const warmup = timing?.warmup ?? 8, transition = cardioTarget > 0 ? 2 : 0
   let cardio = cardioTarget
+  const first = items.find(i=>i.id===timing?.superset?.firstId && !i.extra && i.group==='strength')
+  const second = items.find(i=>i.id===timing?.superset?.secondId && !i.extra && i.group==='core')
+  const pair = first && second ? [first,second] : []
+  const pairedId = (id: string) => pair.some(i=>i.id===id)
+  const savings = () => first && second ? supersetSavingsSeconds(sets[first.id], sets[second.id],
+    Math.max(restSeconds,first.restSeconds??0), Math.max(restSeconds,second.restSeconds??0)) : 0
   const secs = (g: TimeGroup) => items.filter((i) => i.group === g).reduce((a,i) => {
     const n = sets[i.id]
     return a + (n > 0 ? 75 + n * 60 + (n - 1) * Math.max(restSeconds, i.restSeconds ?? 0) : 0)
-  },0) + (g === 'strength' && timing?.approach && sets[timing.approach.itemId] > 0 ? timing.approach.seconds : 0)
+  },0) + (g === 'strength' && timing?.approach && sets[timing.approach.itemId] > 0 ? timing.approach.seconds : 0) - (g==='strength' ? savings() : 0)
   const total = () => warmup + cardio + transition + Math.ceil(secs('strength')/60) + Math.ceil(secs('core')/60)
-  const fits = () => target == null || total() <= target
+  const fits = () => target == null || total() <= target + (pair.length ? 2 : 0)
   const base = items.filter(i => !i.extra)
   const strength = base.filter(i => i.group === 'strength')
   const core = base.filter(i => i.group === 'core')
   const tail = [...strength.slice(1).reverse(), ...core.slice().reverse(), ...strength.slice(0,1)]
   const reduce = (rows: TotalItem[], min: number) => {
-    while (!fits() && rows.some(i => sets[i.id] > min)) {
+    const floor = (item: TotalItem) => Math.max(min,pairedId(item.id)?2:0,timing?.minimumSets?.[item.id]??0)
+    while (!fits() && rows.some(i => sets[i.id] > floor(i))) {
       for (const i of rows) {
-        if (sets[i.id] > min) sets[i.id]--
+        if (sets[i.id] > floor(i)) sets[i.id]--
         if (fits()) break
       }
     }
@@ -123,7 +131,7 @@ export function wholeWorkout(items: TotalItem[], target: number | null, cardioTa
       reduce(tail, 1)
       if (!fits()) for (const i of [...strength.slice(1).reverse(), ...core.slice(1).reverse()]) {
         if (fits()) break
-        sets[i.id] = 0
+        if (!pairedId(i.id) && !timing?.minimumSets?.[i.id]) sets[i.id] = 0
       }
     }
     // Add work only when it gets closer to the target, keeping normal rest, no padding,

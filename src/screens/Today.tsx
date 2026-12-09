@@ -10,7 +10,8 @@ import { readRun } from '../lib/cardioRun'
 import { cardioDurationLabel, recordedCardioSeconds } from '../lib/cardioDuration'
 import type { Exercise, RoutineItem, SavedWorkout, Session, SetRow } from '../types'
 import { withCurl37 } from '../lib/curl37'
-import ExerciseView from './ExerciseView'
+import ExerciseView, { type SupersetControl } from './ExerciseView'
+import { pairedItems, sharedRest, suggestSuperset } from '../lib/supersets'
 import WorkoutNotifications from './WorkoutNotifications'
 import RoutineCycle from './RoutineCycle'
 import RoutineChoices from './RoutineChoices'
@@ -74,6 +75,7 @@ type PracticePlan = {
   name: string
   strength: { item: RoutineItem; exercise: Exercise; rx: Prescription; flag: Flag | null }[]
   preparation?: SavedWorkout['preparation']
+  superset?: SavedWorkout['superset']
   cardio: CardioPlan | null
   cardioMinutes: number
   week: number
@@ -82,10 +84,31 @@ type PracticePlan = {
   legCtx: LegContext
 }
 
+function supersetControl(
+  pair: SavedWorkout['superset'], current: RoutineItem, items: readonly RoutineItem[],
+  catalog: ReadonlyMap<string, Exercise>, counts: Readonly<Record<string, number>>,
+  rest: number, onOpen: (item: RoutineItem) => void, onSeparate: () => void,
+): SupersetControl | undefined {
+  const members = pairedItems(pair ?? undefined, items)
+  if (!members) return
+  const {first, second} = members
+  if (current.id !== first.id && current.id !== second.id) return
+  const side = current.id === first.id ? 'first' : 'second'
+  const other = side === 'first' ? second : first
+  const otherEx = catalog.get(other.exercise_id)
+  if (!otherEx) return
+  return {
+    side, otherName: otherEx.name, otherDone: counts[other.exercise_id] ?? 0, otherSets: other.sets,
+    restSeconds: sharedRest(Math.max(rest, catalog.get(current.exercise_id)?.rest_seconds ?? 0), Math.max(rest, otherEx.rest_seconds ?? 0)),
+    onPartner: () => onOpen(other), onSeparate,
+  }
+}
+
 function WorkoutPractice({ plan, onExit }: { plan: PracticePlan; onExit: () => void }) {
   const [tab, setTab] = useState<'warmup' | 'strength' | 'cardio'>('warmup')
   const [open, setOpen] = useState<number | null>(null)
   const [cardioKey, setCardioKey] = useState(0)
+  const [separate, setSeparate] = useState(false)
   const rows = useRef(new Map<string, SetRow[]>())
   const { clear } = useRest()
   useKeepAwake(true)
@@ -93,7 +116,19 @@ function WorkoutPractice({ plan, onExit }: { plan: PracticePlan; onExit: () => v
     clear(); setOpen(null); setTab(next); window.scrollTo({top:0})
   }
   const current = open == null ? null : plan.strength[open]
-  const next = open == null ? null : plan.strength[open + 1]
+  const practiceCounts = Object.fromEntries([...rows.current].map(([id, sets]) => [id, sets.filter(r=>r.done && !r.is_warmup).length]))
+  const firstInPair = !separate && current?.item.id === plan.superset?.secondId
+    ? plan.strength.find(x=>x.item.id === plan.superset?.firstId && (practiceCounts[x.exercise.id] ?? 0) < x.rx.sets) : null
+  const next = firstInPair ?? (open == null ? null : plan.strength.slice(open+1).find(x=>(practiceCounts[x.exercise.id] ?? 0) < x.rx.sets))
+  function openPracticeItem(item: RoutineItem) {
+    const index = plan.strength.findIndex(x=>x.item.id === item.id)
+    if (index >= 0) setOpen(index)
+    window.scrollTo({top:0})
+  }
+  const pair = !separate ? plan.superset : null
+  const control = current ? supersetControl(pair, current.item, plan.strength.map(x=>({...x.item,sets:x.rx.sets})),
+    new Map(plan.strength.map(x=>[x.exercise.id,x.exercise])), practiceCounts,
+    plan.restSeconds, openPracticeItem, () => setSeparate(true)) : undefined
   return <section className="practice-mode" aria-label="Modo prueba">
     <div className="practice-header">
       <strong>MODO PRUEBA</strong>
@@ -112,7 +147,7 @@ function WorkoutPractice({ plan, onExit }: { plan: PracticePlan; onExit: () => v
         <h2>Fuerza</h2>
         <p className="muted">Abre cualquier ejercicio para probar series y descansos.</p>
         {plan.strength.map(({item,exercise,rx}, idx) => <button type="button" className="choice" key={item.id} onClick={() => setOpen(idx)}>
-          <strong>{exercise.name}</strong> <span className="muted">· {rows.current.get(exercise.id)?.filter(r=>r.done).length ?? 0}/{rx.sets} series</span>
+          <strong>{exercise.name}</strong> <span className="muted">· {rows.current.get(exercise.id)?.filter(r=>r.done).length ?? 0}/{rx.sets} series{pair?.firstId===item.id || pair?.secondId===item.id ? ' · Superserie' : ''}</span>
         </button>)}
       </section>}
     </div>
@@ -123,7 +158,8 @@ function WorkoutPractice({ plan, onExit }: { plan: PracticePlan; onExit: () => v
       approach={plan.preparation?.approach?.itemId === current.item.id ? plan.preparation.approach.plan : undefined}
       onBack={() => {clear();setOpen(null)}}
       nextName={next?.exercise.name ?? null}
-      onNext={() => {clear();setOpen(i=>i==null || i+1>=plan.strength.length ? null : i+1);window.scrollTo({top:0})}}
+      onNext={() => {clear();if(next) openPracticeItem(next.item);else setOpen(null)}}
+      superset={control}
       getAlternatives={() => []}
       onReplace={async () => false} />}
     {tab === 'cardio' && (plan.cardio ? <Cardio
@@ -198,6 +234,9 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [recentSessions, setRecentSessions] = useState<(Omit<RecentDuration, 'sameRoutine'> & { day_id: string })[]>([])
   const [deferred, setDeferred] = useState<string[]>([])
   const [tick, setTick] = useState(() => Date.now())
+  const [useSupersets, setUseSupersets] = useState(true)
+  const [supersetError, setSupersetError] = useState('')
+  const separating = useRef(false)
   const [manualDuration, setBudgetState] = useState<number | null>(() => readBudget())
   const touched = useRef(false)
   const autoOpened = useRef(false)
@@ -439,7 +478,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       const workout_plan: SavedWorkout = { version: 1, variant, items: activeItems.map(i => {
         const rx = rxFor(i, exById.get(i.exercise_id)!)
         return { ...i, sets:rx.sets, rep_min:rx.repMin, rep_max:rx.repMax, rir_target:rx.rirTarget }
-      }), maxMinutes:null, targetMinutes:budget, cardioMinutes:timePlan.cardio, cardioOptional:cardio?.optional ?? true, restSeconds:settings.rest_seconds, week, preparation }
+      }), maxMinutes:null, targetMinutes:budget, cardioMinutes:timePlan.cardio, cardioOptional:cardio?.optional ?? true, restSeconds:settings.rest_seconds, week, preparation, ...(plannedPair ? { superset:plannedPair } : {}) }
       const { data, error } = await supabase.from('sessions').insert({ date: today, day_id: dayId, workout_plan }).select('*').single()
       if (error?.code === '23505') {
         await refresh()
@@ -615,13 +654,13 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       approach: primer && primerExercise ? {itemId:primer.id, plan:strengthApproach(primerExercise, baseRx(primer,primerExercise).repMin)} : undefined,
     }
   }
-  function calculateTime(target: number | null, prep: SavedWorkout['preparation']) {
+  function calculateTime(target: number | null, prep: SavedWorkout['preparation'], pair?: SavedWorkout['superset'], minimumSets?: Readonly<Record<string, number>>) {
     return wholeWorkout(timeItems,target,plannedCardio,restSeconds,prep && {
-      warmup:prep.general.minutes,
+      warmup:prep.general.minutes, superset:pair ?? undefined, minimumSets,
       approach:prep.approach ? {itemId:prep.approach.itemId,seconds:prep.approach.plan.estimatedSeconds} : undefined,
     })
   }
-  const basePlan = calculateTime(null, session ? snapshot?.preparation : prepare(null))
+  const basePlan = calculateTime(null, session ? snapshot?.preparation : prepare(null), snapshot?.superset)
   const durationPlans = session ? [] : WORKOUT_DURATION_OPTIONS.map(target => {
     const preparation = prepare(target)
     return { target, preparation, ...calculateTime(target,preparation) }
@@ -629,8 +668,22 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const suggested = suggestDuration(durationPlans, recentSessions.map(r => ({ ...r, sameRoutine:r.day_id === dayId })), basePlan.totalMin)
   const budget = manualDuration ?? suggested
   const selectedPlan = durationPlans.find(p => p.target === budget)
-  const timePlan = selectedPlan ?? basePlan
+  const regularPlan = selectedPlan ?? basePlan
   const preparation = selectedPlan?.preparation
+  const excludedPairs = new Set(Object.keys(flags))
+  const orderedBase = orderWorkout(dayItems.filter(i=>!extraIds.has(i.id) && basePlan.sets[i.id] > 0),exById)
+  const pairProposal = !session && (!primer || !primerExercise || baseRx(primer,primerExercise).label !== 'Descarga')
+    ? suggestSuperset(orderedBase, exById, basePlan.sets, budget, excludedPairs) : undefined
+  const pairedPlan = pairProposal && calculateTime(budget,preparation,pairProposal,
+    Object.fromEntries(orderedBase.slice(0,3).map(i=>[i.id,regularPlan.sets[i.id] ?? 0])))
+  const pairedOrder = pairedPlan ? orderWorkout(dayItems.filter(i=>pairedPlan.sets[i.id] > 0),exById) : []
+  const checkedPair = pairedPlan && suggestSuperset(pairedOrder,exById,pairedPlan.sets,budget,excludedPairs)
+  const candidatePair = checkedPair && checkedPair.firstId === pairProposal?.firstId && checkedPair.secondId === pairProposal?.secondId
+    && pairedPlan.totalMin <= Math.max(regularPlan.totalMin,(budget??0)+2)
+    && orderedBase.slice(0,3).every(i=>(pairedPlan.sets[i.id] ?? 0) >= (regularPlan.sets[i.id] ?? 0)) ? checkedPair : undefined
+  const plannedPair = useSupersets ? candidatePair : undefined
+  const timePlan = plannedPair && pairedPlan ? pairedPlan : regularPlan
+  const livePair = session?.status === 'in_progress' ? snapshot?.superset : null
   const timeMargin = budget == null ? 0 : budget - timePlan.totalMin
   function rxFor(item: RoutineItem, ex: Exercise): Prescription {
     if (snapshot) return { sets:item.sets, repMin:item.rep_min, repMax:item.rep_max, rirTarget:item.rir_target, label:null }
@@ -675,9 +728,22 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       const exercise = exById.get(item.exercise_id)
       return exercise ? [{ item, exercise, rx: rxFor(item, exercise), flag: flags[exercise.id] ?? null }] : []
     })
-    setPracticePlan({name:day.name,strength,preparation,cardio,cardioMinutes:timePlan.cardio,week:visibleWeek,restSeconds:settings.rest_seconds,date:today,legCtx})
+    setPracticePlan({name:day.name,strength,preparation,superset:plannedPair,cardio,cardioMinutes:timePlan.cardio,week:visibleWeek,restSeconds:settings.rest_seconds,date:today,legCtx})
     controls.current?.close()
     window.scrollTo({top:0})
+  }
+
+  async function separateSuperset() {
+    if (!session || session.status!=='in_progress' || !snapshot?.superset || separating.current) return
+    separating.current = true
+    setSupersetError('')
+    const amended = {...snapshot,superset:null}
+    try {
+      const result = await supabase.from('sessions').update({workout_plan:amended}).eq('id',session.id).eq('status','in_progress').select('id')
+      if (result.error || result.data?.length !== 1) throw new Error('not saved')
+      setSession(previous=>previous?.id===session.id ? {...previous,workout_plan:amended} : previous)
+    } catch { setSupersetError('No se pudo separar el bloque. Inténtalo otra vez.') }
+    finally { separating.current = false }
   }
 
   if (practicePlan) return <RestProvider practice><WorkoutPractice plan={practicePlan} onExit={() => {setPracticePlan(null);window.scrollTo({top:0})}} /></RestProvider>
@@ -692,6 +758,10 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     const canMove = !!nextItem && canDefer(session.status === 'in_progress', doneCount[ex.id] ?? 0, true)
     const nextEx = nextItem ? exById.get(nextItem.exercise_id) : null
     const flag = flags[ex.id] ?? null
+    const blockedPair = livePair && snapshot?.items.some(i=> (i.id===livePair.firstId || i.id===livePair.secondId)
+      && (flags[i.exercise_id] || exById.get(i.exercise_id)?.available !== true))
+    const control = supersetControl(livePair, openItem, activeItems, exById, doneCount, restSeconds,
+      openWorkoutItem, () => void separateSuperset())
     return (
       <ExerciseView
         key={openItem.id + ex.id}
@@ -700,10 +770,12 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         rx={rxFor(snapshot?.items.find(i=>i.id===openItem.id) ?? openItem, ex)}
         curl37Active={snapshot?.curl37ExerciseId===ex.id}
         onCurl37Started={snapshot ? () => setSession({...session,workout_plan:withCurl37(snapshot,ex.id)}) : undefined}
-        restSeconds={Math.max(snapshot?.restSeconds ?? settings.rest_seconds, ex.rest_seconds ?? 0)}
+        restSeconds={Math.max(restSeconds, ex.rest_seconds ?? 0)}
+        superset={control && {...control, blocked:!!blockedPair, error:supersetError}}
+        onWorkingCount={control ? count => setDoneCount(previous => ({...previous,[ex.id]:count})) : undefined}
         remainingMinutes={remaining}
         durationIsTarget={snapshot?.targetMinutes != null}
-        onDefer={canMove ? () => { if (!nextItem) return; updateDeferred(session.id, [...new Set([...deferred,openItem.id])]); openWorkoutItem(nextItem) } : undefined}
+        onDefer={canMove && !control ? () => { if (!nextItem) return; updateDeferred(session.id, [...new Set([...deferred,openItem.id])]); openWorkoutItem(nextItem) } : undefined}
         plannedExerciseIds={activeItems.map(i=>i.exercise_id)}
         postponed={waiting ? { name:exById.get(waiting.exercise_id)?.name ?? '', onResume:()=>openWorkoutItem(waiting) } : undefined}
         warmup={!snapshot?.preparation && openItem.id===activeItems[0]?.id ? 1 : 0}
@@ -779,11 +851,15 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
             <button type="button" className={'levelchip ' + (manualDuration == null ? 'on' : '')} aria-pressed={manualDuration == null} disabled={startingSession || suggested == null} onClick={() => setBudget(null)}>Sugerido{suggested != null ? ` · ${suggested} min` : ''}</button>
             {WORKOUT_DURATION_OPTIONS.map((m) => <button key={m} type="button" className={'levelchip ' + (manualDuration === m ? 'on' : '')} aria-pressed={manualDuration === m} disabled={startingSession} onClick={() => setBudget(m)}>{m} min</button>)}
           </div>
+          {candidatePair && <div className="superset-option">
+            <label><input type="checkbox" checked={useSupersets} disabled={startingSession} onChange={event=>setUseSupersets(event.target.checked)} /> Ahorrar tiempo con una superserie</label>
+            <small>{[candidatePair.firstId,candidatePair.secondId].map(id=>exById.get(dayItems.find(i=>i.id===id)!.exercise_id)?.name).join(' + ')} · Descansa después de los dos.</small>
+          </div>}
           <div className="notification-actions" aria-live="polite">
             <dl className="whole-time"><dt>Calentamiento</dt><dd>{timePlan.warmup} min</dd><dt>Fuerza · con descansos</dt><dd>{timePlan.strength} min</dd>{timePlan.core > 0 && <><dt>Core</dt><dd>{timePlan.core} min</dd></>}{cardio && <><dt>Cardio · al final</dt><dd>{timePlan.cardio} min</dd><dt>Cambio a cardio</dt><dd>{timePlan.transition} min</dd></>}<dt><strong>Total estimado</strong></dt><dd><strong>{timePlan.totalMin} min</strong></dd></dl>
             {preparation?.approach && <p className="muted">La aproximación y sus pausas están incluidas en Fuerza.</p>}
             {timeMargin > 4 && <p className="muted">El plan queda {timeMargin} min por debajo del objetivo con los ejercicios y el cardio disponibles.</p>}
-            {timePlan.overBudget && <p className="muted">El plan mínimo supera el objetivo en {-timeMargin} min.</p>}
+            {timePlan.overBudget && timeMargin < -4 && <p className="muted">El plan mínimo supera el objetivo en {-timeMargin} min.</p>}
             {!readyStrength && <p className="muted">No hay ejercicios de fuerza disponibles para esta rutina.</p>}
             {!!slots?.fallback.length && <p className="muted">Sin variantes de fuerza disponibles: se conserva la rutina base.</p>}
             {!slots?.fallback.length && rotated.unavailable.length > 0 && <p className="muted">Sin variante disponible: {rotated.unavailable.join(', ')}.</p>}
@@ -865,7 +941,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
                   <strong>{ex.name}</strong>
                   <small>
                     {snapshot?.curl37ExerciseId===ex.id ? '3/7 · 10 miniseries' : <>{rx.sets} × {rx.repMin}-{rx.repMax}{isometricCore(ex.name) ? ' s' : ` · RIR ${rx.rirTarget}`}</>}{coreLabel(ex) ? ` · ${coreLabel(ex)}` : ''}
-                    {rx.label ? ` · ${rx.label}` : ''}
+                    {rx.label ? ` · ${rx.label}` : ''}{livePair?.firstId===item.id ? ' · Superserie A' : livePair?.secondId===item.id ? ' · Superserie B' : ''}
                     {!ex.available ? ' · no disponible' : ''}
                     {flags[ex.id] ? ' · ⚠ te incomodó la última vez' : ''}{deferredSet.has(item.id) ? ' · Pendiente' : ''}
                   </small>

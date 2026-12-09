@@ -53,6 +53,8 @@ export interface Session {
   workout_plan?: SavedWorkout | null
 }
 
+export type SupersetPair = { firstId: string; secondId: string }
+
 export interface SavedWorkout {
   version: 1
   variant: 'A' | 'B'
@@ -73,6 +75,7 @@ export interface SavedWorkout {
   restSeconds: number
   week: number
   skipped?: number
+  superset?: SupersetPair | null
   curl37ExerciseId?: string
   freeStyle?: import('./lib/freeWorkout').FreeStyle
   freeSteps?: import('./lib/freeWorkout').FreeStep[]

@@ -1,3 +1,4 @@
+import { supersetTurn } from '../lib/supersets'
 import type { StrengthApproach } from '../lib/strengthApproach'
 import { useEffect, useRef, useState } from 'react'
 import { useRest } from '../rest'
@@ -55,9 +56,23 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', flushUnsaved)
 }
 
+export interface SupersetControl {
+  side: 'first' | 'second'
+  otherName: string
+  otherSets: number
+  otherDone: number
+  restSeconds: number
+  onPartner: () => void
+  onSeparate: () => void
+  blocked?: boolean
+  error?: string
+}
+
 interface Props {
   practice?: boolean
   practiceRows?: Map<string, SetRow[]>
+  superset?: SupersetControl
+  onWorkingCount?: (count: number) => void
   exercise: Exercise
   sessionId: string
   curl37Active?: boolean
@@ -84,7 +99,7 @@ interface Props {
 }
 
 
-export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started, practice = false, practiceRows }: Props) {
+export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started, practice = false, practiceRows, superset, onWorkingCount }: Props) {
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [mode, setMode] = useState<'normal'|'3/7'>('normal')
   const [activating,setActivating] = useState(false)
@@ -123,7 +138,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const canAdjustEquipment = !timed && /banco|m[aá]quina|polea|smith|prensa/i.test(exercise.equipment ?? '')
   const [noteType, setNoteType] = useState('otra')
   const [noteTypeAvailable, setNoteTypeAvailable] = useState<boolean | null>(null)
-  const { start: startTimer } = useRest()
+  const { start: startTimer, clear: clearRest } = useRest()
   const [needRir, setNeedRir] = useState<string | null>(null)
   const setsRef = useRef<SetRow[] | null>(null)
   const [pending, setPending] = useState(0)
@@ -152,7 +167,26 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     setsRef.current = sets
   }, [sets])
 
-  const startRest = () => startTimer(restSeconds)
+  function turnFor(rows: SetRow[] | null) {
+    if (!superset || superset.blocked || !rows) return
+    const here = rows.filter(r=>r.done && !r.is_warmup).length
+    return superset.side==='first' ? supersetTurn(rx.sets,superset.otherSets,here,superset.otherDone)
+      : supersetTurn(superset.otherSets,rx.sets,superset.otherDone,here)
+  }
+  const pairedTurn = turnFor(sets)
+  const partnerIsNext = !!pairedTurn && pairedTurn.side !== superset?.side
+  const pairedRow = pairedTurn ? sets?.find(row=>!row.done && !row.is_warmup)?.id : undefined
+  function saveWorkingSet(row: SetRow) {
+    const current = setsRef.current?.find(r=>r.id===row.id)
+    if (!current) return
+    const turn = turnFor(setsRef.current)
+    if (!current.done && turn && (turn.side !== superset?.side || setsRef.current?.find(r=>!r.done && !r.is_warmup)?.id !== current.id)) return
+    patch(current.id,{done:!current.done},true)
+    onWorkingCount?.(setsRef.current?.filter(r=>r.done && !r.is_warmup).length ?? 0)
+    if (current.done) return
+    if (superset && turn?.side === 'first') clearRest()
+    else startTimer(superset && turn?.side === 'second' ? superset.restSeconds : restSeconds)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -298,8 +332,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     if (timed) {
       if (!row.done && (!Number.isInteger(row.reps) || Number(row.reps) <= 0)) { setMethodError('Indica los segundos que hiciste.'); return }
       setMethodError('')
-      patch(row.id, {done:!row.done}, true)
-      if (!row.done) startRest()
+      saveWorkingSet(row)
       return
     }
     if (!row.done && row.rir == null) {
@@ -307,8 +340,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       return
     }
     setNeedRir(null)
-    patch(row.id, { done: !row.done }, true)
-    if (!row.done) startRest()
+    saveWorkingSet(row)
   }
 
   async function addSet() {
@@ -558,7 +590,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         </section>
       )}
 
-      {onCurl37Started && exercise.name===CURL37_EXERCISE && (curl37Active || curl37Eligible(exercise.name,remainingMinutes,!!sets?.length,!!sets?.some(r=>r.done))) && (
+      {!superset && onCurl37Started && exercise.name===CURL37_EXERCISE && (curl37Active || curl37Eligible(exercise.name,remainingMinutes,!!sets?.length,!!sets?.some(r=>r.done))) && (
         <section className="card">
           <h3>Método de trabajo</h3>
           {!curl37Active && <div className="subtabs" aria-label="Método de trabajo">
@@ -572,6 +604,12 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       )}
       {methodError&&<p className="err" role="alert">{methodError}</p>}
       <section className="card">
+        {superset && <div className="superset-option exercise-superset">
+          <strong>Superserie {superset.side === 'first' ? 'A' : 'B'}{pairedTurn ? ` · Ronda ${pairedTurn.round}/${pairedTurn.rounds}` : ''}</strong>
+          <small>{superset.blocked ? 'Bloque en pausa: uno de los dos ejercicios no está disponible o te incomodó.' : partnerIsNext ? `Sigue con ${superset.otherName}.` : pairedTurn ? `Alterna con ${superset.otherName}. Descanso después de B.` : 'Sin rondas emparejadas pendientes. Las series que sobren van por separado.'}</small>
+          <button type="button" className="link" onClick={superset.onSeparate}>Hacer por separado</button>
+          {superset.error && <p className="err" role="alert">{superset.error}</p>}
+        </div>}
         <h3>Registro {!timed && <span className="muted">({LOAD_LABEL[exercise.load_type]})</span>}</h3>
         <div className={'set head' + (timed ? ' timed' : '')}><span>#</span><span>{timed ? 'Segundos' : 'Reps'}</span>{!timed && <><span>Carga</span><span>RIR</span></>}<span /></div>
         <fieldset disabled={activating} style={{border:0,padding:0,margin:0,minWidth:0}}>
@@ -584,12 +622,12 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
               <option value="">RIR</option>
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 3 ? '3+' : n}</option>)}
             </select></>}
-            <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id)} onClick={() => toggleDone(r)} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:'Serie hecha'}>✓</button>
+            <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id) || (!r.done && !!pairedTurn && (partnerIsNext || r.id!==pairedRow))} onClick={() => toggleDone(r)} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:'Serie hecha'}>✓</button>
           </div>
         ))}
         </fieldset>
         {needRir && <p className="err">Indica el RIR (repeticiones que te quedaban) antes de marcar la serie.</p>}
-        {!curl37Active && <div className="row">
+        {!curl37Active && !superset && <div className="row">
           <button disabled={activating} onClick={addSet}>+ Serie</button>
           {sets && sets.length > 0 && !sets[sets.length - 1].done && sets.length > 1 && (
             <button className="link" onClick={() => removeSet(sets[sets.length - 1])}>Quitar última</button>
@@ -600,12 +638,13 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       </section>
 
       {allDone && postponed && <div className="card workout-postponed"><span><small>Pendiente · Serie 1</small><strong>{postponed.name}</strong></span><button type="button" className="workout-resume" onClick={postponed.onResume}>Retomar</button></div>}
-      <button
+      {partnerIsNext && superset && <button type="button" className="primary next" onClick={superset.onPartner}>Ir a {superset.otherName} →</button>}
+      {!pairedTurn && <button
         className={allDone && postponed ? 'link workout-secondary' : allDone ? 'primary next' : 'next'}
         onClick={() => (nextName ? onNext() : onBack())}
       >
         {allDone && postponed ? 'Continuar ›' : nextName ? 'Siguiente: ' + nextName + ' →' : 'Volver a la sesión ✓'}
-      </button>
+      </button>}
       {canAdjustEquipment && <section className="card exercise-note-card">
         <div className="exercise-equipment-header">
           <h3>Ajustes del equipo</h3>

@@ -182,3 +182,9 @@
     border-right-color: var(--border);
   }
 }
+
+.superset-option { display: grid; gap: .35rem; padding: .7rem .85rem; margin: .55rem 0; border: 1px solid currentColor; border-radius: .75rem; }
+.superset-option label { display: flex; align-items: center; gap: .5rem; font-weight: 650; }
+.superset-option label input { width: auto; margin: 0; }
+.superset-option small { line-height: 1.4; opacity: .8; }
+.exercise-superset button { justify-self: start; }

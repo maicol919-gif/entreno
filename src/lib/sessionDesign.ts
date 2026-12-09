@@ -71,7 +71,7 @@ export function amendWorkout(plan: SavedWorkout, itemId: string, alternative: Ex
   if (!item || !Number.isInteger(performed) || performed<0 || performed>=item.sets || (alternative && (!availableForWorkout(alternative) || plan.items.some(x=>x.exercise_id===alternative.id)))) return null
   const rest=item.sets-performed
   const after = alternative ? [{...item,id:item.id+(performed?'-replacement':''),exercise_id:alternative.id,sets:rest,rep_min:alternative.rep_min,rep_max:alternative.rep_max}] : []
-  return {...plan, items:plan.items.flatMap(x=>x.id!==itemId?[x]:[...(performed?[{...x,sets:performed}]:[]),...after])}
+  return {...plan, ...(plan.superset && [plan.superset.firstId, plan.superset.secondId].includes(itemId) ? {superset:null} : {}), items:plan.items.flatMap(x=>x.id!==itemId?[x]:[...(performed?[{...x,sets:performed}]:[]),...after])}
 }
 
 /** Neighboring muscles to train when the main session has time, not an unrestricted second routine. */

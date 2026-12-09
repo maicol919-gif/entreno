@@ -1,3 +1,7 @@
+## 3.60 · Superseries para sesiones cortas
+
+- Opción de alternar dos accesorios compatibles en rutinas cortas, con descanso después de la pareja. Compatible con «Probar sin guardar»; las series sobrantes mantienen su descanso usual.
+
 ## 3.59
 - Cierre de cardio: esfuerzo y molestia, sin frase al final. Comprobación opcional durante el cardio guiado que la usa para progresar.
 
