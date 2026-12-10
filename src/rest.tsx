@@ -3,12 +3,15 @@ import { createPortal } from 'react-dom'
 import { recoverRestEnd, restRemaining } from './lib/restClock'
 
 const KEY = 'entreno.rest.endsAt'
+const KIND_KEY = 'entreno.rest.kind'
+type RestKind = 'set' | 'side'
 
 interface RestCtx {
   /** segundos restantes (0 = sin descanso activo) */
   remaining: number
   finished: boolean
-  start: (seconds: number) => void
+  kind: RestKind
+  start: (seconds: number, kind?: RestKind) => void
   add: (seconds: number) => void
   clear: () => void
 }
@@ -61,6 +64,10 @@ export function beep() {
 /** El descanso se guarda como hora de fin: no se pierde al cambiar de pantalla, recargar o bloquear el celular. */
 export function RestProvider({ children, practice = false }: { children: ReactNode; practice?: boolean }) {
   const [endsAt, setEndsAt] = useState<number | null>(() => practice ? null : readEnd())
+  const [kind, setKind] = useState<RestKind>(() => {
+    try { return !practice && readEnd() && localStorage.getItem(KIND_KEY) === 'side' ? 'side' : 'set' }
+    catch { return 'set' }
+  })
   const [now, setNow] = useState(() => Date.now())
   const [finished, setFinished] = useState(false)
   const [visible, setVisible] = useState(() => !document.hidden)
@@ -108,13 +115,17 @@ export function RestProvider({ children, practice = false }: { children: ReactNo
     }
   }, [endsAt, remaining, visible, practice])
 
-  const start = useCallback((seconds: number) => {
+  const start = useCallback((seconds: number, nextKind: RestKind = 'set') => {
+    setKind(nextKind)
     const end = Date.now() + seconds * 1000
     alerted.current = false
     setFinished(false)
     setNow(Date.now())
     setEndsAt(end)
-    if (!practice) writeEnd(end)
+    if (!practice) {
+      writeEnd(end)
+      try { localStorage.setItem(KIND_KEY, nextKind) } catch { /* el contador sigue en memoria */ }
+    }
   }, [practice])
 
   const add = useCallback((seconds: number) => {
@@ -133,11 +144,11 @@ export function RestProvider({ children, practice = false }: { children: ReactNo
     if (!practice) writeEnd(null)
   }, [practice])
 
-  return <Ctx.Provider value={{ remaining, finished, start, add, clear }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ remaining, finished, kind, start, add, clear }}>{children}</Ctx.Provider>
 }
 
 export function RestBar() {
-  const { remaining, finished, add, clear } = useRest()
+  const { remaining, finished, kind, add, clear } = useRest()
   if (remaining === 0 && !finished) return null
   const mm = Math.floor(remaining / 60)
   const ss = String(remaining % 60).padStart(2, '0')
@@ -145,12 +156,12 @@ export function RestBar() {
     <div className={`restbar ${finished ? 'done' : ''}`} role="timer" aria-live="off">
       {finished ? (
         <>
-          <div className="restbar-finished"><span>DESCANSO</span><strong>¡Listo para la siguiente serie!</strong></div>
+          <div className="restbar-finished"><span>{kind === 'side' ? 'CAMBIO DE LADO' : 'DESCANSO'}</span><strong>{kind === 'side' ? 'Ya puedes hacer el otro lado' : '¡Listo para la siguiente serie!'}</strong></div>
           <button className="restbar-primary" onClick={clear}>OK</button>
         </>
       ) : (
         <>
-          <div className="restbar-readout"><span>DESCANSO</span><strong className="clock">{mm}:{ss}</strong></div>
+          <div className="restbar-readout"><span>{kind === 'side' ? 'CAMBIO DE LADO' : 'DESCANSO'}</span><strong className="clock">{mm}:{ss}</strong></div>
           <div className="restbar-actions">
             <button onClick={() => add(-30)} aria-label="Restar 30 segundos">−30</button>
             <button onClick={() => add(30)} aria-label="Sumar 30 segundos">+30</button>

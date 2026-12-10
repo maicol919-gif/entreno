@@ -1,3 +1,4 @@
+import { sideChangeSeconds } from '../lib/unilateral'
 import { supersetTurn } from '../lib/supersets'
 import type { StrengthApproach } from '../lib/strengthApproach'
 import { useEffect, useRef, useState } from 'react'
@@ -139,11 +140,26 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [noteType, setNoteType] = useState('otra')
   const [noteTypeAvailable, setNoteTypeAvailable] = useState<boolean | null>(null)
   const { start: startTimer, clear: clearRest } = useRest()
+  const sideSeconds = !curl37Active && !superset ? sideChangeSeconds(exercise.name) : null
+  const sideKey = 'entreno:side:' + sessionId + ':' + exercise.id
+  const [firstSide, setFirstSide] = useState<string | null>(() => {
+    try { return practice ? null : localStorage.getItem(sideKey) }
+    catch { return null }
+  })
+  const firstSideRef = useRef(firstSide)
+  function rememberFirstSide(id: string | null) {
+    firstSideRef.current = id; setFirstSide(id)
+    if (!practice) try {
+      if (id) localStorage.setItem(sideKey, id)
+      else localStorage.removeItem(sideKey)
+    } catch { /* el registro de la sesión sigue disponible */ }
+  }
+  const [feedbackPanel, setFeedbackPanel] = useState<'rating'|'discomfort'|null>(null)
   const [needRir, setNeedRir] = useState<string | null>(null)
   const setsRef = useRef<SetRow[] | null>(null)
   const [pending, setPending] = useState(0)
   const [showGuide, setShowGuide] = useState(false)
-  const [action, setAction] = useState<'menu'|'rating'|'discomfort'|'change'|'discomfort-change'|null>(null)
+  const [action, setAction] = useState<'change'|'discomfort-change'|null>(null)
   useEffect(() => {
     if (!action) return
     function dismiss(e: KeyboardEvent) { if (e.key === 'Escape') setAction(null) }
@@ -185,6 +201,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     onWorkingCount?.(setsRef.current?.filter(r=>r.done && !r.is_warmup).length ?? 0)
     if (current.done) return
     if (superset && turn?.side === 'first') clearRest()
+    else if (sideSeconds != null && !setsRef.current?.some(r=>!r.done && !r.is_warmup)) clearRest()
     else startTimer(superset && turn?.side === 'second' ? superset.restSeconds : restSeconds)
   }
 
@@ -329,9 +346,21 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       return
     }
     if (activating) return
+    const current = setsRef.current?.find(r=>r.id===row.id)
+    if (sideSeconds != null && current && !current.done) {
+      if (setsRef.current?.find(r=>!r.done && !r.is_warmup)?.id !== row.id) return
+      if (firstSideRef.current !== row.id) {
+        if (timed && (!Number.isInteger(current.reps) || Number(current.reps) <= 0)) { setMethodError('Indica los segundos que hiciste.'); return }
+        setMethodError('')
+        rememberFirstSide(row.id)
+        startTimer(sideSeconds, 'side')
+        return
+      }
+    }
     if (timed) {
       if (!row.done && (!Number.isInteger(row.reps) || Number(row.reps) <= 0)) { setMethodError('Indica los segundos que hiciste.'); return }
       setMethodError('')
+      if (sideSeconds != null && firstSideRef.current === row.id) rememberFirstSide(null)
       saveWorkingSet(row)
       return
     }
@@ -340,6 +369,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       return
     }
     setNeedRir(null)
+    if (sideSeconds != null && firstSideRef.current === row.id) rememberFirstSide(null)
     saveWorkingSet(row)
   }
 
@@ -391,7 +421,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     if (ok) {
       if (kind === 'rating') setRating(value as number | null)
       else setDiscomfortReason(value as string | null)
-      setAction(null)
+      setFeedbackPanel(null)
     } else setFeedbackError('No se pudo guardar. Inténtalo otra vez.')
     setFeedbackSaving(false)
   }
@@ -480,13 +510,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       {remainingMinutes != null && <span className="workout-time-left">{durationIsTarget ? (remainingMinutes > 0 ? `${remainingMinutes} min hasta el objetivo` : 'Tiempo objetivo alcanzado') : `${remainingMinutes} min restantes`}</span>}
       <div className="exercise-title-actions"><h2>{exercise.name}</h2>
         <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>
-        <div className="exercise-menu-anchor">
-          <button type="button" className="exercise-icon" aria-label="Opciones del ejercicio" title="Opciones" aria-expanded={action === 'menu'} onClick={()=>{setAction(action === 'menu' ? null : 'menu');setChangeError('');setFeedbackError('');setChosenAlt(null);setPreview(null)}}>···</button>
-          {action === 'menu' && <><button type="button" className="exercise-menu-dismiss" aria-label="Cerrar opciones" onClick={()=>setAction(null)} /><div className="card exercise-popover" aria-label="Opciones del ejercicio">
-            <button type="button" onClick={()=>setAction('rating')}><span aria-hidden="true">{rating ? '★' : '☆'}</span> Valorar</button>
-            <button type="button" onClick={()=>setAction('discomfort')}><span aria-hidden="true">⚑</span> Me molestó</button>
-          </div></>}
-        </div>
+
       </div>
       <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{rx.sets} × {rx.repMin}–{rx.repMax}{isometricCore(exercise.name) ? ' s' : ` · RIR ${rx.rirTarget}`}</>}</p>
       {pending > 0 && <p className="muted">Por sincronizar: {pending} serie(s) pendientes de guardar.</p>}
@@ -494,28 +518,15 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       {flag && <p className="muted">Este ejercicio te incomodó antes.</p>}
       {showGuide && <GuidePanel key={exercise.id} exercise={exercise}/>}
       {changeError && !action && <p className="err" role="alert">{changeError}</p>}
-      {action && action !== 'menu' && <div className="exercise-sheet-backdrop" onClick={()=>{if(!changing && !feedbackSaving) setAction(null)}}>
-        <section className="card exercise-action-sheet" role="dialog" aria-modal="true" aria-label={action==='discomfort'?'Me molestó':action==='rating'?'Valorar ejercicio':'Opciones del ejercicio'} onClick={e=>e.stopPropagation()}>
-          <button type="button" className="exercise-icon sheet-close" onClick={()=>setAction(null)} disabled={changing || feedbackSaving} aria-label="Cerrar">×</button>
-          {action==='rating' ? <>
-            <h3>¿Qué tal el ejercicio?</h3>
-            <div className="exercise-stars" aria-label="Valorar ejercicio">{[1,2,3,4,5].map(n=><button type="button" key={n} aria-label={n===1?'1 estrella':n+' estrellas'} aria-pressed={rating===n} disabled={feedbackSaving || !sets} onClick={()=>void saveFeedback('rating',n)}>{rating!=null && n<=rating?'★':'☆'}</button>)}</div>
-            {rating != null && <button className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('rating',null)}>Quitar valoración</button>}
-            {feedbackError && <p className="err" role="alert">{feedbackError}</p>}
-          </> : action==='discomfort' ? <>
-            <h3>¿Qué te molestó?</h3>
-            <div className="exercise-feedback-choices">{[['posicion','Posición'],['agarre','Agarre'],['equipo','Equipo'],['otra','Otro']].map(([value,label])=><button type="button" key={value} aria-pressed={discomfortReason===value} disabled={feedbackSaving || !sets} onClick={()=>void saveFeedback('discomfort',value)}>{label}</button>)}</div>
-            {discomfortReason && <button className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('discomfort',null)}>Quitar marca</button>}
-            <button type="button" className="link" disabled={feedbackSaving || !sets} onClick={()=>setAction('discomfort-change')}>Ver alternativas</button>
-            {feedbackError && <p className="err" role="alert">{feedbackError}</p>}
-          </> : <>
+      {action && <div className="exercise-sheet-backdrop" onClick={()=>{if(!changing) setAction(null)}}>
+        <section className="card exercise-action-sheet" role="dialog" aria-modal="true" aria-label="Cambiar ejercicio" onClick={e=>e.stopPropagation()}>
+          <button type="button" className="exercise-icon sheet-close" onClick={()=>setAction(null)} disabled={changing} aria-label="Cerrar">×</button>
             <h3>{action==='change'?'Cambiar ejercicio':'Alternativas'}</h3>
             {!replacementOptions.length&&<p className="muted">No hay una alternativa disponible que no repita el plan.</p>}
             {replacementOptions.map(a=><div className="choice-row" key={a.id}><button className="choice" disabled={changing} aria-pressed={chosenAlt===a.id} onClick={()=>setChosenAlt(a.id)}><strong>{a.name}</strong> <span className="muted">{a.equipment}</span></button><button type="button" className="exercise-icon" aria-label={'Guía de '+a.name} title="Cómo hacerlo" onClick={()=>setPreview(preview?.id===a.id?null:a)}>▷</button>{preview?.id===a.id&&<GuidePanel key={a.id} exercise={a}/>}</div>)}
             {selectedReplacement&&<button type="button" className="primary" disabled={changing} onClick={()=>void doReplace(selectedReplacement.id,action==='discomfort-change')}>Usar {selectedReplacement.name}</button>}
             {action==='discomfort-change'&&<button className="link" disabled={changing} onClick={()=>void doReplace(null,true)}>Omitir lo que falta</button>}
             {changeError&&<p className="err" role="alert">{changeError}</p>}
-          </>}
         </section>
       </div>}
       <section className="card exercise-context-card history-context">
@@ -611,7 +622,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {superset.error && <p className="err" role="alert">{superset.error}</p>}
         </div>}
         <h3>Registro {!timed && <span className="muted">({LOAD_LABEL[exercise.load_type]})</span>}</h3>
-        <div className={'set head' + (timed ? ' timed' : '')}><span>#</span><span>{timed ? 'Segundos' : 'Reps'}</span>{!timed && <><span>Carga</span><span>RIR</span></>}<span /></div>
+        {sideSeconds != null && <p className="exercise-side-guide"><strong>Cambio de lado: {sideSeconds} s.</strong> Haz las {timed ? 'indicaciones de tiempo' : 'repeticiones indicadas'} por lado. Al completar ambos empieza el descanso entre series ({Math.floor(restSeconds / 60)}:{String(restSeconds % 60).padStart(2, '0')}).</p>}
+        <div className={'set head' + (timed ? ' timed' : '')}><span>#</span><span>{timed ? 'Segundos' : 'Reps'}{sideSeconds != null ? '/lado' : ''}</span>{!timed && <><span>Carga</span><span>RIR</span></>}<span /></div>
         <fieldset disabled={activating} style={{border:0,padding:0,margin:0,minWidth:0}}>
         {(sets ?? []).map((r) => (
           <div className={`set ${r.done ? 'done' : ''}${timed ? ' timed' : ''}`} key={r.id}>
@@ -622,7 +634,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
               <option value="">RIR</option>
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 3 ? '3+' : n}</option>)}
             </select></>}
-            <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id) || (!r.done && !!pairedTurn && (partnerIsNext || r.id!==pairedRow))} onClick={() => toggleDone(r)} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:'Serie hecha'}>✓</button>
+            <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id) || (!r.done && !!pairedTurn && (partnerIsNext || r.id!==pairedRow)) || (sideSeconds != null && !r.done && sets?.find(x=>!x.done && !x.is_warmup)?.id!==r.id)} onClick={() => toggleDone(r)} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:sideSeconds != null && !r.done ? (firstSide===r.id ? 'Segundo lado hecho' : 'Primer lado hecho') : 'Serie hecha'}>{sideSeconds != null && !r.done ? (firstSide===r.id ? '2/2' : '1/2') : '✓'}</button>
+            {sideSeconds != null && !r.done && sets?.find(x=>!x.done && !x.is_warmup)?.id === r.id && <span className="exercise-side-stage">{firstSide === r.id ? 'Ahora completa el otro lado' : 'Marca cuando termines el primer lado'}</span>}
           </div>
         ))}
         </fieldset>
@@ -635,6 +648,24 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         </div>}
         {!curl37Active && !activating && sets?.length !== undefined && !sets.some(r=>r.done) && <button type="button" className="link workout-secondary" onClick={()=>{setChangeError('');setPreview(null);setChosenAlt(null);setAction('change')}}>Cambiar</button>}
         {!curl37Active && !activating && onDefer && canDefer(sets != null,sets?.filter(r=>r.done).length ?? 0,true) && <button type="button" className="link workout-secondary" onClick={onDefer}>◷ Más tarde</button>}
+      </section>
+
+      <section className="exercise-feedback-inline" aria-label="Tu opinión del ejercicio">
+        <div className="exercise-feedback-buttons">
+          <button type="button" disabled={!sets || feedbackSaving} aria-expanded={feedbackPanel==='rating'} onClick={()=>{setFeedbackError('');setFeedbackPanel(feedbackPanel==='rating'?null:'rating')}}>{rating == null ? '☆ Valorar' : `★ ${rating}/5`}</button>
+          <button type="button" disabled={!sets || feedbackSaving} aria-expanded={feedbackPanel==='discomfort'} onClick={()=>{setFeedbackError('');setFeedbackPanel(feedbackPanel==='discomfort'?null:'discomfort')}}>{discomfortReason ? '⚑ Molestia anotada' : '⚐ Me molestó'}</button>
+        </div>
+        {feedbackPanel === 'rating' && <div className="exercise-feedback-detail">
+          <div className="exercise-stars" role="group" aria-label="Valorar ejercicio">{[1,2,3,4,5].map(n=><button type="button" key={n} aria-label={n===1?'1 estrella':n+' estrellas'} aria-pressed={rating===n} disabled={feedbackSaving} onClick={()=>void saveFeedback('rating',n)}>{rating!=null && n<=rating?'★':'☆'}</button>)}</div>
+          {rating != null && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('rating',null)}>Quitar valoración</button>}
+        </div>}
+        {feedbackPanel === 'discomfort' && <div className="exercise-feedback-detail">
+          <p>¿Qué te molestó?</p>
+          <div className="exercise-feedback-choices">{[['posicion','Posición'],['agarre','Agarre'],['equipo','Equipo'],['otra','Otro']].map(([value,label])=><button type="button" key={value} aria-pressed={discomfortReason===value} disabled={feedbackSaving} onClick={()=>void saveFeedback('discomfort',value)}>{label}</button>)}</div>
+          {discomfortReason && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('discomfort',null)}>Quitar marca</button>}
+          {!practice && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>{setChosenAlt(null);setPreview(null);setChangeError('');setFeedbackPanel(null);setAction('discomfort-change')}}>Ver alternativas</button>}
+        </div>}
+        {feedbackError && <p className="err" role="alert">{feedbackError}</p>}
       </section>
 
       {allDone && postponed && <div className="card workout-postponed"><span><small>Pendiente · Serie 1</small><strong>{postponed.name}</strong></span><button type="button" className="workout-resume" onClick={postponed.onResume}>Retomar</button></div>}

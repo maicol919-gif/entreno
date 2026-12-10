@@ -1,3 +1,8 @@
+## 3.61 · Valoración y cambio de lado
+
+- Valoración y molestias debajo del registro, sin pasar por el menú.
+- En ejercicios unilaterales compatibles, aviso al cambiar de lado y descanso de serie tras completar ambos. Una sola serie en el historial.
+
 ## 3.60 · Superseries para sesiones cortas
 
 - Opción de alternar dos accesorios compatibles en rutinas cortas, con descanso después de la pareja. Compatible con «Probar sin guardar»; las series sobrantes mantienen su descanso usual.
