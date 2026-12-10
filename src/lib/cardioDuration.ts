@@ -23,3 +23,14 @@ export function guidedMinutes(chosen: number | null, planned?: number, legacyLim
   const preferred = chosen ?? planned ?? null
   return legacyLimit == null ? preferred : Math.min(preferred ?? legacyLimit, legacyLimit)
 }
+
+export const CARDIO_SHORT_DURATIONS = [10, 15, 20] as const
+
+/** Keep the standard choice when possible; otherwise start on the longest preset that fits. */
+export function preferredCardioOption<T>(options: readonly { value: T; minutes: number }[], preferred: T, budget: number | null): T {
+  if (budget == null) return preferred
+  const fitting = options.filter(option => option.minutes <= budget)
+  return fitting.find(option => option.value === preferred)?.value ?? fitting.reduce<(typeof options)[number] | undefined>(
+    (best, option) => !best || option.minutes > best.minutes ? option : best, undefined,
+  )?.value ?? preferred
+}

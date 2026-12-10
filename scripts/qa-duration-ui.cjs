@@ -113,6 +113,37 @@ async function main(){
    await trial.getByRole('button',{name:'Cardio',exact:true}).click();
    await p.getByRole('button',{name:/Resistencia para fútbol/}).click();
    await p.getByRole('button',{name:/Cargadas/i}).click();
+   const previewSeconds=async()=> (await p.locator('ol.seglist .dur').allTextContents()).map(s=>s.split(':').reduce((n,x)=>n*60+Number(x),0)).reduce((a,b)=>a+b,0);
+   for (const duration of [10,15,20]) {
+     await button(duration+' min').click();
+     assert.equal(await previewSeconds(),duration*60);
+   }
+   await button('← Opciones de cardio').click();
+   await p.getByRole('button',{name:/Mi caminata inclinada/}).click();
+   for (const duration of [10,15,20]) {
+     await button(duration+' min').click();
+     assert.equal(await previewSeconds(),duration*60);
+   }
+   await button('10 min').click();
+   await button('Empezar caminata').click();
+   assert.match(await p.getByText('Cardio total:',{exact:false}).innerText(),/de 10:00$/);
+   await button('Terminar antes').click();
+   await button('Volver a la prueba').click();
+   await trial.getByRole('button',{name:'Cardio',exact:true}).click();
+   await p.getByRole('button',{name:/Intervalos 4×4 en cinta/}).click();
+   await button('Normales').click();
+   for (const [duration, label] of [[10,'10 min · 2×2'],[15,'15 min · 3×2'],[20,'20 min · 3×3'],[38,'4×4 Completo · 38 min']]) {
+     await button(label).click();
+     assert.equal(await previewSeconds(),duration*60);
+   }
+   await button('10 min · 2×2').click();
+   await button('Empezar intervalos').click();
+   assert.match(await p.getByText('Cardio total:',{exact:false}).innerText(),/de 10:00$/);
+   await button('Terminar antes').click();
+   await button('Volver a la prueba').click();
+   await trial.getByRole('button',{name:'Cardio',exact:true}).click();
+   await p.getByRole('button',{name:/Resistencia para fútbol/}).click();
+   await p.getByRole('button',{name:/Cargadas/i}).click();
    await button('Empezar cardio').click();
    await button('Saltar tramo').click();
    await button('Terminar antes').click();

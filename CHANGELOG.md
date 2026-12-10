@@ -1,3 +1,9 @@
+## 3.62 · Cardio de 10, 15 o 20 minutos
+
+- Duraciones cortas visibles en resistencia, caminata, intervalos y registro de otra máquina.
+- Los intervalos breves son variantes independientes; el 4×4 completo sigue siendo de 38 min.
+- Cuesta corta sin correr; el reloj utiliza exactamente los tramos de la vista previa.
+
 ## 3.61 · Valoración y cambio de lado
 
 - Valoración y molestias debajo del registro, sin pasar por el menú.

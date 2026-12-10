@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
+import { CARDIO_SHORT_DURATIONS } from '../lib/cardioDuration'
 import { supabase } from '../lib/supabase'
 import { EFFORT_LEVELS, SEVERITY_LABEL, SPEECH_PHRASE, type Severity } from '../lib/treadmill'
 
 type Speech = 'entera' | 'dos' | 'mitad'
 
 const MACHINES = ['Bicicleta', 'Elíptica', 'Otra máquina']
-const MINUTE_OPTIONS = [10, 15, 20, 25, 30]
+const MINUTE_OPTIONS = [...CARDIO_SHORT_DURATIONS, 25, 30]
 
 interface Props {
   sessionId: string
@@ -79,8 +80,8 @@ export default function OtherMachine({ sessionId, sessionDate, onBack, onSaved, 
         </div>
         <h3>¿Cuántos minutos?</h3>
         <div className="levels">
-          {MINUTE_OPTIONS.filter(m=>maxMinutes==null || m<=maxMinutes).map((m) => (
-            <button key={m} className={`levelchip ${minutes === m ? 'on' : ''}`} onClick={() => setMinutes(m)}>
+          {MINUTE_OPTIONS.map((m) => (
+            <button key={m} className={`levelchip ${minutes === m ? 'on' : ''}`} aria-pressed={minutes === m} disabled={maxMinutes != null && m > maxMinutes} onClick={() => setMinutes(m)}>
               <strong>{m} min</strong>
             </button>
           ))}
