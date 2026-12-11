@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { equipmentKey } from '../lib/exerciseRecord'
-import { adjustmentLimit, equipmentPresetsKey, putEquipmentPreset, readEquipmentPresets, stationKey, stationLimit } from '../lib/equipmentPresets'
+import { adjustmentLimit, equipmentPresetsKey, readEquipmentPresets, saveEquipmentPreset, stationKey, stationLimit, type EquipmentPreset } from '../lib/equipmentPresets'
 
 function readSaved(key: string, practice: boolean) {
   if (practice) return null
@@ -8,70 +8,66 @@ function readSaved(key: string, practice: boolean) {
 }
 
 export default function EquipmentSettings({ exerciseId, practice }: { exerciseId: string; practice: boolean }) {
+  const headingId = useId()
   const storageKey = equipmentPresetsKey(exerciseId)
   const [presets, setPresets] = useState(() => readEquipmentPresets(readSaved(storageKey, practice)))
-  const [selected, select] = useState(() => presets.length === 1 ? stationKey(presets[0].station) : '')
   const [legacy] = useState(() => readSaved(equipmentKey(exerciseId), practice)?.trim() ?? '')
-  const [mode, setMode] = useState<'new' | 'edit' | null>(null)
-  const [station, setStation] = useState('')
-  const [adjustment, setAdjustment] = useState('')
+  const [editing, setEditing] = useState<{ original: string | null; station: string; adjustment: string } | null>(null)
   const [error, setError] = useState('')
-  const current = presets.find(p => stationKey(p.station) === selected)
+  const [notice, setNotice] = useState('')
 
-  function open(nextMode: 'new' | 'edit', adjustmentFromOld = '') {
-    setStation(nextMode === 'edit' ? current?.station ?? '' : '')
-    setAdjustment(nextMode === 'edit' ? current?.adjustment ?? '' : adjustmentFromOld.slice(0, adjustmentLimit))
+  function open(preset?: EquipmentPreset, oldAdjustment = '') {
+    setEditing({ original: preset ? stationKey(preset.station) : null, station: preset?.station ?? '', adjustment: preset?.adjustment ?? oldAdjustment.slice(0, adjustmentLimit) })
     setError('')
-    setMode(nextMode)
+    setNotice('')
   }
 
   function save(event: FormEvent) {
     event.preventDefault()
-    const key = stationKey(station)
-    if (!key || !adjustment.trim()) {
-      setError('Indica la máquina y el ajuste.')
+    if (!editing) return
+    const next = saveEquipmentPreset(presets, editing.original, editing.station, editing.adjustment)
+    if ('error' in next) {
+      setError(next.error)
       return
     }
-    if (mode === 'new' && presets.some(p => stationKey(p.station) === key)) {
-      setError('Ese equipo ya existe. Selecciónalo y toca Editar para cambiar su ajuste.')
-      return
-    }
-    const next = putEquipmentPreset(presets, station, adjustment)
     try {
-      if (!practice) localStorage.setItem(storageKey, JSON.stringify(next))
-      setPresets(next)
-      select(key)
-      setMode(null)
+      if (!practice) localStorage.setItem(storageKey, JSON.stringify(next.presets))
+      setPresets(next.presets)
+      setEditing(null)
       setError('')
+      setNotice(practice ? 'Ajuste actualizado en modo prueba.' : 'Ajuste guardado.')
     } catch {
       setError('No se pudo guardar el ajuste en este dispositivo.')
     }
   }
 
-  return <section className="card exercise-note-card equipment-settings" aria-label="Ajustes del equipo">
+  return <section className="card exercise-note-card equipment-settings" aria-labelledby={headingId}>
     <div className="exercise-equipment-header">
-      <h3>Ajustes del equipo</h3>
-      {!mode && <button type="button" className="link" onClick={() => open('new')}>Añadir equipo</button>}
+      <h3 id={headingId}>Ajustes de máquina</h3>
+      {!editing && presets.length > 0 && <button type="button" className="link" onClick={() => open()}>+ Otra máquina</button>}
     </div>
-    {mode ? <form onSubmit={save}>
-      {mode === 'new' ? <label>Nombre de la máquina
-        <input maxLength={stationLimit} value={station} onChange={e => setStation(e.target.value)} placeholder="Ej.: prensa Matrix" required />
-      </label> : <p><strong>{current?.station}</strong></p>}
-      <label>Posición o ajuste
-        <input maxLength={adjustmentLimit} value={adjustment} onChange={e => setAdjustment(e.target.value)} placeholder="Ej.: asiento 4, respaldo 2" required />
+    {editing ? <form onSubmit={save} aria-label={editing.original === null ? 'Nueva máquina' : 'Editar máquina'}>
+      <label>Nombre de la máquina
+        <input maxLength={stationLimit} value={editing.station} onChange={e => { setEditing({ ...editing, station: e.target.value }); setError('') }} placeholder="Ej.: Prensa Matrix (Darko)" required />
+      </label>
+      <label>Tu ajuste
+        <input maxLength={adjustmentLimit} value={editing.adjustment} onChange={e => { setEditing({ ...editing, adjustment: e.target.value }); setError('') }} placeholder="Ej.: Asiento 4, respaldo 2" required />
       </label>
       {error && <p className="err" role="alert">{error}</p>}
-      <div className="row"><button type="submit">Guardar ajuste</button><button type="button" className="link" onClick={() => setMode(null)}>Cancelar</button></div>
+      <div className="row"><button type="submit">Guardar</button><button type="button" className="link" onClick={() => { setEditing(null); setError('') }}>Cancelar</button></div>
     </form> : <>
-      {presets.length > 1 ? <label>Equipo que estás usando
-        <select value={selected} onChange={e => select(e.target.value)}>
-          <option value="">Elige el equipo</option>
-          {presets.map(p => <option key={stationKey(p.station)} value={stationKey(p.station)}>{p.station}</option>)}
-        </select>
-      </label> : current ? <p className="muted">{current.station}</p> : <p className="muted">Guarda la posición del banco, asiento o polea.</p>}
-      {current && <div className="exercise-equipment-header"><p><strong>{current.adjustment}</strong></p><button type="button" className="link" onClick={() => open('edit')}>Editar ajuste</button></div>}
-      {legacy && <details><summary>Ajuste anterior sin equipo asignado</summary><p>{legacy}</p><button type="button" className="link" onClick={() => open('new', legacy)}>Copiar a un equipo</button></details>}
+      {presets.length ? <ul className="equipment-presets">
+        {presets.map(preset => <li key={stationKey(preset.station)}>
+          <div><strong>{preset.station}</strong><p>{preset.adjustment}</p></div>
+          <button type="button" className="link" aria-label={`Editar ${preset.station}`} onClick={() => open(preset)}>Editar</button>
+        </li>)}
+      </ul> : <>
+        <p className="muted">Guarda cómo dejas el asiento, el respaldo o la polea.</p>
+        <button type="button" onClick={() => open()}>Guardar mi primer ajuste</button>
+      </>}
+      {legacy && <details><summary>Ajuste anterior sin máquina</summary><p>{legacy}</p><button type="button" className="link" onClick={() => open(undefined, legacy)}>Usar en una máquina nueva</button></details>}
     </>}
-    <small className="muted">{practice ? 'Modo prueba: no se guarda.' : 'Se guarda en este dispositivo.'}</small>
+    {notice && <small role="status">{notice}</small>}
+    <small className="muted">{practice ? 'Modo prueba: no se guarda.' : 'Guardado solo en este dispositivo.'}</small>
   </section>
 }

@@ -1,3 +1,7 @@
+## 3.68 · Ajustes de máquina
+
+- Los ajustes se ven por máquina, sin desplegable. «Editar» permite corregir el nombre o la posición en el mismo formulario, sin duplicar registros ni sobrescribir otra máquina.
+
 ## 3.67 · Alternativas y cambio de lado
 
 - «Cambiar ejercicio» agrupa nombres equivalentes, conserva equipos realmente distintos y no ofrece duplicados de otros ejercicios del plan. No modifica sesiones guardadas ni historial.

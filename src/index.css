@@ -924,3 +924,10 @@ label { color: #a4b1ad; }
 .equipment-settings .exercise-equipment-header button{min-height:44px}
 .exercise-today-note label{display:block;font-weight:750;font-size:.96rem}
 .exercise-today-note textarea{display:block;width:100%;min-height:65px}
+
+.equipment-presets{list-style:none;padding:0;margin:.15rem 0 .45rem;display:grid;gap:.45rem}
+.equipment-presets li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.4rem;border:1px solid var(--line);border-radius:10px;padding:.3rem .6rem}
+.equipment-presets li p{margin:.15rem 0;color:var(--muted);font-size:.875rem}
+.equipment-settings button{min-height:44px}
+.equipment-settings form input{font-size:16px}
+.equipment-settings details{margin-top:.5rem}
