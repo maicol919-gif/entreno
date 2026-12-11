@@ -3,7 +3,7 @@ import type {Exercise,RoutineItem,SavedWorkout} from '../types'
 import { GOBLET_SQUAT_NAME } from './exerciseNames'
 import { GUIDES } from '../data/guides'
 import { getAnimatedGuide } from '../data/animatedGuides'
-import { amendWorkout,corePattern,sessionOptions,variedCore } from './sessionDesign'
+import { amendWorkout,corePattern,durationSlots,sessionOptions,uniqueExerciseVariants,variedCore } from './sessionDesign'
 import { fullVariant,knownVariantCandidates } from './fullRotation'
 import { wholeWorkout } from './workoutFlow'
 import { DEFAULT_CONFIG,guidedSegments,totalSeconds } from './treadmill'
@@ -124,4 +124,38 @@ describe('sesiones libres',()=>{
 it('does not offer another Pallof as a genuinely different replacement',()=>{
   const pause = ex('Pallof press con pausa')
   expect(sessionOptions(pallof,[pallof,pause,plank,crunch],[row(pallof),row(crunch)]).map(e=>e.id)).toEqual([plank.id])
+})
+
+
+describe('variantes casi iguales en planes nuevos', () => {
+  const standing = ex('Curl martillo alterno de pie','Bíceps')
+  const seated = {...ex('Curl martillo sentado','Bíceps'), preference:1}
+  const neutral = ex('Curl de bíceps sentado mancuernas','Bíceps')
+  const preacher = ex('Curl predicador con barra Z','Bíceps')
+  const vertical = ex('Jalón al pecho','Espalda')
+  const cable = ex('Remo unilateral banco en polea','Espalda')
+  const machine = ex('Remo unilateral máquina','Espalda')
+  const horizontal = ex('Press de pecho máquina horizontal','Pecho')
+  const incline = ex('Press banca inclinado mancuernas','Pecho')
+  const all = [standing,seated,neutral,preacher,vertical,cable,machine,horizontal,incline]
+  it.each(['A','B'] as const)('conserva la variante favorita en %s, sin recuperarla como extra ni mezclar otras mecánicas', variant => {
+    const keep = {...row(seated), sets:2, note:'Mi ajuste'}
+    const base = [row(standing),keep,row(neutral),row(vertical),row(cable),row(machine)]
+    const out = durationSlots(base,base,all,2,variant)
+    expect(out.base.map(x=>x.exercise_id)).toEqual([seated.id,neutral.id,vertical.id,cable.id])
+    expect(out.base[0]).toBe(keep)
+    expect(out.extras.map(x=>x.exercise_id)).not.toContain(standing.id)
+    expect(out.extras.map(x=>x.exercise_id)).not.toContain(machine.id)
+    expect(base).toHaveLength(6)
+  })
+  it('no confunde agarre martillo, curl normal y predicador, ni press plano e inclinado', () => {
+    const rows = [standing,neutral,preacher,horizontal,incline].map(e=>row(e))
+    expect(uniqueExerciseVariants(rows,new Map(all.map(e=>[e.id,e])))).toEqual(rows)
+  })
+  it('cuando no hay preferencia, mantiene la primera variante de la rotación sin modificarla', () => {
+    const first = row(machine), second = row(cable)
+    const byId = new Map(all.map(e=>[e.id,e]))
+    expect(uniqueExerciseVariants([first,second],byId)).toEqual([first])
+    expect(uniqueExerciseVariants([second,first],byId)).toEqual([second])
+  })
 })

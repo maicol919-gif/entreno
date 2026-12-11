@@ -1,3 +1,8 @@
+## 3.66 · Menos ejercicios repetidos
+
+- Las rutinas nuevas evitan proponer dos variantes casi iguales en la misma sesión. Se mantiene la favorita si está entre las candidatas; si no, se respeta la primera de la rotación.
+- No se borran ejercicios del catálogo ni se reescriben sesiones, cambios manuales guardados o historial.
+
 ## 3.65 · Ajustes por máquina, carga y calentamiento
 
 - Guarda ajustes de asiento, banco y polea por máquina y ejercicio, en el dispositivo. Un solo equipo aparece directamente; con varios puedes elegir. Conserva el ajuste anterior sin asignarlo automáticamente.

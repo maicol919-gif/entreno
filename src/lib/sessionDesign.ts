@@ -105,18 +105,52 @@ const movementFamily = (ex: Exercise) => {
   return rule < 0 ? ex.id : `${ex.muscle_primary}:${rule}`
 }
 
+/**
+ * Strong equivalences for the same session, intentionally narrower than movementFamily.
+ * If the catalogue only changes posture, equipment or a minor grip variation, use
+ * the exercise as an alternative, not another automatic slot. Keep distinct stimuli.
+ */
+function nearDuplicateKey(ex: Exercise): string {
+  const name = ex.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  let family: string | undefined
+  if (ex.muscle_primary === 'Bíceps' && /curl.*martillo/.test(name)) family = 'curl-martillo'
+  else if (ex.muscle_primary === 'Bíceps' && /curl/.test(name) && !/martillo|predicador|concentrado|inclinado|inverso/.test(name)) family = 'curl-estandar'
+  else if (ex.muscle_primary === 'Hombros' && /press militar|press.*(?:de hombros|sobre cabeza)/.test(name)) family = 'press-vertical'
+  else if (ex.muscle_primary === 'Hombros' && /elevacion.*lateral/.test(name)) family = 'elevacion-lateral'
+  else if (ex.muscle_primary === 'Hombros' && /elevacion.*posterior/.test(name)) family = 'elevacion-posterior'
+  else if (ex.muscle_primary === 'Espalda' && /remo.*unilateral/.test(name)) family = 'remo-unilateral'
+  else if (ex.muscle_primary === 'Pecho' && /press.*inclinado/.test(name)) family = 'press-inclinado'
+  else if (ex.muscle_primary === 'Cuádriceps' && /sentadilla.*(?:goblet|banco.*mancuerna)/.test(name)) family = 'sentadilla-goblet'
+  const cleaned = name.replace(/\b(?:de pie|sentad[oa]s?|altern[oa]s?|a una mano|a dos manos|unilateral|bilateral)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim()
+  return ex.muscle_primary + '|' + (family ?? (cleaned || ex.id))
+}
+
+export function uniqueExerciseVariants(rows: RoutineItem[], catalog: ReadonlyMap<string, Exercise>) {
+  const selected = new Map<string, RoutineItem>()
+  for (const row of rows) {
+    const exercise = catalog.get(row.exercise_id)
+    const key = exercise ? nearDuplicateKey(exercise) : 'missing:' + row.exercise_id
+    const previous = selected.get(key)
+    const other = previous ? catalog.get(previous.exercise_id) : undefined
+    if (!previous || (exercise && other && preferenceRank(exercise) > preferenceRank(other))) selected.set(key,row)
+  }
+  // Preserve each winning row's original ID, order, prescription and settings.
+  const chosen = new Set(selected.values())
+  return rows.filter(row => chosen.has(row))
+}
+
 /** Normal routine first; ranked catalog additions for longer targets. No fabricated exercises or rest. */
 export function durationSlots(
   rows: RoutineItem[], eligible: RoutineItem[], catalog: Exercise[], weekday: number, variant: 'A' | 'B',
   futureIds: ReadonlySet<string> = new Set(),
 ) {
   const byId = new Map(catalog.map(ex => [ex.id, ex]))
-  const base = [...rows]
+  let base = uniqueExerciseVariants(rows, byId)
   const source = eligible[0] ?? rows[0]
   if (!source) return { base, extras: [], fallback: [] }
   // Last resort only: an older catalog can lack every B variant. Do not prescribe an empty strength block.
   const fallback: string[] = []
-  if (!base.some(item => strengthExercise(byId.get(item.exercise_id)!))) {
+  if (!base.some(item => { const ex = byId.get(item.exercise_id); return !!ex && strengthExercise(ex) })) {
     for (const row of eligible.filter(i => !i.block || i.block === 'A' || i.block === variant)) {
       const ex = byId.get(row.exercise_id)
       if (!ex || !strengthExercise(ex) || !availableForWorkout(ex) || base.some(i => i.exercise_id === ex.id)) continue
@@ -124,6 +158,8 @@ export function durationSlots(
       fallback.push(ex.name)
     }
   }
+  base = uniqueExerciseVariants(base, byId)
+  const sameVariants = new Set(base.flatMap(i => { const ex = byId.get(i.exercise_id); return ex ? [nearDuplicateKey(ex)] : [] }))
   const picked = new Set(base.map(item => item.exercise_id))
   const families = new Set(base.flatMap(i => {
     const ex = byId.get(i.exercise_id)
@@ -137,20 +173,21 @@ export function durationSlots(
   const groups = accessoryGroups[weekday] ?? [...counts.keys()]
   const optional = catalog.filter(ex => availableForWorkout(ex) && strengthExercise(ex) && !picked.has(ex.id)
     && !futureIds.has(ex.id) && groups.includes(ex.muscle_primary)
-    && !families.has(movementFamily(ex)) && !/elevaci[oó]n a ment[oó]n|sentadilla b[uú]lgara|peso muerto/i.test(ex.name))
+    && !families.has(movementFamily(ex)) && !sameVariants.has(nearDuplicateKey(ex)) && !/elevaci[oó]n a ment[oó]n|sentadilla b[uú]lgara|peso muerto/i.test(ex.name))
   const extras: RoutineItem[] = []
   // Rank less represented groups first; cap extensions to keep the workload reasonable.
   while (extras.length < 5) {
-    const next = optional.filter(ex => !picked.has(ex.id) && !families.has(movementFamily(ex)) && (counts.get(ex.muscle_primary) ?? 0) < 3)
+    const next = optional.filter(ex => !picked.has(ex.id) && !families.has(movementFamily(ex)) && !sameVariants.has(nearDuplicateKey(ex)) && (counts.get(ex.muscle_primary) ?? 0) < 3)
       .sort((a,b) => (counts.get(a.muscle_primary) ?? 0) - (counts.get(b.muscle_primary) ?? 0)
         || preferenceRank(b)-preferenceRank(a) || groups.indexOf(a.muscle_primary)-groups.indexOf(b.muscle_primary)
         || (variant === 'A' ? 1 : -1) * a.name.localeCompare(b.name, 'es'))[0]
     if (!next) break
     picked.add(next.id)
     families.add(movementFamily(next))
+    sameVariants.add(nearDuplicateKey(next))
     counts.set(next.muscle_primary, (counts.get(next.muscle_primary) ?? 0) + 1)
     extras.push({ ...source, id:`${source.day_id}-extra-${next.id}`, exercise_id:next.id,
       position:100 + extras.length, sets:2, rep_min:next.rep_min, rep_max:next.rep_max, rir_target:3, start_week:1, block:null, note:null })
   }
-  return { base, extras, fallback }
+  return { base, extras, fallback: fallback.filter(name => base.some(row => byId.get(row.exercise_id)?.name === name)) }
 }
