@@ -29,9 +29,25 @@ export function recentLoad(params: Params, ex: Exercise, today: string, entries:
   const standard = suggest(params)
   if (!last || !standard.targets.length) return standard
   const stale = !isRecentLoad(today, last.date)
-  if (!stale && !discomfort && !flagged(last) && !deload) return standard
   const kg = baseLoad(last.sets, params.repMin, params.loadType)
   if (kg == null) return standard
+  if (!stale && !discomfort && !flagged(last) && !deload) {
+    const next = standard.targets[0].load_kg
+    // Match the existing 10% guard for inferred loads. Allow a large jump
+    // only if the same exercise has already been done at that weight with reserve.
+    if (standard.kind === 'raise' && params.loadType === 'total' && /m[áa]quina|polea/i.test(ex.equipment ?? '')
+      && kg > 0 && next != null && next > kg * 1.10 + 1e-8
+      && !last.sets.some(s => s.load_kg === next && (s.reps ?? 0) >= params.repMin && (s.rir ?? -1) >= params.rirTarget)) {
+      const number = (n: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(n)
+      return {
+        kind: 'repeat' as const,
+        showReason: true,
+        message: `De ${number(kg)} a ${number(next)} kg es un salto grande para este ejercicio. Mantén ${number(kg)} kg; si tu máquina permite un paso más pequeño, puedes anotarlo manualmente.`,
+        targets: Array.from({ length: params.sets }, () => ({ reps: params.repMax, load_kg: kg })),
+      }
+    }
+    return standard
+  }
   const keep = {
     kind: 'repeat' as const,
     referenceOnly: true,

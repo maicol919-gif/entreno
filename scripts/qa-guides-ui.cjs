@@ -88,6 +88,21 @@ async function main(){
    await warmVideo.waitFor({state:'detached'});
    await detail.locator('summary').click();
    await warmVideo.waitFor();
+   // Switching cues tears down the old clip instead of leaving two videos mounted.
+   const second = warm.locator('li details').nth(1);
+   const nextVideo = second.locator('video');
+   const nextMove = await second.locator('..').locator('strong').innerText();
+   await second.locator('summary').click();
+   await nextVideo.waitFor();
+   await warmVideo.waitFor({state:'detached'});
+   assert.equal(await warm.locator('li details[open]').count(),1);
+   assert.equal(await nextVideo.getAttribute('aria-label'),'Demostración: ' + nextMove);
+   await warm.locator('summary').first().click();
+   await nextVideo.waitFor({state:'detached'});
+   // Reopening a collapsed routine never starts a stale guide.
+   await warm.locator('summary').first().click();
+   assert.equal(await warm.locator('li details[open]').count(),0);
+   assert.equal(await warm.locator('video').count(),0);
    await warm.locator('summary').first().click();
    await warmVideo.waitFor({state:'detached'});
    await trial.getByRole('button',{name:'Fuerza',exact:true}).click();
@@ -109,7 +124,7 @@ async function main(){
    assert.deepEqual(writes,[]);
    assert.deepEqual(await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage))),before);
    assert.deepEqual(errors,[]);
-   console.log('PASS: warmup lazy load and close; 3 exercise variants; video loops and no data/storage writes');
+   console.log('PASS: warmup lazy load, one exact guide at a time and reset on close; 3 exercise variants; video loops and no data/storage writes');
  } finally {await br.close()}
 }
 async function verifyLoop(video){

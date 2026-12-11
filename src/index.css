@@ -914,3 +914,13 @@ label { color: #a4b1ad; }
 .history-cardio-form select, .history-cardio-form input { display:block; margin-top: 4px; }
 .history-cardio-form p { margin:0; }
 .history-cardio-form .row { flex-wrap:wrap; }
+
+
+.equipment-settings form,.equipment-settings label{display:grid;gap:.38rem}
+.equipment-settings label{font-size:.83rem;color:var(--muted)}
+.equipment-settings :is(input,select){width:100%;box-sizing:border-box}
+.equipment-settings small{display:block;margin-top:.4rem;font-size:.75rem}
+.equipment-settings summary{cursor:pointer;font-size:.83rem}
+.equipment-settings .exercise-equipment-header button{min-height:44px}
+.exercise-today-note label{display:block;font-weight:750;font-size:.96rem}
+.exercise-today-note textarea{display:block;width:100%;min-height:65px}

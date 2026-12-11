@@ -9,6 +9,7 @@ export interface Suggestion {
   kind: 'new' | 'raise' | 'repeat'
   message: string
   referenceOnly?: boolean
+  showReason?: boolean
   targets: Target[]
 }
 
@@ -86,6 +87,7 @@ export function suggest(p: Params): Suggestion {
     const reps = Math.min(p.repMax, Math.max(1, meanReps + (hasReserve ? 1 : 0)))
     return {
       kind: 'repeat',
+      showReason: true,
       message: 'El ' + when + ' ya probaste ' + fmt(nextHarder) + ' ' + unit + ' (' + series
         + '), pero no alcanzaste el mínimo de repeticiones con la reserva objetivo. Hoy repite '
         + fmt(load) + ' ' + unit + ': apunta a ' + reps + ' reps sin bajar de RIR ' + p.rirTarget + '.',

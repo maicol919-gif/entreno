@@ -64,6 +64,14 @@ async function main(){
    const one=(q.headers().accept??'').includes('application/vnd.pgrst.object');
    return respond(method==='POST'?201:200,one?(result[0]??null):result);
  });
+ await ctx.addInitScript(()=>{
+   let hidden=false;
+   const locks=[];
+   Object.defineProperties(document,{visibilityState:{get:()=>hidden?'hidden':'visible'},hidden:{get:()=>hidden}});
+   Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{const l={released:false,release:async()=>{l.released=true;}};locks.push(l);return l;}}});
+   window.qaVisibility=(value)=>{hidden=value;document.dispatchEvent(new Event('visibilitychange'));};
+   window.qaScreenLocks=()=>locks.map(l=>l.released);
+ });
  const p=await ctx.newPage();p.setDefaultTimeout(7500);const errors=[];p.on('pageerror',e=>errors.push(e.stack??e.message));
  const button=(name) => p.getByRole('button',{name,exact:true});
  try {
@@ -92,6 +100,9 @@ async function main(){
      if (i>0) assert(rows[i].total>rows[i-1].total);
    }
    assert.deepEqual(rows.map(x=>x.warmup),[3,3,5,5,5]);
+   assert.equal(rows[3].total,105,JSON.stringify(rows[3]));
+   assert.equal(rows[3].cardio,23);
+   assert.equal(rows[3].strength,59);
    assert(rows[4].strength>rows[3].strength);
    assert(rows[4].cardio <= 25 && rows[3].cardio <= 25);
    assert.equal(writes.length,0);
@@ -109,6 +120,12 @@ async function main(){
    await trial.locator('.set select').first().selectOption('2');
    await trial.getByRole('button',{name:'Serie hecha'}).first().click();
    await p.getByRole('timer').waitFor();
+   // Simulate a backgrounded tab: the rest timer should honor wall clock when it returns.
+   await p.evaluate(()=>window.qaVisibility(true));
+   await p.clock.fastForward(180000);
+   await p.evaluate(()=>window.qaVisibility(false));
+   await p.getByText('¡Listo para la siguiente serie!',{exact:true}).waitFor();
+
    await button('← Sesión').click();
    assert.match(await trial.locator('button.choice').first().innerText(),/1\//);
    await trial.getByRole('button',{name:'Cardio',exact:true}).click();
@@ -194,8 +211,21 @@ async function main(){
    const preview=(await p.locator('ol.seglist .dur').allTextContents()).map(toSeconds).reduce((a,b)=>a+b,0);
    assert.equal(preview,snap.cardioMinutes*60);
    assert.equal(await button('Del plan · ' + snap.cardioMinutes + ' min').count(),1);
+   const beforeRun=await p.evaluate(()=>window.qaScreenLocks().length);
    await button('Empezar cardio').click();
+   await p.waitForFunction(n=>window.qaScreenLocks().length>n,beforeRun);
+   const cardioLock=(await p.evaluate(()=>window.qaScreenLocks().length))-1;
+   await p.evaluate(()=>window.qaVisibility(true));
+   await p.waitForFunction(i=>window.qaScreenLocks()[i]===true,cardioLock);
+   await p.evaluate(()=>window.qaVisibility(false));
+   await p.waitForFunction(i=>window.qaScreenLocks().length>i+1,cardioLock);
+   const recovered=(await p.evaluate(()=>window.qaScreenLocks().length))-1;
+   await button('Pausar').click();
+   await p.waitForFunction(i=>window.qaScreenLocks()[i]===true,recovered);
+   await button('Reanudar').click();
+   await p.waitForFunction(i=>window.qaScreenLocks().length>i+1,recovered);
    assert.match(await p.locator('.runcard').innerText(),/Tiempo de este tramo/);
+   console.log('PASS foreground recovery: rest timer and cardio screen lock, including pause and resume');
    const full = String(snap.cardioMinutes).padStart(2, '0') + ':00';
    const countdown=p.getByText('Cardio total:', {exact:false});
    assert.match(await countdown.innerText(),new RegExp('de ' + full + '$'));

@@ -46,6 +46,18 @@ describe('recentLoad',()=>{
       expect(x.referenceOnly).toBe(true)
     }
   })
+  it('guards a large automatic machine jump without changing the recorded work',()=>{
+    const prior = past('2026-12-04',20,12,2)
+    const r = recentLoad({...base, last:prior, increment:5},exercise,day,[])
+    expect(weights(r)).toEqual([20,20,20])
+    expect(r.showReason).toBe(true)
+    expect(r.message).toContain('De 20 a 25 kg')
+    expect(prior.sets).toHaveLength(3)
+    expect(weights(recentLoad({...base,last:prior,increment:2},exercise,day,[]))).toEqual([22,22,22])
+    expect(weights(recentLoad({...base,last:prior,increment:5},{...exercise,equipment:'Barra'},day,[]))).toEqual([25,25,25])
+    const demonstrated = {...prior, sets:[...prior.sets,{load_kg:25, reps:8, rir:2,set_number:4}]}
+    expect(weights(recentLoad({...base,last:demonstrated,increment:5},exercise,day,[]))).toEqual([25,25,25])
+  })
   it('fresh history must have all prescribed sets at the top and the RIR actually recorded',()=>{
     const done = past('2026-12-04',35,12,2)
     expect(weights(recentLoad({...base,last:done},exercise,day,[]))).toEqual([37.5,37.5,37.5])

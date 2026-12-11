@@ -1,3 +1,10 @@
+## 3.65 · Ajustes por máquina, carga y calentamiento
+
+- Guarda ajustes de asiento, banco y polea por máquina y ejercicio, en el dispositivo. Un solo equipo aparece directamente; con varios puedes elegir. Conserva el ajuste anterior sin asignarlo automáticamente.
+- «Última vez» conserva pesos, repeticiones y RIR por serie. Se explica cuándo conviene mantener la carga en vez de dar un salto grande en la máquina.
+- «Nota de hoy» más sencilla y una sola guía de calentamiento abierta a la vez.
+- El plan de 105 min no recorta series ni descansos para ajustar excesos pequeños. El cardio vuelve a pedir que la pantalla siga encendida al regresar a la app; no promete alertas con el teléfono bloqueado.
+
 ## 3.64 · Corregir cardio y variar accesorios
 
 - Historial permite corregir el tipo y los minutos de un cardio guardado en una sesión completada. Conserva series, sesión y constancia; no crea otro registro.

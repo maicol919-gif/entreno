@@ -5,29 +5,44 @@ import GuideAnimation from './GuideAnimation'
 
 type Step = GeneralWarmupPlan['steps'][number]
 
-function WarmupStep({ step, active }: { step: Step; active: boolean }) {
-  const [expanded, setExpanded] = useState(false)
+function WarmupStep({ step, open, onToggle }: {
+  step: Step
+  open: boolean
+  onToggle: (isOpen: boolean) => void
+}) {
   const guide = getWarmupGuide(step.id, step.label)
   return <li>
     <strong>{step.label}</strong><span>{step.seconds % 60 === 0 ? step.seconds / 60 + ' min' : step.seconds + ' s'}</span>
-    <details onToggle={event => {
-      if (event.target === event.currentTarget) setExpanded(event.currentTarget.open)
+    <details open={open} onToggle={event => {
+      if (event.target === event.currentTarget) onToggle(event.currentTarget.open)
     }}>
-      <summary>Cómo hacerlo</summary>
+      <summary aria-label={'Cómo hacerlo: ' + step.label}>Cómo hacerlo</summary>
       <p>{step.cue}</p>
-      {active && expanded && guide && <GuideAnimation key={guide.video} guide={guide} />}
+      {open && guide && <GuideAnimation key={guide.video} guide={guide} />}
     </details>
   </li>
 }
 
 export default function WarmupCard({ plan }: { plan: GeneralWarmupPlan }) {
   const [expanded, setExpanded] = useState(false)
+  const [openStep, setOpenStep] = useState<string | null>(null)
   return <section className="card hoy-warmup" aria-label="Calentamiento dinámico">
     <details className="warmup-disclosure" onToggle={event => {
-      if (event.target === event.currentTarget) setExpanded(event.currentTarget.open)
+      if (event.target !== event.currentTarget) return
+      const open = event.currentTarget.open
+      setExpanded(open)
+      if (!open) setOpenStep(null)
     }}>
       <summary>Calentamiento · {plan.minutes} min</summary>
-      <ul>{plan.steps.map(step => <WarmupStep key={step.id} step={step} active={expanded} />)}</ul>
+      <ul>{plan.steps.map(step => <WarmupStep
+        key={step.id}
+        step={step}
+        open={expanded && openStep === step.id}
+        onToggle={open => setOpenStep(current => {
+          if (open && expanded) return step.id
+          return current === step.id ? null : current
+        })}
+      />)}</ul>
       <p className="muted">Ve despacio y usa un rango cómodo. Omite lo que moleste. Si llegas frío, puedes cambiar el primer tramo por una caminata suave.</p>
     </details>
   </section>

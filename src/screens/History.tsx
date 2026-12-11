@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import HistoryCardio from './HistoryCardio'
 import { useData } from '../store'
-import { fmtDate, fmtSets, loadPast } from '../lib/history'
+import { fmtDate, loadPast } from '../lib/history'
+import { previousSetSummary } from '../lib/exerciseRecord'
 import { supabase } from '../lib/supabase'
 import { STYLE } from '../lib/freeWorkout'
 import { isometricCore } from '../lib/sessionDesign'
@@ -77,12 +78,17 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
     return values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length * 10) / 10 : null
   })
   const values = metric === 'load' ? tops : metric === 'reps' ? reps : rir
+  const units = { total:'kg', per_hand:'kg por mano', per_side:'kg por lado', plates_per_side_plus_bar:'kg de discos por lado', assistance:'kg de ayuda', bodyweight:'kg adicionales' } satisfies Record<Exercise['load_type'],string>
+  const formatSummary = (s: PastSession) => previousSetSummary(s.sets,
+    kg => new Intl.NumberFormat('es-ES', {maximumFractionDigits:2}).format(kg)+' '+units[ex.load_type],
+    isometricCore(ex.name))
+
 
   return (
     <div className="screen">
       <button className="link back" onClick={onBack}>← Historial</button>
       <h2>{ex.name}</h2>
-      {past?.[0]&&<section className="card"><h3>Última vez</h3><span className="muted">{fmtDate(past[0].date)}{past[0].method ? ' · Método '+past[0].method : ''}</span><p>{isometricCore(ex.name)?past[0].sets.map(s=>s.reps+' s').join(' · '):fmtSets(past[0].sets)}</p></section>}
+      {past?.[0]&&<section className="card"><h3>Última vez</h3><span className="muted">{fmtDate(past[0].date)}{past[0].method ? ' · Método '+past[0].method : ''}</span><p>{formatSummary(past[0])}</p></section>}
       {error&&<p className="err" role="alert">{error}</p>}
       {past === null && <p>Cargando…</p>}
       {past && past.length === 0 && <p className="muted">Sin sesiones registradas.</p>}
@@ -105,7 +111,7 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
       {past?.slice(1).map((s) => (
         <section key={s.session_id} className="card">
           <p className="muted">{fmtDate(s.date)}{s.method ? ' · Método '+s.method : ''}</p>
-          <p>{isometricCore(ex.name)?s.sets.map(x=>x.reps+' s').join(' · '):fmtSets(s.sets)}</p>
+          <p>{formatSummary(s)}</p>
           {s.note && <p className="note">“{s.note}”</p>}
         </section>
       ))}

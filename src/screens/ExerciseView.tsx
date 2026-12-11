@@ -15,7 +15,8 @@ import { getAnimatedGuide } from '../data/animatedGuides'
 import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
-import { equipmentKey, previousSetSummary } from '../lib/exerciseRecord'
+import { previousSetSummary } from '../lib/exerciseRecord'
+import EquipmentSettings from './EquipmentSettings'
 import { knownVariantCandidates } from '../lib/fullRotation'
 import type { Exercise, PastSession, SetRow } from '../types'
 
@@ -126,15 +127,6 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [discomfortReason, setDiscomfortReason] = useState<string | null>(null)
   const [feedbackSaving, setFeedbackSaving] = useState(false)
   const [feedbackError, setFeedbackError] = useState('')
-  const [equipmentSetting, setEquipmentSetting] = useState('')
-  const [equipmentEditing, setEquipmentEditing] = useState(false)
-  const [equipmentDraft, setEquipmentDraft] = useState('')
-  const [equipmentError, setEquipmentError] = useState('')
-  useEffect(() => {
-    try { setEquipmentSetting(practice ? '' : localStorage.getItem(equipmentKey(exercise.id)) ?? '') }
-    catch { setEquipmentSetting('') }
-    setEquipmentEditing(false); setEquipmentError('')
-  }, [exercise.id, practice])
   const timed = isometricCore(exercise.name)
   const canAdjustEquipment = !timed && /banco|m[aá]quina|polea|smith|prensa/i.test(exercise.equipment ?? '')
   const [noteType, setNoteType] = useState('otra')
@@ -426,18 +418,6 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     setFeedbackSaving(false)
   }
 
-  function storeEquipment(event: React.FormEvent) {
-    event.preventDefault()
-    const value = equipmentDraft.trim()
-    try {
-      if (!practice) {
-        if (value) localStorage.setItem(equipmentKey(exercise.id), value)
-        else localStorage.removeItem(equipmentKey(exercise.id))
-      }
-      setEquipmentSetting(value); setEquipmentEditing(false); setEquipmentError('')
-    } catch { setEquipmentError('No se pudo guardar el ajuste en este dispositivo.') }
-  }
-
   // puntuación media de este ejercicio y, si es nuevo, referencia de un ejercicio parecido
   useEffect(() => {
     let cancelled = false
@@ -580,7 +560,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
             <div className="workout-reference load-preview">
               <strong>{formatWeight(suggestedWeight)}{sugg.referenceOnly ? ' · referencia anterior' : ' · carga sugerida'}</strong>
             </div>
-            {(sugg.kind === 'raise' || sugg.referenceOnly) ? <p className="muted exercise-summary">{sugg.message}</p> :
+            {(sugg.kind === 'raise' || sugg.referenceOnly || sugg.showReason) ? <p className="muted exercise-summary">{sugg.message}</p> :
               sugg.kind === 'repeat' && !flag && !last?.uncomfortable && rx.rirTarget > 0 && last?.sets.some(s=>s.load_kg===suggestedWeight && s.rir===0)
                 ? <p className="muted exercise-summary">Mantén la carga: con ese peso llegaste a RIR 0.</p> : null}
           </> : <p>{sugg.message}</p>}
@@ -613,6 +593,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {curl37Active&&<p role="status">{sets?.filter(r=>r.done).length ?? 0}/10 miniseries{methodRest>0?' · Descanso '+Math.floor(methodRest/60)+':'+String(methodRest%60).padStart(2,'0'):''}</p>}
         </section>
       )}
+      {canAdjustEquipment && <EquipmentSettings key={exercise.id + String(practice)} exerciseId={exercise.id} practice={practice}/> }
       {methodError&&<p className="err" role="alert">{methodError}</p>}
       <section className="card">
         {superset && <div className="superset-option exercise-superset">
@@ -676,21 +657,9 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       >
         {allDone && postponed ? 'Continuar ›' : nextName ? 'Siguiente: ' + nextName + ' →' : 'Volver a la sesión ✓'}
       </button>}
-      {canAdjustEquipment && <section className="card exercise-note-card">
-        <div className="exercise-equipment-header">
-          <h3>Ajustes del equipo</h3>
-          {!equipmentEditing && <button type="button" className="link" onClick={()=>{setEquipmentDraft(equipmentSetting);setEquipmentEditing(true)}}>{equipmentSetting?'Editar':'Añadir'}</button>}
-        </div>
-        {equipmentEditing ? <form onSubmit={storeEquipment}>
-          <input aria-label="Ajustes del equipo" maxLength={100} value={equipmentDraft} onChange={e=>setEquipmentDraft(e.target.value)} placeholder="Ej.: banco 3, asiento 4 o polea 7" />
-          <div className="row"><button type="submit">Guardar</button><button type="button" className="link" onClick={()=>{setEquipmentEditing(false);setEquipmentError('')}}>Cancelar</button></div>
-          {equipmentError && <p className="err" role="alert">{equipmentError}</p>}
-        </form> : <p className="muted">{equipmentSetting || 'Banco, asiento o altura de polea.'}</p>}
-      </section>}
-
-      <section className="card exercise-note-card">
-        <h3>Nota de hoy</h3>
-        <textarea rows={2} aria-label="Nota de hoy" placeholder="Algo que quieras recordar…" value={note} onChange={(e) => setNote(e.target.value)} onBlur={()=>{void saveExerciseNote().then(ok=>{if(!ok)setMethodError('No se pudo guardar la nota. Vuelve a intentarlo.')})}} />
+      <section className="card exercise-note-card exercise-today-note">
+        <label htmlFor="exercise-today-note">Nota de hoy</label>
+        <textarea id="exercise-today-note" rows={2} placeholder="Sensaciones o algo que quieras recordar…" value={note} onChange={(e) => setNote(e.target.value)} onBlur={()=>{void saveExerciseNote().then(ok=>{if(!ok)setMethodError('No se pudo guardar la nota. Vuelve a intentarlo.')})}} />
       </section>
 
       {past.length > 1 && (
