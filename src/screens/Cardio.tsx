@@ -1,3 +1,4 @@
+import { keepCardioScreenAwake } from '../lib/cardioScreenWake'
 import OtherMachine from './OtherMachine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -254,16 +255,12 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     document.getElementById(`seg-${pos.index}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [run, pos?.index]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // mantener la pantalla encendida mientras corre
+  // Mantener la pantalla encendida solo mientras corre el cardio.
+  const screenAwake = run != null && !finished && run.pausedAt == null && run.endedAt == null && phase === 'plan'
   useEffect(() => {
-    if (!run || finished) return
-    let lock: { release: () => Promise<void> } | null = null
-    const nav = navigator as unknown as { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
-    void nav.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => undefined)
-    return () => {
-      void lock?.release()
-    }
-  }, [run, finished])
+    if (!screenAwake || !navigator.wakeLock) return
+    return keepCardioScreenAwake(document, () => navigator.wakeLock.request('screen'))
+  }, [screenAwake])
 
   // el cardio termina cuando el reloj lo dice, esté o no abierta la pantalla
   useEffect(() => {
