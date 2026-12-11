@@ -231,6 +231,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [closeError, setCloseError] = useState('')
   const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
   const [completedByRoutine, setCompletedByRoutine] = useState<Record<string, number>>({})
+  const [recentCore, setRecentCore] = useState<ReadonlySet<string>[]>([])
   const [recentSessions, setRecentSessions] = useState<(Omit<RecentDuration, 'sameRoutine'> & { day_id: string })[]>([])
   const [deferred, setDeferred] = useState<string[]>([])
   const [tick, setTick] = useState(() => Date.now())
@@ -286,7 +287,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     // ciclos: un ciclo se completa al hacer los 5 días (en cualquier orden); un día repetido no cuenta doble
     const { data: doneRows, error: doneError } = await supabase
       .from('sessions')
-      .select('id,date,day_id,started_at,ended_at,workout_plan,sets!inner(id)')
+      .select('id,date,day_id,started_at,ended_at,workout_plan,sets!inner(id,exercise_id,is_warmup)')
       .eq('source', 'app')
       .eq('status', 'done')
       .eq('sets.done', true)
@@ -295,6 +296,9 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       .order('started_at', { ascending: true })
     if (!doneError && doneRows) {
       setLastRoutineDates(latestRoutineDates(doneRows, today))
+      setRecentCore(doneRows.filter(r => r.date <= today && r.id !== cur?.id).slice(-2).reverse().map(r =>
+        new Set(r.sets.filter(set => !set.is_warmup).map(set => set.exercise_id))
+      ))
       const counts: Record<string,number> = {}
       for (const row of doneRows) if (row.day_id && row.date <= today) counts[row.day_id]=(counts[row.day_id] ?? 0)+1
       setCompletedByRoutine(counts)
@@ -408,7 +412,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const rotated = fullVariant(eligible, exercises, variant)
   const visibleExerciseIds = new Set(eligible.map(i => i.exercise_id))
   const futureIds = new Set(items.filter(i => i.day_id === dayId && i.start_week > visibleWeek && !visibleExerciseIds.has(i.exercise_id)).map(i => i.exercise_id))
-  const slots = session ? null : durationSlots(variedCore(rotated.items, eligible, exercises, variant), eligible, exercises, day?.weekday ?? 0, variant, futureIds)
+  const slots = session ? null : durationSlots(variedCore(rotated.items, eligible, exercises, variant, recentCore), eligible, exercises, day?.weekday ?? 0, variant, futureIds)
   const dayItems = snapshot?.items ?? (slots ? [...orderWorkout(slots.base, exById), ...slots.extras] : itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position))
   const extraIds = new Set(slots?.extras.map(i => i.id))
 

@@ -1,3 +1,5 @@
+import { GOBLET_SQUAT_NAME } from '../lib/exerciseNames'
+
 export interface Guide {
   setup: string
   steps: string[]
@@ -86,6 +88,11 @@ export const GUIDES: Record<string, Guide> = {
     setup: "Coloca una tobillera en la pierna más cercana a la polea baja y sujétate a un punto fijo.",
     steps: ["Con el tronco estable, lleva esa pierna hacia dentro; cruza un poco por delante si controlas el recorrido.", "Déjala volver despacio sin perder la tensión del cable."],
     errors: ["Girar la pelvis para arrastrar el cable", "Balancear el tronco o flexionar mucho la rodilla"],
+  },
+  [GOBLET_SQUAT_NAME]: {
+    setup: "Sujeta una mancuerna vertical cerca del pecho con las dos manos. Coloca los pies en una postura cómoda. No necesitas banco.",
+    steps: ["Sostén una mancuerna junto al pecho. Sin banco, flexiona caderas y rodillas con todo el pie apoyado.", "Detente a una profundidad que controles y vuelve a ponerte de pie sin rebote."],
+    errors: ["Despegar los talones o cerrar las rodillas", "Forzar la profundidad", "Alejar la mancuerna del pecho"],
   },
   "Sentadilla a banco con mancuerna": {
     setup: "Ponte delante de un banco firme, con espacio para sentarte hacia atrás. Sostén una mancuerna vertical junto al pecho.",

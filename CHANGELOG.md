@@ -1,3 +1,9 @@
+## 3.64 · Corregir cardio y variar accesorios
+
+- Historial permite corregir el tipo y los minutos de un cardio guardado en una sesión completada. Conserva series, sesión y constancia; no crea otro registro.
+- Sentadilla goblet sin banco disponible como alternativa a la versión con banco. No cambia rutinas guardadas.
+- El core favorece patrones distintos y rota variantes ya realizadas, respetando disponibilidad y ejercicios evitados.
+
 ## 3.63 · Tres guías de máquinas
 
 - Gemelo en prensa Matrix: plataforma fija, asiento deslizante y recorrido desde el tobillo.

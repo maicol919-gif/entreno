@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import HistoryCardio from './HistoryCardio'
 import { useData } from '../store'
 import { fmtDate, fmtSets, loadPast } from '../lib/history'
 import { supabase } from '../lib/supabase'
@@ -23,7 +24,9 @@ export default function HistoryTab() {
   for (const e of exercises) groups.set(e.muscle_primary, [...(groups.get(e.muscle_primary) ?? []), e])
   return (
     <div className="screen">
-      <h2>Historial por ejercicio</h2>
+      <h2>Historial</h2>
+      <HistoryCardio />
+      <h3>Por ejercicio</h3>
       {free.length>0&&<details className="card"><summary>Sesiones libres</summary>
         {free.map(row=>{const plan=row.workout_plan;return plan?.freeStyle&&<details key={row.id}><summary>{STYLE[plan.freeStyle].name} · {fmtDate(row.date)} · {Math.round((plan.freeEndedElapsed??0)/60)} min{row.status==='incomplete'?' · incompleta':''}</summary><p>Plan: {[...new Set((plan.freeSteps??[]).filter(x=>x.kind==='work').map(x=>x.name))].join(' · ')}</p></details>})}
       </details>}

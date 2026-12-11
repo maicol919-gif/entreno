@@ -1,5 +1,6 @@
 import type { Exercise, RoutineItem, SavedWorkout } from '../types'
 import { alternatives } from './alternatives'
+import { GOBLET_SQUAT_NAME } from './exerciseNames'
 
 export type CorePattern = 'flexion' | 'antirotation' | 'stability'
 export const isometricCore = (name: string) => /plancha/i.test(name)
@@ -13,9 +14,12 @@ export function corePattern(ex: Exercise): CorePattern | null {
 export function coreLabel(ex: Exercise) {
   const p = corePattern(ex); return p ? ({ flexion:'Flexión', antirotation:'Resistir el giro', stability:'Estabilidad' })[p] : undefined
 }
+// These stay in the catalog/history and can be chosen deliberately, but are not core filler.
+const automaticCore = (ex: Exercise) => !/^(?:crunch(?: en suelo)?|abdominales estilo bicicleta)$/i.test(ex.name)
 const preferenceRank = (ex: Exercise) => ex.preference ?? 0
 
-export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog: Exercise[], variant: 'A' | 'B') {
+export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog: Exercise[], variant: 'A' | 'B', recent: readonly ReadonlySet<string>[] = []) {
+  const recency = (ex: Exercise) => recent.reduce((rank, ids, i) => rank + (ids.has(ex.id) ? recent.length - i : 0), 0)
   const available = catalog.filter(availableForWorkout)
   const byId = new Map(catalog.map(x => [x.id,x]))
   const base = (eligible[0] ?? rows[0])
@@ -25,19 +29,19 @@ export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog
     return !!ex && ex.muscle_primary !== 'Abdomen' && availableForWorkout(ex)
   })
   const order: Record<CorePattern,string[]> = {
-    flexion: variant === 'A' ? ['Crunch abdominal máquina','Crunch en polea con cuerda','Crunch'] : ['Crunch en polea con cuerda','Crunch','Crunch abdominal máquina'],
+    flexion: variant === 'A' ? ['Crunch abdominal máquina','Crunch en polea con cuerda'] : ['Crunch en polea con cuerda','Crunch abdominal máquina'],
     antirotation: variant === 'A' ? ['Pallof press de pie','Pallof press con pausa'] : ['Pallof press con pausa','Pallof press de pie'],
     stability: variant === 'A' ? ['Plancha frontal','Plancha frontal inclinada','Plancha'] : ['Plancha frontal inclinada','Plancha frontal','Plancha'],
   }
-  for (const [i,p] of (['flexion','antirotation','stability'] as const).entries()) {
+  for (const [i,p] of (['stability','antirotation','flexion'] as const).entries()) {
     // Variantes verificables del patrón. Las estabilidades propuestas son isométricas,
     // para no interpretar como segundos las repeticiones de ejercicios dinámicos.
     const rank = (name: string) => {
       const index = order[p].indexOf(name)
       return index < 0 ? order[p].length : index
     }
-    const found = available.filter(x => corePattern(x) === p && (p !== 'stability' || isometricCore(x.name)))
-      .sort((a,b) => preferenceRank(b)-preferenceRank(a) || rank(a.name)-rank(b.name) || a.name.localeCompare(b.name, 'es'))[0]
+    const found = available.filter(x => corePattern(x) === p && automaticCore(x) && (p !== 'stability' || isometricCore(x.name)))
+      .sort((a,b) => preferenceRank(b)-preferenceRank(a) || recency(a)-recency(b) || rank(a.name)-rank(b.name) || a.name.localeCompare(b.name, 'es'))[0]
     if (found) strength.push({ ...base,id:base.day_id+'-core-'+p,exercise_id:found.id,position:150+i,sets:2,rep_min:found.rep_min,rep_max:found.rep_max,rir_target:3,start_week:1,block:null,note:null })
   }
   return strength
@@ -60,8 +64,12 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
     return !!p && !occupiedPatterns.has(p) && (p !== 'stability' || isometricCore(e.name))
   })
   const samePatternPriority = (e: Exercise) => Number(!!originalPattern && corePattern(e) === originalPattern)
+  const directVariant = (e: Exercise) => (!discomfort && (
+    (ex.name === 'Sentadilla a banco con mancuerna' && e.name === GOBLET_SQUAT_NAME) ||
+    (ex.name === GOBLET_SQUAT_NAME && e.name === 'Sentadilla a banco con mancuerna')
+  )) ? 1 : 0
   const ranked = alternatives(ex, available, [...occupied], discomfort ? 'dolor' : null, available.length)
-    .sort((a,b) => samePatternPriority(b)-samePatternPriority(a) || preferenceRank(b)-preferenceRank(a))
+    .sort((a,b) => directVariant(b)-directVariant(a) || samePatternPriority(b)-samePatternPriority(a) || preferenceRank(b)-preferenceRank(a))
   return allEligible ? ranked : ranked.slice(0,3)
 }
 

@@ -1,3 +1,4 @@
+import { GOBLET_SQUAT_NAME } from './exerciseNames'
 import { supabase } from './supabase'
 import type { LoadType } from '../types'
 
@@ -14,7 +15,26 @@ interface ExDef {
   note?: string
 }
 
+const goblet = {
+  key: 'goblet', name: GOBLET_SQUAT_NAME, primary: 'Cuádriceps',
+  secondary: ['Glúteos'], equipment: 'Una mancuerna', load: 'total', incr: 2, reps: [8, 12],
+  note: 'Anota el peso total de la única mancuerna. Baja solo hasta donde controles el movimiento.',
+} satisfies ExDef
+
+/** Add the optional variant to an existing account without overwriting its preferences. */
+export async function ensureGoblet() {
+  const { data, error } = await supabase.from('exercises').upsert({
+    name: goblet.name, muscle_primary: goblet.primary, muscles_secondary: goblet.secondary,
+    equipment: goblet.equipment, load_type: goblet.load, min_increment_kg: goblet.incr,
+    rep_min: goblet.reps[0], rep_max: goblet.reps[1], fixed_note: goblet.note,
+  }, { onConflict: 'user_id,name', ignoreDuplicates: true }).select('*').maybeSingle()
+  if (error) console.warn('No se pudo añadir la variante de sentadilla al catálogo.', error)
+  return data
+}
+
 const EX: ExDef[] = [
+  goblet,
+  { key: 'squatBench', name: 'Sentadilla a banco con mancuerna', primary: 'Cuádriceps', secondary: ['Glúteos'], equipment: 'Mancuerna y banco', load: 'total', incr: 2, reps: [8, 12] },
   { key: 'pressPecho', name: 'Press de pecho máquina horizontal', primary: 'Pecho', secondary: ['Tríceps', 'Hombros'], equipment: 'Máquina', load: 'total', incr: 2.5, reps: [6, 10] },
   { key: 'pressIncMancuernas', name: 'Press banca inclinado mancuernas', primary: 'Pecho', secondary: ['Hombros', 'Tríceps'], equipment: 'Mancuernas y banco', load: 'per_hand', incr: 2.5, reps: [8, 12], note: 'Anota la inclinación del banco (ej. 2 o 3).' },
   { key: 'pressIncSmith', name: 'Press inclinado Smith', primary: 'Pecho', secondary: ['Hombros', 'Tríceps'], equipment: 'Smith', load: 'plates_per_side_plus_bar', incr: 2.5, reps: [6, 10], note: 'Registra discos por lado. Anota la inclinación.' },

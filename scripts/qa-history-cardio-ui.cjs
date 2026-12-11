@@ -1,0 +1,139 @@
+const assert=require('node:assert/strict');
+const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
+const runtime=runtimeModule?.default ?? runtimeModule;
+const day='2026-12-05';
+const dayId='d1', baseDate='2026-12-05T13:00:00Z';
+const exercises=[
+['push','Extensión unilateral de cuádriceps','Cuádriceps'],['incl','Press banca inclinado mancuernas','Pecho'],
+['press','Press militar mancuernas','Hombros'],['lateral','Elevación lateral polea baja','Hombros'],
+['rear','Elevación posterior sentado','Hombros'],['tri','Curl martillo','Bíceps'],
+['wrist','Flexión de muñeca mancuerna sentado','Antebrazo'],['apertura','Apertura con mancuernas','Pecho'],['trap','Encogimiento de hombros mancuernas','Trapecio'],
+['elevy','Elevación en Y con mancuernas','Trapecio'],['pull','Pullover con mancuerna','Pecho'],
+['pressc','Press cerrado con mancuernas','Tríceps'],['rot','Rotación externa en polea','Hombros'],
+['machine','Crunch abdominal máquina','Abdomen'],['crunch','Crunch','Abdomen'],
+['plank','Plancha frontal','Abdomen'],['pallof','Pallof press de pie','Abdomen'],['dead','Dead Bug','Abdomen'],
+['goblet','Sentadilla goblet sin banco','Cuádriceps'],
+].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:id==='plank' ? 'Peso corporal' : id==='tri' ? 'Mancuernas' : 'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
+const days=[{id:dayId,weekday:3,name:'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
+const items=exercises.slice(0,6).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:2,rep_min:8,rep_max:12,rir_target:2}));
+const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
+const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:authUser.id,exp:2070000000})).toString('base64url')+'.dummy';
+async function main(){
+ const br=await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {headless:true,executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
+ const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[]};
+ const writes=[];let serial=0; const mockStart=baseDate;
+ const draft={id:'open',date:day,user_id:authUser.id,status:'in_progress',source:'app',started_at:baseDate,workout_plan:null};
+ const owner=authUser.id;
+ db.sessions.push({id:'s1',date:day,user_id:owner,status:'done',source:'app',started_at:baseDate,workout_plan:{countsForCycle:true}}, {...draft,id:'s2',status:'done',started_at:'2026-12-05T06:00:00Z'},draft,{...draft,id:'foreign',user_id:'not-owner',status:'done'});
+ db.cardio_logs.push({id:'c1',user_id:owner,session_id:'s1',date:'2026-12-04',kind:'intervalos',machine:'Trotadora',minutes:15,protocol:{elapsed_seconds:900,save_id:'c1'},rpe:8,avg_hr:151,distance_km:2,speech_test:'dos',note:'Nota de prueba', discomfort:false}, {id:'c2',user_id:owner,session_id:'s2',date:day,kind:'liss',machine:'Bicicleta',minutes:20,protocol:null}, {id:'c3',user_id:owner,session_id:'open',date:day,kind:'media',machine:'Elíptica',minutes:30}, {id:'c4',user_id:'not-owner',session_id:'foreign',date:day,kind:'liss',machine:'Remo',minutes:6});
+ db.sets.push({id:'force1',session_id:'s1',exercise_id:'pull',done:true,set_number:1, reps:12, load_kg:35});
+ const snapshot=structuredClone({sessions:db.sessions,sets:db.sets,cardio:db.cardio_logs});
+ let rejectDuplicate=false;
+ const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
+ await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
+ function compare(row,k,v){
+  if(k.startsWith('sessions.'))return !!row.sessions && compare(row.sessions,k.split('.')[1],v);
+  if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
+  if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
+  const [op,...rest]=v.split('.'), val=rest.join('.');
+  if(op==='eq') return String(row[k])===val;
+  if(op==='neq') return String(row[k])!==val;
+  if(op==='lt') return row[k]<val;
+  if(op==='not'&&val==='is.null')return row[k]!=null;
+  if(op==='is'&&val==='null')return row[k]==null;
+  if(op==='in')return val.slice(1,-1).split(',').map(s=>s.replace(/^"|"$/g,'')).includes(String(row[k]));
+  return true;
+ }
+ await ctx.route('https://entreno-qa.invalid/**',async(route)=>{
+   const q=route.request(), u=new URL(q.url()), method=q.method();
+   const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,DELETE,HEAD,OPTIONS','access-control-expose-headers':'content-range','content-type':'application/json'};
+   const respond=(status,obj,extras={})=>route.fulfill({status,headers:{...cors,...extras},body:obj===undefined?undefined:JSON.stringify(obj)});
+   if(method==='OPTIONS')return respond(204);
+   if(u.pathname.startsWith('/auth/'))return respond(200,authUser);
+   const name=u.pathname.split('/')[3], table=db[name]??[];
+   const selected=u.searchParams.get('select')??'';
+   const rawFilters=[...u.searchParams].filter(([key])=>!['select','order','limit','offset','on_conflict'].includes(key));
+   let result=table.map(r=>name==='sessions'?{...r,sets:db.sets.filter(s=>s.session_id===r.id)}:selected.includes('sessions!inner')?{...r,sessions:db.sessions.find(s=>s.id===r.session_id)??null}:r)
+     .filter(r=>rawFilters.every(([k,v])=>compare(r,k,v)));
+   if(selected.includes('sets!inner'))result=result.filter(r=>r.sets.length);
+   if(u.searchParams.has('limit'))result=result.slice(0,Number(u.searchParams.get('limit')));
+   if(method==='HEAD')return respond(200,undefined,{'content-range':result.length?'0-'+(result.length-1)+'/'+result.length:'*/0'});
+   if(method==='POST'){
+      const input=q.postDataJSON(), rows=Array.isArray(input)?input:[input];
+      result=rows.map(x=>name==='sessions'?{id:'s'+(++serial),source:'app',day_id:null,status:'in_progress',started_at:mockStart,ended_at:null,...x}:name==='sets'?{id:'set'+(++serial),done:false,rir:null,is_warmup:false,...x}:{id:'row'+(++serial),...x});
+      writes.push([name,method,rows]); table.push(...result);
+   } else if(method==='DELETE'){
+      writes.push([name,method,result]);
+   } else if(method==='PATCH'){
+      const data=q.postDataJSON();writes.push([name,method,data,rawFilters]); const ids=result.map(x=>x.id);
+      if (rejectDuplicate) return respond(409,{code:'23505',message:'Duplicate'});
+
+      result=table.filter(x=>ids.includes(x.id)).map(x=>Object.assign(x,data));
+   }
+   const one=(q.headers().accept??'').includes('application/vnd.pgrst.object');
+   return respond(method==='POST'?201:200,one?(result[0]??null):result);
+ });
+ const p=await ctx.newPage();p.setDefaultTimeout(7500);const errors=[];p.on('pageerror',e=>errors.push(e.stack??e.message));
+ const button=(name) => p.getByRole('button',{name,exact:true});
+
+ try {
+   await p.clock.install({time:new Date(baseDate)});
+   await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   await button('Evolución').click();
+   await button('Historial').click();
+   const panel=p.locator('.history-cardio');
+   await panel.locator('summary').click();
+   await panel.getByText('Intervalos · 15 min',{exact:true}).waitFor();
+   await panel.getByText('Cardio suave · 20 min',{exact:true}).waitFor();
+   assert.match(await panel.innerText(),/5 de diciembre de 2026 · 14:00/);
+   assert.doesNotMatch(await panel.innerText(),/4 de diciembre|Elíptica|Remo/);
+   const target=panel.locator('.history-cardio-session').filter({hasText:'14:00'});
+   await target.getByRole('button',{name:'Editar cardio'}).click();
+   await target.getByLabel('Tipo de cardio').selectOption('incline');
+   await target.getByLabel('Duración (min)').fill('0');
+   await target.getByRole('button',{name:'Guardar corrección'}).click();
+   await target.getByRole('alert').getByText(/Escribe una duración/).waitFor();
+   assert.deepEqual(writes,[]);
+   await target.getByRole('button',{name:'Cancelar'}).click();
+   assert.equal(await target.locator('form').count(),0);
+   await target.getByRole('button',{name:'Editar cardio'}).click();
+   await target.getByLabel('Tipo de cardio').selectOption('incline');
+   await target.getByLabel('Duración (min)').fill('10');
+   await target.getByLabel('Duración (min)').blur();
+   if(process.env.ENTRENO_QA_SCREENSHOT) await p.screenshot({path:process.env.ENTRENO_QA_SCREENSHOT});
+   db.sessions[0].status = 'in_progress';
+   await target.getByRole('button',{name:'Guardar corrección'}).click();
+   await target.getByRole('alert').getByText(/ya no aparece como completada/).waitFor();
+   assert.deepEqual(writes,[]);
+   db.sessions[0].status = 'done';
+   rejectDuplicate=true;
+   await target.getByRole('button',{name:'Guardar corrección'}).click();
+   await target.getByRole('alert').getByText(/Ya existe un registro parecido/).waitFor();
+   assert.deepEqual(db.cardio_logs,snapshot.cardio);
+   writes.length=0;rejectDuplicate=false;
+   await target.getByRole('button',{name:'Guardar corrección'}).click();
+   await panel.getByRole('status').getByText('Guardado: Caminata con inclinación · 10 min.').waitFor();
+   assert.equal(await target.locator('form').count(),0);
+   assert.equal(await panel.getByText('Caminata con inclinación · 10 min',{exact:true}).count(),1);
+   await panel.getByText('Cardio suave · 20 min',{exact:true}).waitFor();
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth),true);
+   assert.deepEqual(writes,[['cardio_logs','PATCH',{
+     kind:'otra',machine:'Cinta',minutes:10,protocol:{type:'correccion_manual',title:'Caminata con inclinación',elapsed_seconds:600,save_id:'c1'},
+     rpe:null,avg_hr:null,distance_km:null,speech_test:null,
+   },[['id','eq.c1'],['user_id','eq.'+owner],['session_id','eq.s1'],['minutes','eq.15'],['kind','eq.intervalos']]]]);
+   assert.deepEqual(db.sessions,snapshot.sessions);
+   assert.deepEqual(db.sets,snapshot.sets);
+   assert.deepEqual(db.cardio_logs.slice(1),snapshot.cardio.slice(1));
+   assert.equal(db.cardio_logs[0].date,snapshot.cardio[0].date);
+   assert.equal(db.cardio_logs[0].note,snapshot.cardio[0].note);
+   await p.reload();
+   await button('Evolución').click();
+   await button('Historial').click();
+   await p.locator('.history-cardio summary').click();
+   await p.getByText('Caminata con inclinación · 10 min',{exact:true}).waitFor();
+   assert.deepEqual(errors,[]);
+   console.log('PASS mobile Historial: correct closed cardio, local same-session date/time, authorization filters, cancellation, duplicate handling, no force/session writes, readback after reload');
+ } finally {await br.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

@@ -94,7 +94,7 @@ describe('flujo de Entreno',()=>{
     const rotated = fullVariant(eligible, xs, 'B')
     const result = durationSlots(variedCore(rotated.items,eligible,xs,'B'),eligible,xs,3,'B',new Set([xs[12].id]))
     expect(result.fallback).toEqual([xs[0].name])
-    expect(result.base.map(x => x.exercise_id)).toEqual([xs[7].id,xs[9].id,xs[8].id,xs[0].id])
+    expect(result.base.map(x => x.exercise_id)).toEqual([xs[8].id,xs[9].id,xs[6].id,xs[0].id])
     expect(result.extras.filter(x=>x.exercise_id.includes('Encogimiento'))).toHaveLength(1)
     expect(result.extras.map(x=>x.exercise_id)).toEqual(expect.arrayContaining([xs[2].id]))
     expect(result.extras.map(x=>x.exercise_id)).not.toContain(xs[5].id)

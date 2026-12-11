@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from './lib/supabase'
-import { seedIfEmpty } from './lib/seed'
+import { ensureGoblet, seedIfEmpty } from './lib/seed'
+import { GOBLET_SQUAT_NAME } from './lib/exerciseNames'
 import type { Exercise, RoutineDay, RoutineItem } from './types'
 
 export interface Settings {
@@ -39,8 +40,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
         supabase.from('settings').select('*').maybeSingle(),
       ])
       for (const r of [ex, d, it, st]) if (r.error) throw r.error
+      const exercises = ex.data as Exercise[]
+      if (!exercises.some(e => e.name === GOBLET_SQUAT_NAME)) {
+        const added = await ensureGoblet()
+        if (added) exercises.push(added as Exercise)
+        else {
+          // A second tab may have inserted the same variant after our catalog read.
+          const { data: existing } = await supabase.from('exercises').select('*').eq('name', GOBLET_SQUAT_NAME).maybeSingle()
+          if (existing) exercises.push(existing as Exercise)
+        }
+      }
       setState({
-        exercises: ex.data as Exercise[],
+        exercises,
         days: d.data as RoutineDay[],
         items: it.data as RoutineItem[],
         settings: (st.data as Settings | null) ?? { mesocycle_start: null, rest_seconds: 120, week_offset: 0 },

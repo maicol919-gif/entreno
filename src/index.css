@@ -905,3 +905,12 @@ label { color: #a4b1ad; }
 .exercise-feedback-detail p{margin:.35rem 0}
 .exercise-side-guide,.exercise-side-stage{font-size:.86rem;line-height:1.45}
 .exercise-side-stage{grid-column:1/-1;color:var(--muted)}
+
+.history-cardio > summary { cursor:pointer; padding: 5px 0; font-weight:750; }
+.history-cardio-session { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.history-cardio-session > h3 { margin: 0 0 4px; font-size: .94rem; }
+.history-cardio-record > .link { display:block; }
+.history-cardio-form { display:grid; gap: .75rem; border-inline-start: 2px solid var(--accent); padding-inline-start: 12px; margin-block: 4px 15px; }
+.history-cardio-form select, .history-cardio-form input { display:block; margin-top: 4px; }
+.history-cardio-form p { margin:0; }
+.history-cardio-form .row { flex-wrap:wrap; }

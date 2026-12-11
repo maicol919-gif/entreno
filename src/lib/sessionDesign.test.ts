@@ -1,5 +1,8 @@
 import { describe,expect,it } from 'vitest'
 import type {Exercise,RoutineItem,SavedWorkout} from '../types'
+import { GOBLET_SQUAT_NAME } from './exerciseNames'
+import { GUIDES } from '../data/guides'
+import { getAnimatedGuide } from '../data/animatedGuides'
 import { amendWorkout,corePattern,sessionOptions,variedCore } from './sessionDesign'
 import { fullVariant,knownVariantCandidates } from './fullRotation'
 import { wholeWorkout } from './workoutFlow'
@@ -15,8 +18,8 @@ describe('bloques y cambios de una sesión',()=>{
   it('no repite flexión y añade resistir el giro y estabilidad sin dead bug',()=>{
     const active=[row(crunch),row(machine),row(dead),row(rower)]
     const next=variedCore(active,active,catalog,'A')
-    expect(next.map(i=>i.exercise_id)).toEqual([rower.id,machine.id,pallof.id,plank.id])
-    expect(next.map(x=>corePattern(catalog.find(e=>e.id===x.exercise_id)!))).toEqual([null,'flexion','antirotation','stability'])
+    expect(next.map(i=>i.exercise_id)).toEqual([rower.id,plank.id,pallof.id,machine.id])
+    expect(next.map(x=>corePattern(catalog.find(e=>e.id===x.exercise_id)!))).toEqual([null,'stability','antirotation','flexion'])
   })
   it('no sugiere variantes excluidas ni elementos ya incluidos',()=>{
     const limited=catalog.map(e=>e.id===cable.id?{...e,avoid_in_plans:true}:e)
@@ -44,7 +47,7 @@ describe('bloques y cambios de una sesión',()=>{
     const twist=ex('Antirrotación con banda')
     const side=ex('Plancha lateral')
     const day = [row(rower)]
-    expect(variedCore(day,day,[rower,twist,side,dead],'B').map(i=>i.exercise_id)).toEqual([rower.id,twist.id,side.id])
+    expect(variedCore(day,day,[rower,twist,side,dead],'B').map(i=>i.exercise_id)).toEqual([rower.id,side.id,twist.id])
   })
   it('integra antebrazo en fuerza sin casilla, solo en una rutina adecuada y con equipo disponible',()=>{
     const wrist={...ex('Flexión de muñeca mancuerna sentado'),muscle_primary:'Antebrazo'}
@@ -59,8 +62,26 @@ describe('bloques y cambios de una sesión',()=>{
   })
   it('permite una preferencia sin convertir el ejercicio en fijo',()=>{
     const fav=catalog.map(e=>e.id===cable.id?{...e,preference:1}:e)
-    expect(variedCore([row(machine)],[row(machine)],fav,'A')[0].exercise_id).toBe(cable.id)
-    expect(variedCore([row(machine)],[row(machine)],catalog,'A')[0].exercise_id).toBe(machine.id)
+    expect(variedCore([row(machine)],[row(machine)],fav,'A').at(-1)?.exercise_id).toBe(cable.id)
+    expect(variedCore([row(machine)],[row(machine)],catalog,'A').at(-1)?.exercise_id).toBe(machine.id)
+  })
+  it('rota dentro del patrón según lo entrenado y no rellena con crunch de suelo o bicicleta', () => {
+    const bike=ex('Abdominales estilo bicicleta')
+    const last = [new Set([machine.id]), new Set([pallof.id])]
+    const day = [row(rower)]
+    const rotated = variedCore(day, day, [...catalog, bike], 'A', last)
+    expect(rotated.map(i=>i.exercise_id)).toEqual([rower.id,plank.id,pallof.id,cable.id])
+    expect(variedCore(day, day, [rower,plank,crunch,bike,dead], 'A').map(i=>i.exercise_id)).toEqual([rower.id,plank.id])
+  })
+  it('ofrece las dos variantes de mancuerna y no reusa el vídeo del banco', () => {
+    const bench = ex('Sentadilla a banco con mancuerna','Cuádriceps')
+    const goblet = ex(GOBLET_SQUAT_NAME,'Cuádriceps')
+    const others = ['A','B','C','D'].map(name=>ex(name,'Cuádriceps'))
+    expect(sessionOptions(bench,[bench,goblet,...others],[row(bench)])[0]?.id).toBe(goblet.id)
+    expect(sessionOptions(goblet,[bench,goblet,...others],[row(goblet)])[0]?.id).toBe(bench.id)
+    expect(sessionOptions(bench,[bench,{...goblet,avoid_in_plans:true},...others],[row(bench)]).some(e=>e.id===goblet.id)).toBe(false)
+    expect(GUIDES[goblet.name].setup).toContain('No necesitas banco')
+    expect(getAnimatedGuide(goblet.name)).toBeUndefined()
   })
   it('cambia solo hoy y conserva la serie que ya está registrada',()=>{
     const original=plan([row(machine),row(pallof)])
