@@ -113,8 +113,8 @@ export const GUIDES: Record<string, Guide> = {
     errors: ['Girar las palmas al subir', 'Despegar la espalda del respaldo', 'Empujar demasiado hacia delante'],
   },
   'Extensión unilateral de cuádriceps': {
-    setup: 'Alinea la rodilla de la pierna que trabaja con el eje de la máquina y coloca el rodillo delante de la parte baja de la tibia, justo por encima del tobillo.',
-    steps: ['Con la cadera apoyada y la otra pierna quieta, extiende una sola rodilla hasta donde controles.', 'Desciende despacio sin dejar que la carga golpee. Cambia de lado al acabar la serie.'],
+    setup: 'Ajusta el respaldo para que la rodilla que trabaja quede a la altura del eje. Pon el rodillo delante de la parte baja de la tibia, justo por encima del tobillo.',
+    steps: ['Apoya la espalda y la cadera en el asiento. Agarra las asas laterales y deja la otra pierna apoyada, fuera del recorrido del rodillo.', 'Extiende sin impulso hasta tu límite cómodo y vuelve más despacio, sin dejar caer la carga. Cambia de lado al acabar la serie.'],
     errors: ['Usar ambas piernas', 'Despegar la cadera del asiento', 'Dar impulso o forzar el final del recorrido'],
   },
   'Elevación posterior mancuernas con apoyo': {
@@ -396,10 +396,10 @@ export const GUIDES: Record<string, Guide> = {
     query: "zancada Smith técnica",
   },
   'Gemelo en prensa': {
-    setup: "Solo la parte delantera del pie en la plataforma, rodillas casi extendidas (no bloqueadas).",
-    steps: ["Empuja con las puntas de los pies.","Aprieta arriba 1 s.","Baja hasta estirar bien el gemelo."],
-    errors: ["Doblar las rodillas","Rebotar","Rango corto"],
-    query: "gemelo en prensa técnica",
+    setup: "Apoya toda la espalda en el respaldo y ajusta el asiento para alcanzar la plataforma con las rodillas casi extendidas, sin bloquearlas. Apoya los antepiés con firmeza en el borde inferior y deja libres los talones.",
+    steps: ["Eleva los talones sin despegar los antepiés.","Haz una pausa breve arriba sin cambiar el ángulo de las rodillas.","Baja los talones despacio hasta un estiramiento cómodo."],
+    errors: ["Empujar extendiendo las rodillas","Apoyar solo la punta de los dedos","Rebotar al bajar"],
+    query: "gemelo en prensa Matrix plataforma fija técnica",
   },
   'Gemelo en Smith': {
     setup: "Puntas de los pies sobre un escalón o disco, barra sobre los trapecios y rodillas casi extendidas.",
@@ -468,8 +468,8 @@ export const GUIDES: Record<string, Guide> = {
     query: "Matrix prensa de hombros máquina técnica",
   },
   'Crunch abdominal máquina': {
-    setup: "Siéntate con la espalda baja apoyada y agarra las asas junto a la cabeza. Ajusta el asiento para que el eje quede a la altura del abdomen.",
-    steps: ["Enrolla el torso llevando las costillas hacia la cadera.","Aprieta el abdomen 1 s.","Vuelve en 2 s sin soltar el peso."],
+    setup: "Ajusta el asiento hasta apoyar cómodamente pies y pelvis. Coloca los antebrazos en las almohadillas antes de coger las asas altas.",
+    steps: ["Suelta el aire y acerca las costillas a la pelvis sin tirar de las asas.","Haz una pausa breve sin levantar la cadera.","Vuelve despacio sin perder el contacto con los apoyos."],
     errors: ["Tirar con los brazos","Doblarse desde la cadera en vez de enrollar","Usar impulso"],
     query: "Matrix contracción abdominal máquina crunch",
   },

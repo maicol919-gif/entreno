@@ -1,3 +1,10 @@
+## 3.63 · Tres guías de máquinas
+
+- Gemelo en prensa Matrix: plataforma fija, asiento deslizante y recorrido desde el tobillo.
+- Extensión unilateral: pierna libre en apoyo, rodillo visible y vuelta más lenta.
+- Crunch en máquina: agarres altos y antebrazos apoyados, con pausa y regreso controlado.
+- Sin cambios de rutinas, sesiones ni historial.
+
 ## 3.62 · Cardio de 10, 15 o 20 minutos
 
 - Duraciones cortas visibles en resistencia, caminata, intervalos y registro de otra máquina.

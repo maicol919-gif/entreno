@@ -33,7 +33,7 @@ describe('guías revisadas', () => {
     const checks = [
       ['Press plano con mancuernas', 'press-plano-mancuernas-v3'],
       ['Press banca inclinado mancuernas', 'press-inclinado-mancuernas-v3'],
-      ['Crunch abdominal máquina', 'crunch-abdominal-maquina-v3'],
+      ['Crunch abdominal máquina', 'crunch-abdominal-maquina-v4'],
       ['Press inclinado con mancuernas agarre neutro', 'press-inclinado-mancuernas-neutro-v2'],
     ]
     for (const [name, slug] of checks) {

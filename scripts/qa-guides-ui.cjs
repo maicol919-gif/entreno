@@ -93,7 +93,7 @@ async function main(){
    for (const [label,slug] of [
        ['Press plano con mancuernas','press-plano-mancuernas-v3'],
        ['Press banca inclinado mancuernas','press-inclinado-mancuernas-v3'],
-       ['Crunch abdominal máquina','crunch-abdominal-maquina-v3'],
+       ['Crunch abdominal máquina','crunch-abdominal-maquina-v4'],
    ]) {
       const row=trial.getByRole('button',{name:new RegExp(label)});
       await row.click();

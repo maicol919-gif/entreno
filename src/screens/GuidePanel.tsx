@@ -9,7 +9,7 @@ const technique: Record<string,{cues:string[];avoid:string}> = {
   'Curl martillo':{cues:['Palmas enfrentadas y muñecas rectas.','Codos junto al cuerpo. Baja despacio.'],avoid:'Evita balancear el torso.'},
   'Plancha frontal':{cues:['Apoya antebrazos y coloca los codos debajo de los hombros.','Mantén el cuerpo alineado y sigue respirando.'],avoid:'Evita hundir la zona lumbar.'},
   'Plancha frontal inclinada':{cues:['Usa un apoyo alto y firme para los antebrazos.','Alinea hombros, cadera y tobillos.'],avoid:'Evita apoyarte en una superficie inestable.'},
-  'Crunch abdominal máquina':{cues:['Ajusta el apoyo y usa un recorrido cómodo.','Acerca las costillas a la pelvis sin tirar de los brazos.'],avoid:'Evita el impulso al volver.'},
+  'Crunch abdominal máquina':{cues:['Planta los pies, siéntate firme y apoya los antebrazos antes de coger las asas altas.','Suelta el aire mientras acercas las costillas a la pelvis. Las manos acompañan el arco.','Haz una pausa breve y vuelve despacio sin perder el contacto con los apoyos.'],avoid:'No tires de las asas ni levantes la cadera.'},
   'Crunch en polea con cuerda':{cues:['Mantén la cuerda a los lados de tu cabeza.','Flexiona el tronco; vuelve de forma controlada.'],avoid:'Evita que todo el movimiento salga de la cadera.'},
   'Pallof press de pie':{cues:['Ponte de lado a la polea y empieza con las manos en el pecho.','Empuja hacia delante sin girar el tronco.'],avoid:'Evita rotar hacia el cable.'},
   'Pallof press con pausa':{cues:['Ponte de lado a la polea. Estira los brazos sin girar.','Mantén un instante y vuelve al pecho.'],avoid:'Evita rotar hacia el cable.'},

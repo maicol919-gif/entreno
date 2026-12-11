@@ -176,13 +176,13 @@
   },
   {
     "guideName": "Crunch abdominal máquina",
-    "aliases": [],
-    "video": "crunch-abdominal-maquina-v3.mp4",
-    "poster": "crunch-abdominal-maquina-v3.webp",
-    "description": "Crunch sentado con agarres altos y apoyos de antebrazos. El torso se flexiona mientras los pies permanecen apoyados.",
+    "aliases": ["Crunch abdominal en máquina"],
+    "video": "crunch-abdominal-maquina-v4.mp4",
+    "poster": "crunch-abdominal-maquina-v4.webp",
+    "description": "Con los pies y la pelvis apoyados, el torso se redondea. Las manos acompañan el arco de las asas y los antebrazos siguen en las almohadillas.",
     "width": 512,
     "height": 512,
-    "variantNote": "Variante con agarres altos y apoyos para los antebrazos, basada en la máquina del gimnasio."
+    "variantNote": "Máquina de agarres altos y apoyos de antebrazos: contracción breve y regreso lento."
   },
   {
     "guideName": "Jalón al pecho agarre neutro",
@@ -307,12 +307,12 @@
   {
     "guideName": "Extensión unilateral de cuádriceps",
     "aliases": [],
-    "video": "extension-unilateral-cuadriceps-v2.mp4",
-    "poster": "extension-unilateral-cuadriceps-v2.webp",
-    "description": "Extensión de una rodilla en máquina: la otra pierna permanece quieta.",
+    "video": "extension-unilateral-cuadriceps-control-v3.mp4",
+    "poster": "extension-unilateral-cuadriceps-control-v3.webp",
+    "description": "Una sola pierna mueve el rodillo; la otra conserva su apoyo. La bajada es más lenta que la subida.",
     "width": 512,
     "height": 512,
-    "variantNote": "El modelo mostrado es de referencia; alinea el eje con la rodilla de la pierna que trabaja."
+    "variantNote": "Modelo de referencia: ajusta el respaldo y el rodillo de tu máquina para alinear el eje con la rodilla de trabajo."
   },
   {
     "guideName": "Curl de bíceps sentado mancuernas",
@@ -713,11 +713,12 @@
   {
     "guideName": "Gemelo en prensa",
     "aliases": [],
-    "video": "gemelo-prensa-v2.mp4",
-    "poster": "gemelo-prensa-v2.webp",
-    "description": "Elevación de gemelos en prensa inclinada; los talones quedan libres y el movimiento sale del tobillo.",
+    "video": "gemelo-prensa-matrix-v3.mp4",
+    "poster": "gemelo-prensa-matrix-v3.webp",
+    "description": "Gemelos en prensa Matrix de plataforma fija y asiento deslizante. Mantén los antepiés apoyados y mueve los talones desde el tobillo, sin flexionar ni bloquear las rodillas.",
     "width": 512,
-    "height": 512
+    "height": 512,
+    "variantNote": "Esta guía muestra la Matrix de plataforma fija, no una prensa inclinada de trineo."
   },
   {
     "guideName": "Press inclinado con mancuernas agarre neutro",
