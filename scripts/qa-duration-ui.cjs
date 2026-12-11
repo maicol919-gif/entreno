@@ -154,6 +154,26 @@ async function main(){
      await button(label).click();
      assert.equal(await previewSeconds(),duration*60);
    }
+   await button('20 min · 3×3').click();
+   await button('Baja').click();
+   const treadmillSettings=async()=> p.locator('ol.seglist li').allTextContents();
+   const normalLow=await treadmillSettings();
+   assert.match(normalLow.join(' '),/4.2 km\/h/);
+   assert.equal(await p.locator('ol.seglist .fast').count(),0);
+   await button('Frescas').click();
+   assert.notDeepEqual(await treadmillSettings(),normalLow);
+   assert.match((await treadmillSettings()).join(' '),/4.5 km\/h/);
+   await button('4×4 Completo · 38 min').click();
+   assert.equal(await button('Empezar intervalos').isDisabled(),true);
+   await button('Alta').click();
+   assert.equal(await p.locator('ol.seglist .fast').count(),4);
+   assert.match((await treadmillSettings()).join(' '),/10 %/);
+   await button('Normales').click();
+   assert.match((await treadmillSettings()).join(' '),/8 %/);
+   await button('Cargadas').click();
+   assert.equal(await button('Alta').isDisabled(),true);
+   assert.equal(await button('Empezar intervalos').isDisabled(),true);
+   await button('Frescas').click();
    await button('10 min · 2×2').click();
    await button('Empezar intervalos').click();
    assert.match(await p.getByText('Cardio total:',{exact:false}).innerText(),/de 10:00$/);

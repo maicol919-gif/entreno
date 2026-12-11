@@ -10,6 +10,8 @@ export interface Run {
   mode?: 'guided' | 'custom'
   protocolId?: string
   protocolTitle?: string
+  walkEffort?: Level
+  walkVariant?: string
   customSegments?: Segment[]
   guided?: Segment[]
   reducedFromPlan?: boolean

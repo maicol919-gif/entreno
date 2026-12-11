@@ -1,3 +1,9 @@
+## 3.69 · Cardio en cinta según esfuerzo y piernas
+
+- Caminata continua e intervalos: cargas baja, media y alta con cambios en velocidad o pendiente; piernas frescas, normales o cargadas afectan la vista previa y el reloj.
+- El 4×4 completo sigue siendo de 38 min y carga alta; los planes de 10, 15 y 20 min son distintos. Los bloques fuertes arrancan al 10 % con piernas frescas o 8 % con piernas normales, orientados por esfuerzo relativo.
+- Fútbol conserva sus fases, pero la recuperación, las piernas y los intervalos recientes ajustan las opciones disponibles. No se modifican sesiones ya guardadas.
+
 ## 3.68 · Ajustes de máquina
 
 - Los ajustes se ven por máquina, sin desplegable. «Editar» permite corregir el nombre o la posición en el mismo formulario, sin duplicar registros ni sobrescribir otra máquina.
