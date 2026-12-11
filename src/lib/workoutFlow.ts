@@ -122,7 +122,12 @@ export function wholeWorkout(items: TotalItem[], target: number | null, cardioTa
     }
   }
   if (target != null) {
-    // A small overage is acceptable; avoid shortening cardio by a minute just to reach an exact estimate.
+    // Ajustar un exceso de uno o dos minutos en el plan base sin quitar series ni descansos.
+    // No tocar la duración mínima del cardio ni convertir el objetivo en un corte del cronómetro.
+    const baseOverage = total() - target
+    if (baseOverage > 0 && baseOverage <= 2 && cardio - baseOverage >= MIN_CARDIO_MIN) {
+      cardio -= baseOverage
+    }
     if (total() > target + 2) {
       // When time is short, keep meaningful strength before dropping whole exercises.
       // First shorten the cardio prescription; every minute here is the same in the guide.

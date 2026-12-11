@@ -92,6 +92,9 @@ async function main(){
      if (i>0) assert(rows[i].total>rows[i-1].total);
    }
    assert.deepEqual(rows.map(x=>x.warmup),[3,3,5,5,5]);
+   assert.equal(rows[3].total,105,JSON.stringify(rows[3]));
+   assert.equal(rows[3].cardio,23);
+   assert.equal(rows[3].strength,59);
    assert(rows[4].strength>rows[3].strength);
    assert(rows[4].cardio <= 25 && rows[3].cardio <= 25);
    assert.equal(writes.length,0);

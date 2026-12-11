@@ -68,6 +68,19 @@ describe('flujo de Entreno',()=>{
     expect(plans[5].sets.strength0).toBe(3)
     expect(wholeWorkout(items,null,25,120).sets.extra0).toBe(0)
   })
+  it('ajusta 107 a 105 sin reducir series, descansos, calentamiento ni core', () => {
+    const rows = [
+      ...Array.from({ length: 5 }, (_,i) => ({ id:'f'+i, sets:3, group:'strength' as const })),
+      { id:'c', sets:3, group:'core' as const },
+    ]
+    const original = wholeWorkout(rows, null, 25, 120, {warmup:8})
+    const result = wholeWorkout(rows, original.totalMin - 2, 25, 120, {warmup:8})
+    expect(result).toMatchObject({
+      totalMin: original.totalMin - 2, cardio: 23, sets: original.sets,
+      warmup: original.warmup, strength: original.strength, core: original.core, transition: original.transition,
+    })
+    expect(wholeWorkout(rows, original.totalMin - 17, 10, 120, {warmup:8}).cardio).toBe(10)
+  })
   it('no inventa minutos si el catálogo no permite llegar al objetivo', () => {
     const result = wholeWorkout([{ id:'one', sets:3, group:'strength' }], 120, 25, 120)
     expect(result.cardio).toBe(25)
