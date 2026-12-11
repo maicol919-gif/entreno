@@ -1,3 +1,8 @@
+## 3.67 · Alternativas y cambio de lado
+
+- «Cambiar ejercicio» agrupa nombres equivalentes, conserva equipos realmente distintos y no ofrece duplicados de otros ejercicios del plan. No modifica sesiones guardadas ni historial.
+- Los ejercicios a un lado por vez muestran el descanso de transición de 15 segundos; alternar dentro de una serie o usar dos manos no añade una pausa.
+
 ## 3.66 · Menos ejercicios repetidos
 
 - Las rutinas nuevas evitan proponer dos variantes casi iguales en la misma sesión. Se mantiene la favorita si está entre las candidatas; si no, se respeta la primera de la rotación.

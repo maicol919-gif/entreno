@@ -159,3 +159,34 @@ describe('variantes casi iguales en planes nuevos', () => {
     expect(uniqueExerciseVariants([second,first],byId)).toEqual([second])
   })
 })
+
+it('offers only one equivalent cable lateral, but keeps the machine and other shoulder movements', () => {
+  const active = ex('Elevación lateral mancuernas','Hombros')
+  const cable = ex('Elevación lateral en polea','Hombros')
+  const low = {...ex('Elevación lateral polea baja','Hombros'),preference:1}
+  const machine = ex('Elevación lateral máquina','Hombros')
+  const press = ex('Press militar mancuernas','Hombros')
+  const list = [active,cable,low,machine,press]
+  const choices = sessionOptions(active,list,[row(active)]).map(e=>e.id)
+  expect(choices).toHaveLength(3)
+  expect(choices).toContain(low.id)
+  expect(choices).not.toContain(cable.id)
+  expect(choices).toContain(machine.id)
+  expect(sessionOptions(cable,list,[row(cable)]).map(e=>e.id)).not.toContain(low.id)
+  expect(sessionOptions(press,list,[row(press),row(cable)],true).map(e=>e.id)).not.toContain(low.id)
+  expect(sessionOptions(press,list,[row(press)],true,[cable.id]).map(e=>e.id)).not.toContain(low.id)
+})
+
+it('deduplicates matched names across muscle groups but preserves meaningful variants', () => {
+  const triceps = ex('Extensión tríceps polea alta (una mano)','Tríceps')
+  const rope = ex('Extensión tríceps con cuerda','Tríceps')
+  const ropeAlias = ex('Extensión tríceps cuerda (empuje abajo)','Tríceps')
+  const press = ex('Press francés barra Z','Tríceps')
+  expect(sessionOptions(triceps,[triceps,rope,ropeAlias,press],[row(triceps)]).map(e=>e.id)).toHaveLength(2)
+  const back = ex('Remo unilateral máquina','Espalda')
+  const seated = ex('Remo sentado en polea baja','Espalda')
+  const seatedAlias = ex('Remo sentado a dos manos en polea baja','Espalda')
+  const one = ex('Remo unilateral banco en polea','Espalda')
+  expect(sessionOptions(back,[back,seated,seatedAlias,one],[row(back)]).map(e=>e.id)).toContain(one.id)
+  expect(sessionOptions(back,[back,seated,seatedAlias,one],[row(back)]).map(e=>e.id)).toHaveLength(2)
+})

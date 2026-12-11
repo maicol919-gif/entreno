@@ -1,5 +1,6 @@
 
 import type { Exercise, RoutineItem } from '../types'
+import { exerciseChoiceKey } from './exerciseAliases'
 import { availableForWorkout, excludedFromWorkout } from './sessionDesign'
 
 const replacement: Record<string,string> = {
@@ -96,5 +97,7 @@ export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant
 }
 
 export function knownVariantCandidates(source:Exercise, exercises: Exercise[], excluded: readonly string[]) {
- return exercises.filter(e=>availableForWorkout(e) && e.id!==source.id && !excluded.includes(e.id) && e.muscle_primary===source.muscle_primary && (replacement[e.name]===source.name || replacement[source.name]===e.name));
+ const occupied = new Set([exerciseChoiceKey(source), ...exercises.filter(e=>excluded.includes(e.id)).map(exerciseChoiceKey)])
+ return exercises.filter(e=>availableForWorkout(e) && !occupied.has(exerciseChoiceKey(e)) && e.muscle_primary===source.muscle_primary && (replacement[e.name]===source.name || replacement[source.name]===e.name))
+
 }

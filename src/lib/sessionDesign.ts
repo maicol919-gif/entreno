@@ -1,5 +1,6 @@
 import type { Exercise, RoutineItem, SavedWorkout } from '../types'
 import { alternatives } from './alternatives'
+import { exerciseChoiceKey } from './exerciseAliases'
 import { GOBLET_SQUAT_NAME } from './exerciseNames'
 
 export type CorePattern = 'flexion' | 'antirotation' | 'stability'
@@ -51,6 +52,11 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
   const originalPattern = corePattern(ex)
   const byId = new Map(all.map(x => [x.id, x]))
   const occupied = new Set([...items.map(i=>i.exercise_id), ...recordedIds])
+  const originKey = exerciseChoiceKey(ex)
+  const occupiedKeys = new Set([...occupied].flatMap(id => {
+    const item = byId.get(id)
+    return item && (id !== ex.id || recordedIds.includes(id)) ? [exerciseChoiceKey(item)] : []
+  }))
   const occupiedPatterns = new Set([...occupied].flatMap(id => {
     if (id === ex.id && !recordedIds.includes(id)) return []
     const item = byId.get(id)
@@ -58,6 +64,7 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
   }))
   const available = all.filter(e => {
     if (!availableForWorkout(e)) return false
+    if (occupiedKeys.has(exerciseChoiceKey(e)) || exerciseChoiceKey(e) === originKey) return false
     if (/pallof/i.test(ex.name) && /pallof/i.test(e.name)) return false
     if (ex.muscle_primary !== 'Abdomen') return true
     const p = corePattern(e)
@@ -70,7 +77,16 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
   )) ? 1 : 0
   const ranked = alternatives(ex, available, [...occupied], discomfort ? 'dolor' : null, available.length)
     .sort((a,b) => directVariant(b)-directVariant(a) || samePatternPriority(b)-samePatternPriority(a) || preferenceRank(b)-preferenceRank(a))
-  return allEligible ? ranked : ranked.slice(0,3)
+  // Server-side revalidation of a selected ID checks eligibility, not which
+  // representative wins the ranking today. Existing saved IDs stay intact.
+  if (allEligible) return ranked
+  const offered = new Set<string>()
+  return ranked.filter(candidate=>{
+    const key = exerciseChoiceKey(candidate)
+    if (offered.has(key)) return false
+    offered.add(key)
+    return true
+  }).slice(0,3)
 }
 
 /** A substitution modifies only this plan. A completed portion retains its original row and identity. */

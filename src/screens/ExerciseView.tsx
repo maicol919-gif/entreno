@@ -131,8 +131,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const canAdjustEquipment = !timed && /banco|m[aá]quina|polea|smith|prensa/i.test(exercise.equipment ?? '')
   const [noteType, setNoteType] = useState('otra')
   const [noteTypeAvailable, setNoteTypeAvailable] = useState<boolean | null>(null)
-  const { start: startTimer, clear: clearRest } = useRest()
-  const sideSeconds = !curl37Active && !superset ? sideChangeSeconds(exercise.name) : null
+  const { start: startTimer, clear: clearRest, kind: restKind, remaining: restRemainingSeconds } = useRest()
+  const sideSeconds = !curl37Active ? sideChangeSeconds(exercise.name) : null
   const sideKey = 'entreno:side:' + sessionId + ':' + exercise.id
   const [firstSide, setFirstSide] = useState<string | null>(() => {
     try { return practice ? null : localStorage.getItem(sideKey) }
@@ -341,6 +341,9 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     const current = setsRef.current?.find(r=>r.id===row.id)
     if (sideSeconds != null && current && !current.done) {
       if (setsRef.current?.find(r=>!r.done && !r.is_warmup)?.id !== row.id) return
+      const turn = turnFor(setsRef.current)
+      if (turn && turn.side !== superset?.side) return
+      if (firstSideRef.current === row.id && restKind === 'side' && restRemainingSeconds > 0) return
       if (firstSideRef.current !== row.id) {
         if (timed && (!Number.isInteger(current.reps) || Number(current.reps) <= 0)) { setMethodError('Indica los segundos que hiciste.'); return }
         setMethodError('')
@@ -603,7 +606,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {superset.error && <p className="err" role="alert">{superset.error}</p>}
         </div>}
         <h3>Registro {!timed && <span className="muted">({LOAD_LABEL[exercise.load_type]})</span>}</h3>
-        {sideSeconds != null && <p className="exercise-side-guide"><strong>Cambio de lado: {sideSeconds} s.</strong> Haz las {timed ? 'indicaciones de tiempo' : 'repeticiones indicadas'} por lado. Al completar ambos empieza el descanso entre series ({Math.floor(restSeconds / 60)}:{String(restSeconds % 60).padStart(2, '0')}).</p>}
+        {sideSeconds != null && <p className="exercise-side-guide"><strong>Cambio de lado: {sideSeconds} s.</strong> Haz las {timed ? 'indicaciones de tiempo' : 'repeticiones indicadas'} por lado. Al completar ambos {superset && pairedTurn?.side === 'first' ? 'pasas al otro ejercicio de la superserie.' : 'termina la serie.'}</p>}
         <div className={'set head' + (timed ? ' timed' : '')}><span>#</span><span>{timed ? 'Segundos' : 'Reps'}{sideSeconds != null ? '/lado' : ''}</span>{!timed && <><span>Carga</span><span>RIR</span></>}<span /></div>
         <fieldset disabled={activating} style={{border:0,padding:0,margin:0,minWidth:0}}>
         {(sets ?? []).map((r) => (
@@ -615,7 +618,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
               <option value="">RIR</option>
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 3 ? '3+' : n}</option>)}
             </select></>}
-            <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id) || (!r.done && !!pairedTurn && (partnerIsNext || r.id!==pairedRow)) || (sideSeconds != null && !r.done && sets?.find(x=>!x.done && !x.is_warmup)?.id!==r.id)} onClick={() => toggleDone(r)} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:sideSeconds != null && !r.done ? (firstSide===r.id ? 'Segundo lado hecho' : 'Primer lado hecho') : 'Serie hecha'}>{sideSeconds != null && !r.done ? (firstSide===r.id ? '2/2' : '1/2') : '✓'}</button>
+            <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id) || (!r.done && !!pairedTurn && (partnerIsNext || r.id!==pairedRow)) || (sideSeconds != null && !r.done && (sets?.find(x=>!x.done && !x.is_warmup)?.id!==r.id || (firstSide === r.id && restKind === 'side' && restRemainingSeconds > 0)))} onClick={() => toggleDone(r)} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:sideSeconds != null && !r.done ? (firstSide===r.id ? 'Segundo lado hecho' : 'Primer lado hecho') : 'Serie hecha'}>{sideSeconds != null && !r.done ? (firstSide===r.id ? '2/2' : '1/2') : '✓'}</button>
             {sideSeconds != null && !r.done && sets?.find(x=>!x.done && !x.is_warmup)?.id === r.id && <span className="exercise-side-stage">{firstSide === r.id ? 'Ahora completa el otro lado' : 'Marca cuando termines el primer lado'}</span>}
           </div>
         ))}
