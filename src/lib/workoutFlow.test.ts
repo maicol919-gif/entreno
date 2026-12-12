@@ -133,3 +133,61 @@ it('estimates neutral pulldown from a recent compatible cable movement, never fr
   for(const incompatible of [{...source,equipment:'Máquina de palanca'},{...source,name:'Remo sentado en polea baja'}]) expect(startingLoad(pull,[{source:incompatible,last}],8)).toBeNull()
   expect(startingLoad(pull,[{source,last:{...last,sets:[{...last.sets[0],rir:0}]}}],8)).toBeNull()
 })
+
+describe('trabajo directo de antebrazo y trapecio en rutinas nuevas',()=>{
+  const pull=ex('Jalón al pecho','Espalda')
+  const rows=[pull,...Array.from({length:6},(_,i)=>ex('Accesorio '+i,'Espalda'))].map((e,i)=>item(e,i+1))
+  const shrugA=ex('Encogimiento de hombros mancuernas','Trapecio')
+  const shrugB=ex('Encogimiento de hombros polea baja','Trapecio')
+  const flexA=ex('Flexión de muñeca mancuerna sentado','Antebrazo')
+  const flexB=ex('Flexión de muñeca polea baja','Antebrazo')
+  const extA=ex('Extensión de muñeca polea baja','Antebrazo')
+  const extB=ex('Extensión de muñeca mancuerna sentado','Antebrazo')
+  const core=[ex('Plancha frontal','Abdomen'),ex('Pallof press de pie','Abdomen'),ex('Crunch en polea con cuerda','Abdomen')]
+  const catalog=[pull,...Array.from({length:6},(_,i)=>ex('Accesorio '+i,'Espalda')),
+    ex('Jalón al pecho agarre neutro','Espalda'),shrugA,shrugB,flexA,flexB,extA,extB,...core]
+  const plan = (variant:'A'|'B', xs=catalog, input=rows, weekday=2, futureIds=new Set<string>()) => {
+    const next=fullVariant(input,xs,variant)
+    return durationSlots(variedCore(next.items,input,xs,variant),input,xs,weekday,variant,futureIds)
+  }
+
+  it.each([['A',flexA,shrugA],['B',extA,shrugB]] as const)('conserva trabajo directo y el ejercicio principal con 45 o 60 min (%s)',(variant,wrist,trap)=>{
+    const frozen=JSON.stringify(rows)
+    const s=plan(variant)
+    expect(s.base.filter(row=>[wrist.id,trap.id].includes(row.exercise_id))).toHaveLength(2)
+    expect(s.focusIds).toHaveLength(2)
+    expect(s.extras.filter(row=>[shrugA.id,shrugB.id].includes(row.exercise_id))).toHaveLength(0)
+    const byId=new Map(catalog.map(x=>[x.id,x]))
+    const items=[...orderWorkout(s.base,byId),...s.extras].map(i=>({id:i.id,sets:i.sets,
+      extra:s.extras.includes(i),group:byId.get(i.exercise_id)?.muscle_primary==='Abdomen'?'core' as const:'strength' as const}))
+    const minimumSets=Object.fromEntries(s.focusIds.map(id=>[id,1]))
+    for(const duration of [45,60,120]) {
+      const t=wholeWorkout(items,duration,20,120,{warmup:3,minimumSets})
+      expect(t.totalMin).toBeLessThanOrEqual(duration)
+      expect(t.sets[items[0].id]).toBeGreaterThan(0)
+      for(const id of s.focusIds) expect(t.sets[id]).toBeGreaterThan(0)
+    }
+    expect(JSON.stringify(rows)).toBe(frozen)
+  })
+
+  it('no pierde el movimiento de muñeca por falta de un aparato ni recupera descartados',()=>{
+    const usable=catalog.map(e=>e.id===shrugA.id||e.id===flexA.id?{...e,available:false}:e)
+    const a=plan('A',usable)
+    expect(a.base.map(i=>i.exercise_id)).toEqual(expect.arrayContaining([shrugB.id,flexB.id]))
+    const b=plan('B',catalog.map(e=>e.id===extA.id||e.id===shrugB.id?{...e,avoid_in_plans:true}:e))
+    expect(b.base.map(i=>i.exercise_id)).toEqual(expect.arrayContaining([shrugA.id,extB.id]))
+    expect(b.base.map(i=>i.exercise_id)).not.toContain(extA.id)
+    expect(b.base.map(i=>i.exercise_id)).not.toContain(shrugB.id)
+  })
+  it('mantiene el ejercicio directo que ya estaba y no lo duplica ni en las extras',()=>{
+    const existing=item({...shrugA,preference:5},20)
+    const s=plan('A',catalog,[...rows,existing,item(shrugB,21)])
+    expect([...s.base,...s.extras].filter(i=>[shrugA.id,shrugB.id].includes(i.exercise_id))).toEqual([existing])
+    const lower=ex('Prensa de piernas','Cuádriceps')
+    const legs=plan('A',[...catalog,lower],[item(lower,1)],1)
+    expect(legs.focusIds).toEqual([])
+    expect(legs.base.map(i=>i.exercise_id)).not.toContain(flexA.id)
+    const future=plan('A',catalog,rows,2,new Set([shrugA.id,shrugB.id]))
+    expect(future.base.some(i=>[shrugA.id,shrugB.id].includes(i.exercise_id))).toBe(false)
+  })
+})

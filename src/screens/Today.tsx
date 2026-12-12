@@ -415,6 +415,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const slots = session ? null : durationSlots(variedCore(rotated.items, eligible, exercises, variant, recentCore), eligible, exercises, day?.weekday ?? 0, variant, futureIds)
   const dayItems = snapshot?.items ?? (slots ? [...orderWorkout(slots.base, exById), ...slots.extras] : itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position))
   const extraIds = new Set(slots?.extras.map(i => i.id))
+  const focusMinimum = Object.fromEntries((slots?.focusIds ?? []).map(id => [id, 1]))
 
   const dayExerciseKey = dayItems.map((i) => i.exercise_id).join(',')
   const sessionId = session?.id ?? null
@@ -660,7 +661,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   }
   function calculateTime(target: number | null, prep: SavedWorkout['preparation'], pair?: SavedWorkout['superset'], minimumSets?: Readonly<Record<string, number>>) {
     return wholeWorkout(timeItems,target,plannedCardio,restSeconds,prep && {
-      warmup:prep.general.minutes, superset:pair ?? undefined, minimumSets,
+      warmup:prep.general.minutes, superset:pair ?? undefined, minimumSets:{...focusMinimum,...minimumSets},
       approach:prep.approach ? {itemId:prep.approach.itemId,seconds:prep.approach.plan.estimatedSeconds} : undefined,
     })
   }

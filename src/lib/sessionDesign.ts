@@ -106,6 +106,8 @@ const accessoryGroups: Record<number, readonly string[]> = {
   4: ['Gemelos', 'Aductores', 'Glúteos', 'Isquiotibiales'],
   5: ['Trapecio', 'Hombros', 'Espalda', 'Pecho', 'Bíceps', 'Tríceps'],
 }
+const upperBody = (ex: Exercise) => ['Pecho','Espalda','Hombros','Bíceps','Tríceps'].includes(ex.muscle_primary)
+const directShrug = (ex: Exercise) => ex.muscle_primary === 'Trapecio' && /encogimiento/i.test(ex.name)
 const strengthExercise = (ex: Exercise) => !['Abdomen','Antebrazo'].includes(ex.muscle_primary)
 const movementFamily = (ex: Exercise) => {
   const name = ex.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -136,6 +138,8 @@ function nearDuplicateKey(ex: Exercise): string {
   else if (ex.muscle_primary === 'Hombros' && /elevacion.*posterior/.test(name)) family = 'elevacion-posterior'
   else if (ex.muscle_primary === 'Espalda' && /remo.*unilateral/.test(name)) family = 'remo-unilateral'
   else if (ex.muscle_primary === 'Pecho' && /press.*inclinado/.test(name)) family = 'press-inclinado'
+  else if (directShrug(ex)) family = 'encogimiento'
+  else if (ex.muscle_primary === 'Antebrazo' && /(?:flexion|extension) de muneca/.test(name)) family = name.includes('extension') ? 'extension-muneca' : 'flexion-muneca'
   else if (ex.muscle_primary === 'Cuádriceps' && /sentadilla.*(?:goblet|banco.*mancuerna)/.test(name)) family = 'sentadilla-goblet'
   const cleaned = name.replace(/\b(?:de pie|sentad[oa]s?|altern[oa]s?|a una mano|a dos manos|unilateral|bilateral)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim()
   return ex.muscle_primary + '|' + (family ?? (cleaned || ex.id))
@@ -163,7 +167,7 @@ export function durationSlots(
   const byId = new Map(catalog.map(ex => [ex.id, ex]))
   let base = uniqueExerciseVariants(rows, byId)
   const source = eligible[0] ?? rows[0]
-  if (!source) return { base, extras: [], fallback: [] }
+  if (!source) return { base, extras: [], fallback: [], focusIds: [] }
   // Last resort only: an older catalog can lack every B variant. Do not prescribe an empty strength block.
   const fallback: string[] = []
   if (!base.some(item => { const ex = byId.get(item.exercise_id); return !!ex && strengthExercise(ex) })) {
@@ -175,6 +179,29 @@ export function durationSlots(
     }
   }
   base = uniqueExerciseVariants(base, byId)
+  const focusIds: string[] = []
+  const hasUpper = base.some(row => {
+    const ex = byId.get(row.exercise_id)
+    return !!ex && upperBody(ex)
+  })
+  if (hasUpper) {
+    // The pulling and combined upper-body routines get a direct trap slot
+    // instead of relying on the opportunistic extras of a long session.
+    if ([2,5].includes(weekday) && !base.some(row => byId.get(row.exercise_id)?.muscle_primary === 'Trapecio')) {
+      const orderedNames = ['Encogimiento de hombros mancuernas','Encogimiento de hombros polea baja']
+      if (variant === 'B') orderedNames.reverse()
+      const nameRank = (name: string) => orderedNames.includes(name) ? orderedNames.indexOf(name) : orderedNames.length
+      const chosen = catalog.filter(ex => directShrug(ex) && availableForWorkout(ex) && !futureIds.has(ex.id))
+        .sort((a,b) => preferenceRank(b)-preferenceRank(a) ||
+          nameRank(a.name)-nameRank(b.name) || a.name.localeCompare(b.name,'es'))[0]
+      if (chosen) base.push({ ...source, id:`${source.day_id}-trapecio`, exercise_id:chosen.id,
+        position:140, sets:2, rep_min:chosen.rep_min, rep_max:chosen.rep_max, rir_target:3, start_week:1, block:null, note:null })
+    }
+    for (const muscle of ['Antebrazo','Trapecio']) {
+      const item = base.find(row => byId.get(row.exercise_id)?.muscle_primary === muscle)
+      if (item) focusIds.push(item.id)
+    }
+  }
   const sameVariants = new Set(base.flatMap(i => { const ex = byId.get(i.exercise_id); return ex ? [nearDuplicateKey(ex)] : [] }))
   const picked = new Set(base.map(item => item.exercise_id))
   const families = new Set(base.flatMap(i => {
@@ -205,5 +232,5 @@ export function durationSlots(
     extras.push({ ...source, id:`${source.day_id}-extra-${next.id}`, exercise_id:next.id,
       position:100 + extras.length, sets:2, rep_min:next.rep_min, rep_max:next.rep_max, rir_target:3, start_week:1, block:null, note:null })
   }
-  return { base, extras, fallback: fallback.filter(name => base.some(row => byId.get(row.exercise_id)?.name === name)) }
+  return { base, extras, focusIds, fallback: fallback.filter(name => base.some(row => byId.get(row.exercise_id)?.name === name)) }
 }

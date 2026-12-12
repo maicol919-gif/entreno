@@ -82,11 +82,14 @@ export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant
   }
   if (!result.some(i=>byId.get(i.exercise_id)?.muscle_primary==='Abdomen'))
     add(variant==='A'?'Crunch abdominal máquina':'Plancha frontal','core',2)
-  // The chosen variant can lack its wrist exercise in a smaller catalogue. Use the other
-  // eligible forearm movement once, only on suitable upper-body routines.
-  if (result.some(i=>['Pecho','Espalda','Bíceps'].includes(byId.get(i.exercise_id)?.muscle_primary??'')) && !result.some(i=>byId.get(i.exercise_id)?.muscle_primary==='Antebrazo')) {
-    const forearm = ['Flexión de muñeca mancuerna sentado','Extensión de muñeca polea baja']
-    const names = variant === 'A' ? forearm : forearm.reverse()
+  // Keep the new routine usable when one piece of equipment has been disabled.
+  // Choose within the requested motion before falling back to the other motion.
+  const wristNames = [
+    ['Flexión de muñeca mancuerna sentado','Flexión de muñeca polea baja'],
+    ['Extensión de muñeca polea baja','Extensión de muñeca mancuerna sentado'],
+  ]
+  if (rows.some(i=>['Pecho','Espalda','Bíceps','Hombros','Tríceps'].includes(byId.get(i.exercise_id)?.muscle_primary??'')) && !result.some(i=>byId.get(i.exercise_id)?.muscle_primary==='Antebrazo')) {
+    const names = (variant === 'A' ? wristNames : [...wristNames].reverse()).flat()
     const candidate = names.find(name => {
       const exercise = byName.get(name)
       return !!exercise && availableForWorkout(exercise) && !seen.has(exercise.id)

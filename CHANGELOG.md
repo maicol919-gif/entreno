@@ -1,3 +1,9 @@
+## 3.70 · Antebrazo y trapecio en las rutinas
+
+- En las rutinas de torso, el antebrazo cuenta como fuerza. Alterna flexión y extensión de muñeca según la variante y busca el mismo movimiento en otro equipo antes de cambiarlo.
+- Las rutinas de espalda y torso combinado incluyen un encogimiento cuando no hay trabajo directo de trapecio. En sesiones cortas se ajustan las series al tiempo, sin depender de un bloque extra.
+- Las rutinas guardadas, ejercicios descartados y cargas no se reescriben.
+
 ## 3.69 · Cardio en cinta según esfuerzo y piernas
 
 - Caminata continua e intervalos: cargas baja, media y alta con cambios en velocidad o pendiente; piernas frescas, normales o cargadas afectan la vista previa y el reloj.

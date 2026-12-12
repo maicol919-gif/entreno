@@ -2,8 +2,9 @@ const assert=require('node:assert/strict');
 const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
 const runtime=runtimeModule?.default ?? runtimeModule;
-const day='2026-12-05';
-const dayId='d1', baseDate='2026-12-05T13:00:00Z';
+const focus=process.env.QA_FOCUS;
+const day=focus==='B'?'2026-12-12':'2026-12-05';
+const dayId='d1', baseDate=day+'T13:00:00Z';
 const exercises=[
 ['push','Press de pecho máquina horizontal','Pecho'],['incl','Press banca inclinado mancuernas','Pecho'],
 ['press','Press militar mancuernas','Hombros'],['lateral','Elevación lateral polea baja','Hombros'],
@@ -14,9 +15,16 @@ const exercises=[
 ['machine','Crunch abdominal máquina','Abdomen'],['crunch','Crunch','Abdomen'],
 ['plank','Plancha frontal','Abdomen'],['pallof','Pallof press de pie','Abdomen'],['dead','Dead Bug','Abdomen'],
 ['goblet','Sentadilla goblet sin banco','Cuádriceps'],
+...(focus?[
+ ['row','Remo Hammer máquina','Espalda'],['rowB','Remo a una mano con mancuerna','Espalda'],
+ ['lat','Jalón al pecho','Espalda'],['latB','Jalón al pecho agarre neutro','Espalda'],
+ ['curl','Curl martillo','Bíceps'],['curlB','Curl martillo alterno de pie','Bíceps'],
+ ['trapB','Encogimiento de hombros polea baja','Trapecio'],
+ ['extend','Extensión de muñeca polea baja','Antebrazo'],
+]:[]),
 ].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
-const days=[{id:dayId,weekday:3,name:'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
-const items=exercises.slice(0,6).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
+const days=[{id:dayId,weekday:focus?2:3,name:focus?'Espalda y bíceps':'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
+const items=(focus?exercises.filter(e=>['row','lat','curl'].includes(e.id)):exercises.slice(0,6)).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
 const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
 const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:authUser.id,exp:2070000000})).toString('base64url')+'.dummy';
 async function main(){
@@ -83,6 +91,35 @@ async function main(){
      const mins = label => p.locator('dl.whole-time dt').filter({hasText:label}).locator('xpath=following-sibling::dd[1]').innerText().then(s=>parseInt(s));
      return { target,total:await mins('Total estimado'),warmup:await mins('Calentamiento'),strength:await mins('Fuerza'),core:await mins('Core'),cardio:await mins('Cardio · al final') };
    };
+   if (focus) {
+     const totals=[];
+     for (const duration of [45,60]) {
+       const plan=await details(duration);
+       assert(plan.total<=duration,JSON.stringify(plan));
+       totals.push(plan.total);
+     }
+     await details(45);
+     assert.deepEqual(writes,[]);
+     await button('Empezar sesión').click();
+     await p.locator('#training-plan').waitFor();
+     const snap=db.sessions[0].workout_plan;
+     const planned=snap.items.filter(i=>i.sets>0).map(i=>i.exercise_id);
+     assert.equal(snap.targetMinutes,45);
+     assert.equal(planned.filter(id=>['trap','trapB'].includes(id)).length,1);
+     assert.equal(planned.filter(id=>['extend','wrist'].includes(id)).length,1);
+     assert(planned.includes(focus==='A'?'trap':'trapB'));
+     assert(planned.includes(focus==='A'?'wrist':'extend'));
+     assert.equal(writes.length,1);
+     assert.equal(writes[0][0],'sessions');
+     const saved=JSON.stringify(snap);
+     await p.reload();
+     await p.locator('#training-plan').waitFor();
+     assert.equal(JSON.stringify(db.sessions[0].workout_plan),saved);
+     assert.equal(writes.length,1);
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile upper-body '+focus+'; 45/60 budgets '+totals.join('/')+'; saved plan preserved on reload');
+     return;
+   }
    const suggested=p.getByRole('button',{name:/^Sugerido · \d+ min$/});
    assert.equal(await suggested.getAttribute('aria-pressed'),'true');
    assert.equal(await button('75 min').count(),0);
