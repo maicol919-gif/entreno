@@ -190,3 +190,17 @@ it('deduplicates matched names across muscle groups but preserves meaningful var
   expect(sessionOptions(back,[back,seated,seatedAlias,one],[row(back)]).map(e=>e.id)).toContain(one.id)
   expect(sessionOptions(back,[back,seated,seatedAlias,one],[row(back)]).map(e=>e.id)).toHaveLength(2)
 })
+
+it('usa solo una lateral y un pájaro por plan sin borrar la opción preferida', () => {
+  const lateral = ex('Elevación lateral mancuernas','Hombros')
+  const pause = {...ex('Elevación unilateral isométrica','Hombros'),preference:1}
+  const fly = ex('Elevación posterior mancuernas','Hombros')
+  const reverse = {...ex('Pec deck inverso','Hombros'),preference:1}
+  const press = ex('Press militar mancuernas','Hombros')
+  const face = ex('Face pull polea','Hombros')
+  const shrugs = ex('Encogimiento de hombros mancuernas','Trapecio')
+  const eq=[lateral,pause,fly,reverse,press,face,shrugs]
+  const rows=eq.map(e=>row(e))
+  expect(uniqueExerciseVariants(rows,new Map(eq.map(e=>[e.id,e])))).toEqual([rows[1],rows[3],rows[4],rows[5],rows[6]])
+  expect(rows).toHaveLength(7)
+})

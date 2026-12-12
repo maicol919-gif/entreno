@@ -26,7 +26,7 @@ export const GUIDES: Record<string, Guide> = {
   },
   "Extensión de muñeca polea baja": {
     setup: "Siéntate cerca de la polea baja. Apoya el antebrazo en el muslo y sujeta el asa con la palma hacia el suelo.",
-    steps: ["Eleva los nudillos sin mover el antebrazo ni el codo.", "Vuelve despacio sin perder la tensión del cable."],
+    steps: ["Eleva los nudillos sin mover el antebrazo ni el codo.", "Vuelve despacio sin perder la tensión del cable.", "Termina las repeticiones de ese lado, cambia de mano y usa el mismo peso si lo controlas igual."],
     errors: ["Mover codo u hombro", "Girar la palma hacia arriba"],
   },
   "Crunch en polea con cuerda": {
@@ -41,12 +41,12 @@ export const GUIDES: Record<string, Guide> = {
   },
   "Flexión de muñeca polea baja": {
     setup: "Siéntate cerca de la polea baja, apoya el antebrazo en el muslo y sujeta el asa con la palma hacia arriba.",
-    steps: ["Acerca la palma hacia el antebrazo moviendo solo la muñeca.", "Regresa despacio manteniendo el antebrazo apoyado."],
+    steps: ["Acerca la palma hacia el antebrazo moviendo solo la muñeca.", "Regresa despacio manteniendo el antebrazo apoyado.", "Usa una carga que te permita repetir sin mover el codo y sigue las repeticiones del plan, sin forzar el fallo."],
     errors: ["Mover codo u hombro", "Girar el antebrazo"],
   },
   "Elevación posterior mancuernas": {
     setup: "De pie, flexiona un poco las rodillas e inclina el torso desde la cadera. Sujeta dos mancuernas con los brazos hacia el suelo.",
-    steps: ["Abre ambos brazos hacia fuera con los codos suaves, sin ponerte de pie.", "Baja con control sin cambiar la inclinación del torso."],
+    steps: ["En estos pájaros, abre ambos brazos hacia fuera con los codos suaves, sin ponerte de pie.", "Baja con control sin cambiar la inclinación del torso."],
     errors: ["Usar impulso de la cadera", "Doblar demasiado los codos"],
   },
   "Subida a escalón bajo con apoyo": {
@@ -458,7 +458,7 @@ export const GUIDES: Record<string, Guide> = {
   },
   'Elevación lateral mancuernas': {
     setup: "De pie, mancuernas a los lados, ligera flexión de codos.",
-    steps: ["Sube los brazos a los lados hasta la altura de los hombros.","Baja en 2 s.","Peso ligero y sin balanceo."],
+    steps: ["Abre hacia los lados, no hacia delante. Sube hasta la altura de los hombros o un poco menos si te resulta más cómodo.","Baja en unos 2 s sin balancearte.","Sube el peso solo cuando controles todas las repeticiones con el mismo recorrido."],
     errors: ["Balancear el cuerpo","Subir por encima de los hombros","Encoger el trapecio"],
     query: "elevación lateral mancuernas técnica",
   },

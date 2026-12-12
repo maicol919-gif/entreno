@@ -1,3 +1,8 @@
+## 3.71 · Hombros y muñeca sin duplicados
+
+- Cuenta las laterales con pausa y la máquina inversa como alternativas del mismo movimiento. Conserva la variante preferida.
+- Aclara la ejecución y progresión en las guías de laterales, pájaros y muñeca.
+
 ## 3.70 · Antebrazo y trapecio en las rutinas
 
 - En las rutinas de torso, el antebrazo cuenta como fuerza. Alterna flexión y extensión de muñeca según la variante y busca el mismo movimiento en otro equipo antes de cambiarlo.
