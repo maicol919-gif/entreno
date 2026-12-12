@@ -1,3 +1,8 @@
+## 3.72 · Core con más variedad
+
+- Si dos entrenos seguidos repitieron el mismo core, cambia un movimiento cuando hay una alternativa adecuada.
+- La guía de abductora aclara la postura recta y la inclinación leve opcional.
+
 ## 3.71 · Hombros y muñeca sin duplicados
 
 - Cuenta las laterales con pausa y la máquina inversa como alternativas del mismo movimiento. Conserva la variante preferida.

@@ -433,7 +433,7 @@ export const GUIDES: Record<string, Guide> = {
     query: "elevación de piernas tumbado abdomen",
   },
   'Abductor máquina': {
-    setup: "Siéntate con la espalda apoyada y las almohadillas por fuera de las rodillas.",
+    setup: "Siéntate con la espalda apoyada y las almohadillas por fuera de las rodillas. Si te resulta cómodo, puedes inclinarte un poco hacia delante, con ambos lados de la cadera apoyados y sin girar el tronco. La postura recta sigue siendo válida.",
     steps: ["Abre las piernas hasta el rango cómodo.","Aprieta 1 s.","Vuelve en 2 s sin chocar las pesas."],
     errors: ["Rebotar","Despegar la cadera del asiento","Peso excesivo con rango corto"],
     query: "abductor máquina técnica",

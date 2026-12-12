@@ -19,10 +19,22 @@ export function coreLabel(ex: Exercise) {
 const automaticCore = (ex: Exercise) => !/^(?:crunch(?: en suelo)?|abdominales estilo bicicleta)$/i.test(ex.name)
 const preferenceRank = (ex: Exercise) => ex.preference ?? 0
 
+// Count labels that describe effectively the same movement as one choice.
+const coreMovement = (e: Exercise) => {
+  const name=e.name.trim().toLowerCase()
+  if (/^plancha(?: frontal)?(?: peso corporal)?$/.test(name)) return 'plancha frontal'
+  if (/^pallof press (?:de pie|con pausa)$/.test(name)) return 'pallof de pie'
+  return name
+}
+
 export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog: Exercise[], variant: 'A' | 'B', recent: readonly ReadonlySet<string>[] = []) {
-  const recency = (ex: Exercise) => recent.reduce((rank, ids, i) => rank + (ids.has(ex.id) ? recent.length - i : 0), 0)
   const available = catalog.filter(availableForWorkout)
   const byId = new Map(catalog.map(x => [x.id,x]))
+  const recentMoves = recent.map(ids => new Set([...ids].flatMap(id => {
+    const e = byId.get(id)
+    return e && corePattern(e) ? [coreMovement(e)] : []
+  })))
+  const recency = (ex: Exercise) => recentMoves.reduce((rank, moves, i) => rank + (moves.has(coreMovement(ex)) ? recentMoves.length - i : 0), 0)
   const base = (eligible[0] ?? rows[0])
   if (!base) return []
   const strength = rows.filter(r => {
@@ -34,15 +46,37 @@ export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog
     antirotation: variant === 'A' ? ['Pallof press de pie','Pallof press con pausa'] : ['Pallof press con pausa','Pallof press de pie'],
     stability: variant === 'A' ? ['Plancha frontal','Plancha frontal inclinada','Plancha'] : ['Plancha frontal inclinada','Plancha frontal','Plancha'],
   }
-  for (const [i,p] of (['stability','antirotation','flexion'] as const).entries()) {
+  const patterns = ['stability','antirotation','flexion'] as const
+  const candidates = new Map<CorePattern, Exercise[]>()
+  const preferred = new Map<CorePattern, Exercise>()
+  for (const p of patterns) {
     // Variantes verificables del patrón. Las estabilidades propuestas son isométricas,
     // para no interpretar como segundos las repeticiones de ejercicios dinámicos.
     const rank = (name: string) => {
       const index = order[p].indexOf(name)
       return index < 0 ? order[p].length : index
     }
-    const found = available.filter(x => corePattern(x) === p && automaticCore(x) && (p !== 'stability' || isometricCore(x.name)))
-      .sort((a,b) => preferenceRank(b)-preferenceRank(a) || recency(a)-recency(b) || rank(a.name)-rank(b.name) || a.name.localeCompare(b.name, 'es'))[0]
+    const list = available.filter(x => corePattern(x) === p && automaticCore(x) && (p !== 'stability' || isometricCore(x.name)))
+      .sort((a,b) => preferenceRank(b)-preferenceRank(a) || recency(a)-recency(b) || rank(a.name)-rank(b.name) || a.name.localeCompare(b.name, 'es'))
+    candidates.set(p,list)
+    if (list[0]) preferred.set(p,list[0])
+  }
+  const [last, prior] = recentMoves
+  const selected = new Set([...preferred.values()].map(coreMovement))
+  // Compare what was done, including shorter sessions with only part of the block.
+  // Keep all other preferences and favor changing the machine crunch when possible.
+  if (last?.size && prior && last.size === prior.size && [...last].every(k => prior.has(k) && selected.has(k))) {
+    for (const p of ['flexion','antirotation','stability'] as const) {
+      const current = preferred.get(p)
+      if (!current || !last.has(coreMovement(current))) continue
+      const alternate = candidates.get(p)?.find(e => !selected.has(coreMovement(e)) && !/plancha.*inclinada/i.test(e.name))
+      if (!alternate) continue
+      preferred.set(p,alternate)
+      break
+    }
+  }
+  for (const [i,p] of patterns.entries()) {
+    const found = preferred.get(p)
     if (found) strength.push({ ...base,id:base.day_id+'-core-'+p,exercise_id:found.id,position:150+i,sets:2,rep_min:found.rep_min,rep_max:found.rep_max,rir_target:3,start_week:1,block:null,note:null })
   }
   return strength

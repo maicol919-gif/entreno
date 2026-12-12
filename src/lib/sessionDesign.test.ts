@@ -73,6 +73,26 @@ describe('bloques y cambios de una sesión',()=>{
     expect(rotated.map(i=>i.exercise_id)).toEqual([rower.id,plank.id,pallof.id,cable.id])
     expect(variedCore(day, day, [rower,plank,crunch,bike,dead], 'A').map(i=>i.exercise_id)).toEqual([rower.id,plank.id])
   })
+  it('no repite un tercer bloque de core ni considera una plancha renombrada una variante', () => {
+    const favorite = {...machine,preference:1}
+    const alias = ex('Plancha')
+    const day = [row(rower)]
+    const all = [...catalog.filter(e=>e.id!==machine.id),favorite,alias]
+    const last = [new Set([alias.id,pallof.id,machine.id]), new Set([plank.id,pallof.id,machine.id])]
+    expect(variedCore(day,day,all,'A',last).at(-1)?.exercise_id).toBe(cable.id)
+    expect(variedCore(day,day,all,'A',last.slice(0,1)).at(-1)?.exercise_id).toBe(machine.id)
+    expect(variedCore(day,day,all.map(e=>e.id===cable.id?{...e,avoid_in_plans:true}:e),'A',last).at(-1)?.exercise_id).toBe(machine.id)
+  })
+  it('rota el patrón realmente usado en dos sesiones cortas, sin volver a la plancha inclinada', () => {
+    const side=ex('Plancha lateral')
+    const inclined=ex('Plancha frontal inclinada')
+    const day=[row(rower)]
+    const all=[...catalog.map(e=>e.id===plank.id?{...e,preference:1}:e),side,inclined]
+    const history=[new Set([plank.id]),new Set([plank.id])]
+    const rotated=variedCore(day,day,all,'A',history)
+    expect(rotated.find(i=>i.position===150)?.exercise_id).toBe(side.id)
+    expect(variedCore(day,day,all.filter(e=>e.id!==side.id),'A',history).find(i=>i.position===150)?.exercise_id).toBe(plank.id)
+  })
   it('ofrece las dos variantes de mancuerna y no reusa el vídeo del banco', () => {
     const bench = ex('Sentadilla a banco con mancuerna','Cuádriceps')
     const goblet = ex(GOBLET_SQUAT_NAME,'Cuádriceps')
