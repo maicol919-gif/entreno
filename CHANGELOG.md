@@ -1,3 +1,7 @@
+## 3.83
+
+- Evolución compara el mismo ejercicio sin seleccionar gimnasio ni máquina, también con registros anteriores. Los ajustes del equipo siguen como notas opcionales y el historial no cambia.
+
 ## 3.82
 
 - Evolución compara primeras series de trabajo con variante, carga y RIR comparables. Los ajustes de máquina seleccionados se vinculan a las series nuevas en el dispositivo; no se atribuyen máquinas a los registros anteriores. El gráfico sigue mostrando el historial sin declarar comparables todas las sesiones.

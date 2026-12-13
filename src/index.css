@@ -963,5 +963,5 @@ label { color: #a4b1ad; }
 .evolution-review-item { display:grid; gap:4px; padding-top:7px; margin-top:3px; border-top:1px solid rgba(255,255,255,.08); }
 .evolution-volume-review { overflow-wrap:anywhere; }
 
-.comparison-station,.comparison-insight { display:grid; gap:5px; margin-top:10px; overflow-wrap:anywhere; }
+.comparison-insight { display:grid; gap:5px; margin-top:10px; overflow-wrap:anywhere; }
 .comparison-insight small { color:var(--muted); }

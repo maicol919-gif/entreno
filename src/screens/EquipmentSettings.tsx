@@ -2,14 +2,12 @@ import { useId, useState, type FormEvent } from 'react'
 import { equipmentKey } from '../lib/exerciseRecord'
 import { adjustmentLimit, equipmentPresetsKey, readEquipmentPresets, saveEquipmentPreset, stationKey, stationLimit, type EquipmentPreset } from '../lib/equipmentPresets'
 
-import { identifyStation, readComparisonValue, stationForSession, writeComparisonValue } from '../lib/comparableProgress'
-
 function readSaved(key: string, practice: boolean) {
   if (practice) return null
   try { return localStorage.getItem(key) } catch { return null }
 }
 
-export default function EquipmentSettings({ exerciseId, practice, sessionId }: { exerciseId: string; practice: boolean; sessionId?: string }) {
+export default function EquipmentSettings({ exerciseId, practice }: { exerciseId: string; practice: boolean }) {
   const headingId = useId()
   const storageKey = equipmentPresetsKey(exerciseId)
   const [presets, setPresets] = useState(() => readEquipmentPresets(readSaved(storageKey, practice)))
@@ -17,16 +15,6 @@ export default function EquipmentSettings({ exerciseId, practice, sessionId }: {
   const [editing, setEditing] = useState<{ original: string | null; station: string; adjustment: string } | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-
-  const selectionKey = sessionId && !practice ? stationForSession(sessionId, exerciseId) : ''
-  const [selected, setSelected] = useState(() => selectionKey ? readComparisonValue(selectionKey) : '')
-  const confirmed = presets.some(p => identifyStation(p) === selected) ? selected : ''
-  function choose(value: string) {
-    if (!selectionKey) return
-    if (!writeComparisonValue(selectionKey,value)) {setError('No se pudo guardar la máquina para la comparación.'); return}
-    setSelected(value)
-    setError('')
-  }
 
   function open(preset?: EquipmentPreset, oldAdjustment = '') {
     setEditing({ original: preset ? stationKey(preset.station) : null, station: preset?.station ?? '', adjustment: preset?.adjustment ?? oldAdjustment.slice(0, adjustmentLimit) })
@@ -45,7 +33,6 @@ export default function EquipmentSettings({ exerciseId, practice, sessionId }: {
     try {
       if (!practice) localStorage.setItem(storageKey, JSON.stringify(next.presets))
       setPresets(next.presets)
-      if (selectionKey && !next.presets.some(p => identifyStation(p) === selected)) choose('')
       setEditing(null)
       setError('')
       setNotice(practice ? 'Ajuste actualizado en modo prueba.' : 'Ajuste guardado.')
@@ -75,17 +62,9 @@ export default function EquipmentSettings({ exerciseId, practice, sessionId }: {
           <button type="button" className="link" aria-label={`Editar ${preset.station}`} onClick={() => open(preset)}>Editar</button>
         </li>)}
       </ul> : <>
-        <p className="muted">Guarda cómo dejas el asiento, el respaldo o la polea.</p>
+        <p className="muted">Si quieres, anota cómo dejas el asiento, el respaldo o la polea.</p>
         <button type="button" onClick={() => open()}>Guardar mi primer ajuste</button>
       </>}
-      {selectionKey && presets.length > 0 && <label className="comparison-station">Máquina de esta sesión
-        <select value={confirmed} onChange={event=>choose(event.target.value)}>
-          <option value="">Sin identificar</option>
-          {presets.map(preset=><option key={stationKey(preset.station)} value={identifyStation(preset)}>{preset.station}</option>)}
-        </select>
-        <small className="muted">Elígela antes de registrar series. Pon gimnasio y máquina en el nombre si tienes varias.</small>
-        {error && <small className="err" role="alert">{error}</small>}
-      </label>}
       {legacy && <details><summary>Ajuste anterior sin máquina</summary><p>{legacy}</p><button type="button" className="link" onClick={() => open(undefined, legacy)}>Usar en una máquina nueva</button></details>}
     </>}
     {notice && <small role="status">{notice}</small>}

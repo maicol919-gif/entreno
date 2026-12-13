@@ -113,16 +113,14 @@ async function main(){
      await p.evaluate(([machine,different])=>{localStorage.setItem('entreno.comparison.set.p1-1',machine);localStorage.setItem('entreno.comparison.set.p2-1',different)},[machine,different]);
      await button('Evolución').click();
      const card=p.getByRole('complementary',{name:'Comparación de rendimiento'});
-     await card.getByText('Sin datos comparables todavía.',{exact:true}).waitFor();
      await p.getByText('3 sesiones registradas',{exact:true}).waitFor();
-     await p.evaluate(machine=>localStorage.setItem('entreno.comparison.set.p3-1',machine),machine);
-     await button('Historial').click();await button('Progreso').click();
-     await card.getByText('Mejor serie con esfuerzo similar',{exact:true}).waitFor();
-     await card.getByText(/80 kg × 10 · RIR 2/).waitFor();
+     await card.getByText('Mejor registro con esfuerzo similar',{exact:true}).waitFor();
+     await card.getByText(/80 kg × 11 · RIR 2/).waitFor();
      await card.getByText(/80 kg × 12 · RIR 2/).waitFor();
-     assert.equal(await card.getByText(/80 kg × 11/).count(),0);
+     assert.equal(await card.getByText(/Darko|Synergym|Elige la misma máquina/i).count(),0);
+     assert.equal(await card.getByText(/80 kg × 10/).count(),0);
      assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
-     console.log('PASS mobile comparison: 80 × 10 → 80 × 12, excludes other gym and unknown machine, no writes');
+     console.log('PASS mobile comparison: 80 × 11 → 80 × 12 across old station tags and without new tag, no writes');
      return;
    }
    if(qaTrend){

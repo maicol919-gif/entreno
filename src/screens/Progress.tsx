@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
-import { compareFirstSeries, readComparisonValue, stationForSet } from '../lib/comparableProgress'
+import { compareFirstSeries } from '../lib/comparableProgress'
 import { totalLoad } from '../lib/progression'
 import { equivalentPerWeek, muscleVolume, MUSCLES, WEEKLY_MUSCLE_GOAL } from '../lib/muscleVolume'
 import { remainingMuscleVolume, selectedVolumeSession, type VolumeSession } from '../lib/plannedMuscleVolume'
@@ -186,7 +186,7 @@ function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises:
     }).filter((p): p is { date: string; value: number } => p.value != null).sort((a, b) => a.date.localeCompare(b.date))
   }, [rows, ex, metric, dateOf])
   const unit = metric === 'load' ? (ex?.load_type === 'assistance' ? ' kg de asistencia' : ' kg') : metric === 'reps' ? ' reps en una serie' : ' RIR medio'
-  const comparison = ex ? compareFirstSeries(ex,rows.map(row=>({...row,date:dateOf(row),startedAt:(Array.isArray(row.sessions)?row.sessions[0]:row.sessions).started_at})),id=>readComparisonValue(stationForSet(id))) : null
+  const comparison = ex ? compareFirstSeries(ex,rows.map(row=>({...row,date:dateOf(row),startedAt:(Array.isArray(row.sessions)?row.sessions[0]:row.sessions).started_at}))) : null
   const fmtDay = (date:string) => new Date(date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'})
   const notation = (load:number,reps:number,rir:number) => {
     const unit = ex?.load_type==='assistance' ? 'kg de ayuda' : ex?.load_type==='per_hand' ? 'kg por mano' : ex?.load_type==='per_side' ? 'kg por lado' : ex?.load_type==='plates_per_side_plus_bar' ? 'kg en discos por lado' : 'kg'
@@ -209,15 +209,13 @@ function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises:
     {comparison && <aside className="progress-chart-insight comparison-insight" aria-label="Comparación de rendimiento">
       <strong>Comparación de rendimiento</strong>
       {comparison.latest && comparison.previous ? <>
-        <span>{comparison.result==='improved'?'Mejor serie con esfuerzo similar':comparison.result==='same'?'Rendimiento similar':comparison.result==='reserve'?'Misma serie, con más reserva':'La diferencia no confirma una mejora'}</span>
+        <span>{comparison.result==='improved'?'Mejor registro con esfuerzo similar':comparison.result==='same'?'Rendimiento similar':comparison.result==='reserve'?'Misma serie, con más reserva':'La diferencia no confirma una mejora'}</span>
         <small>{fmtDay(comparison.previous.date)}: {notation(comparison.previous.load_kg,comparison.previous.reps,comparison.previous.rir)}</small>
         <small>{fmtDay(comparison.latest.date)}: {notation(comparison.latest.load_kg,comparison.latest.reps,comparison.latest.rir)}</small>
-        <small>Primera serie de trabajo de cada sesión{comparison.machine ? ' · ' + comparison.machine : ''}.</small>
+        <small>Primera serie de trabajo de cada sesión.</small>
       </> : <>
         <span>Sin datos comparables todavía.</span>
-        <small>{comparison.reason==='station'||comparison.reason==='match_station'
-          ? 'Elige la misma máquina en dos sesiones y registra el RIR. La identificación de la máquina se guarda en este dispositivo.'
-          : comparison.reason==='unsupported' ? 'El gráfico conserva tu historial, pero estas series no se comparan por carga.'
+        <small>{comparison.reason==='unsupported' ? 'El gráfico conserva tu historial, pero estas series no se comparan por carga.'
           : 'Se necesitan dos primeras series de trabajo de la misma variante, con carga, repeticiones y RIR parecido (0 a 2). El RIR 3+ no es exacto.'}</small>
       </>}
     </aside>}
