@@ -3,6 +3,7 @@ const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
 const runtime=runtimeModule?.default ?? runtimeModule;
 const focus=process.env.QA_FOCUS;
+const qaCore=process.env.QA_CORE==='1';
 const day=focus==='B'?'2026-12-12':'2026-12-05';
 const dayId='d1', baseDate=day+'T13:00:00Z';
 const exercises=[
@@ -15,6 +16,7 @@ const exercises=[
 ['machine','Crunch abdominal máquina','Abdomen'],['crunch','Crunch','Abdomen'],
 ['plank','Plancha frontal','Abdomen'],['pallof','Pallof press de pie','Abdomen'],['dead','Dead Bug','Abdomen'],
 ['goblet','Sentadilla goblet sin banco','Cuádriceps'],
+...(qaCore?[['side','Plancha lateral','Abdomen'],['bird','Bird dog','Abdomen']]:[]),
 ...(focus?[
  ['row','Remo Hammer máquina','Espalda'],['rowB','Remo a una mano con mancuerna','Espalda'],
  ['lat','Jalón al pecho','Espalda'],['latB','Jalón al pecho agarre neutro','Espalda'],
@@ -35,6 +37,8 @@ async function main(){
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
+  if(k==='workout_plan->>guidedCoreEnabled')return v==='eq.true'&&row.workout_plan?.guidedCoreEnabled===true;
+  if(k==='workout_plan->>guidedCore')return v==='is.null'?!row.workout_plan?.guidedCore:!!row.workout_plan?.guidedCore;
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
   if(op==='eq') return String(row[k])===val;
@@ -91,6 +95,53 @@ async function main(){
      const mins = label => p.locator('dl.whole-time dt').filter({hasText:label}).locator('xpath=following-sibling::dd[1]').innerText().then(s=>parseInt(s));
      return { target,total:await mins('Total estimado'),warmup:await mins('Calentamiento'),strength:await mins('Fuerza'),core:await mins('Core'),cardio:await mins('Cardio · al final') };
    };
+   if(qaCore){
+     await button('90 min').click();
+     await button('Empezar sesión').click();
+     const entry=p.getByRole('button',{name:/Core guiado Con temporizador/});
+     await entry.click();
+     const original=db.sessions[0].workout_plan;
+     const timer=p.getByRole('timer',{name:'Tiempo de la fase'});
+     assert.equal(await timer.textContent(),'0:20');
+     await ctx.route('https://music.amazon.es/**',route=>route.fulfill({body:'Página de música simulada'}));
+     const music=p.getByRole('link',{name:/Amazon Music/});
+     assert.equal(await music.getAttribute('href'),'https://music.amazon.es/tracks/B09VRHSQY5');
+     const [pop]=await Promise.all([p.waitForEvent('popup'),music.click()]);
+     assert.equal(await timer.textContent(),'0:20');
+     await pop.close();
+     assert.equal(writes.length,1);
+     await button('‹ Volver al entreno').click();
+     assert.equal(writes.length,1);
+     await entry.click();
+     await button('Empezar core').click();
+     await p.clock.fastForward(5000);
+     await button('Pausar').click();
+     const paused=await timer.textContent();
+     assert(!['0:20','0:00'].includes(paused));
+     await p.clock.fastForward(17000);
+     assert.equal(await timer.textContent(),paused);
+     await button('Reanudar').click();
+     await p.clock.fastForward(15500);
+     assert.match(await p.locator('#guided-core-title').textContent(),/Cambio/);
+     await p.clock.fastForward(100000);
+     await button('Guardar core guiado').click();
+     await p.getByText('✓ Core guiado',{exact:false}).waitFor();
+     assert.equal(db.sessions[0].workout_plan.guidedCore.seconds,110);
+     assert.deepEqual(db.sessions[0].workout_plan.items,original.items);
+     assert.equal(db.sessions[0].workout_plan.cardioMinutes,original.cardioMinutes);
+     assert.equal(db.sets.length,0);
+     assert.equal(db.cardio_logs.length,0);
+     assert.equal(writes.length,2);
+     await p.reload();
+     await p.getByText('✓ Core guiado',{exact:false}).waitFor();
+     assert.equal(await entry.count(),0);
+     assert.equal(writes.length,2);
+     await p.getByRole('button',{name:/Cardio en cinta/}).click();
+     await p.getByRole('button',{name:/Mi caminata inclinada/}).waitFor();
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile core guided: external music alone, timer, pause, transitions, saved plan, reload and cardio isolation');
+     return;
+   }
    if (focus) {
      const totals=[];
      for (const duration of [45,60]) {

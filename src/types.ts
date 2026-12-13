@@ -76,6 +76,8 @@ export interface SavedWorkout {
   week: number
   skipped?: number
   superset?: SupersetPair | null
+  guidedCoreEnabled?: boolean
+  guidedCore?: import('./lib/guidedCore').GuidedCoreLog
   curl37ExerciseId?: string
   freeStyle?: import('./lib/freeWorkout').FreeStyle
   freeSteps?: import('./lib/freeWorkout').FreeStep[]

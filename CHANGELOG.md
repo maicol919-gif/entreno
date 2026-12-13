@@ -1,3 +1,8 @@
+## 3.73 · Core guiado
+
+- Bloque opcional con cuenta atrás, cambios de lado, pausa y enlace de música; sustituye al core previsto al guardarlo.
+- El historial distingue bloques guiados de series de fuerza y del cardio.
+
 ## 3.72 · Core con más variedad
 
 - Si dos entrenos seguidos repitieron el mismo core, cambia un movimiento cuando hay una alternativa adecuada.

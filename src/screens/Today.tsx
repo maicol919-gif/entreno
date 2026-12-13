@@ -18,6 +18,8 @@ import RoutineChoices from './RoutineChoices'
 import { latestRoutineDates } from '../lib/routineRecency'
 import Cardio from './Cardio'
 import FreeSession from './FreeSession'
+import GuidedCore from './GuidedCore'
+import { guidedPhases, ordinaryItems, replaceableCore, type CorePhase } from '../lib/guidedCore'
 import { STYLE } from '../lib/freeWorkout'
 import { amendWorkout, coreLabel, durationSlots, isometricCore, sessionOptions, variedCore } from '../lib/sessionDesign'
 import { cardioPhase, levelMinutes, type LegContext } from '../lib/treadmill'
@@ -251,6 +253,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [lastSoreness, setLastSoreness] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [openCardio, setOpenCardio] = useState(false)
+  const [coreRun,setCoreRun] = useState<{sessionId:string; phases:CorePhase[]} | null>(null)
+  const [coreEligible,setCoreEligible] = useState<string | null>(null)
   const [openFree, setOpenFree] = useState(false)
   const [latestFree, setLatestFree] = useState<Session | null>(null)
   const [cardioMin, setCardioMin] = useState(0)
@@ -297,7 +301,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     if (!doneError && doneRows) {
       setLastRoutineDates(latestRoutineDates(doneRows, today))
       setRecentCore(doneRows.filter(r => r.date <= today && r.id !== cur?.id).slice(-2).reverse().map(r =>
-        new Set(r.sets.filter(set => !set.is_warmup).map(set => set.exercise_id))
+        new Set([...r.sets.filter(set => !set.is_warmup).map(set => set.exercise_id), ...((r.workout_plan as SavedWorkout | null)?.guidedCore?.moves ?? [])])
       ))
       const counts: Record<string,number> = {}
       for (const row of doneRows) if (row.day_id && row.date <= today) counts[row.day_id]=(counts[row.day_id] ?? 0)+1
@@ -413,11 +417,11 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const visibleExerciseIds = new Set(eligible.map(i => i.exercise_id))
   const futureIds = new Set(items.filter(i => i.day_id === dayId && i.start_week > visibleWeek && !visibleExerciseIds.has(i.exercise_id)).map(i => i.exercise_id))
   const slots = session ? null : durationSlots(variedCore(rotated.items, eligible, exercises, variant, recentCore), eligible, exercises, day?.weekday ?? 0, variant, futureIds)
-  const dayItems = snapshot?.items ?? (slots ? [...orderWorkout(slots.base, exById), ...slots.extras] : itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position))
+  const dayItems = snapshot ? ordinaryItems(snapshot.items,snapshot.guidedCore) : (slots ? [...orderWorkout(slots.base, exById), ...slots.extras] : itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position))
   const extraIds = new Set(slots?.extras.map(i => i.id))
   const focusMinimum = Object.fromEntries((slots?.focusIds ?? []).map(id => [id, 1]))
 
-  const dayExerciseKey = dayItems.map((i) => i.exercise_id).join(',')
+  const dayExerciseKey = [...new Set([...dayItems.map(i=>i.exercise_id), ...exercises.filter(e=>e.muscle_primary==='Abdomen').map(e=>e.id)])].join(',')
   const sessionId = session?.id ?? null
   useEffect(() => {
     setDeferred(sessionId ? readDeferred(sessionId) : [])
@@ -430,6 +434,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
   // ejercicios que incomodaron la última vez que se hicieron (y no se han vuelto a hacer sin marca)
   useEffect(() => {
+    let live = true
+    setCoreEligible(null)
     const ids = dayExerciseKey ? dayExerciseKey.split(',') : []
     if (ids.length === 0) {
       setFlags({})
@@ -440,6 +446,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         supabase.from('session_exercise_notes').select('exercise_id,session_id,uncomfortable,discomfort_reason,sessions!inner(date)').in('exercise_id', ids),
         supabase.from('sets').select('exercise_id,session_id,sessions!inner(date)').in('exercise_id', ids).eq('done', true),
       ])
+      if(!live || notes.error || sets.error) return
       const dateOf = (r: { sessions: unknown }) => {
         const s = r.sessions as { date: string } | { date: string }[]
         return Array.isArray(s) ? s[0].date : s.date
@@ -452,12 +459,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       }
       const out: Record<string, Flag> = {}
       for (const r of (notes.data ?? []) as unknown as { exercise_id: string; session_id: string; uncomfortable: boolean; discomfort_reason: string | null; sessions: unknown }[]) {
-        if (!r.uncomfortable || !r.discomfort_reason || r.session_id === sessionId) continue
+        if (!r.uncomfortable || r.session_id === sessionId) continue
         const d = dateOf(r)
         if (d >= (lastTrained.get(r.exercise_id) ?? '') && d >= (out[r.exercise_id]?.date ?? '')) out[r.exercise_id] = { reason: r.discomfort_reason, date: d }
       }
       setFlags(out)
+      setCoreEligible(sessionId)
     })()
+    return ()=>{live=false}
   }, [dayExerciseKey, sessionId, openItem])
 
   function chooseRoutine(id: string | null) {
@@ -483,7 +492,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       const workout_plan: SavedWorkout = { version: 1, variant, items: activeItems.map(i => {
         const rx = rxFor(i, exById.get(i.exercise_id)!)
         return { ...i, sets:rx.sets, rep_min:rx.repMin, rep_max:rx.repMax, rir_target:rx.rirTarget }
-      }), maxMinutes:null, targetMinutes:budget, cardioMinutes:timePlan.cardio, cardioOptional:cardio?.optional ?? true, restSeconds:settings.rest_seconds, week, preparation, ...(plannedPair ? { superset:plannedPair } : {}) }
+      }), maxMinutes:null, targetMinutes:budget, cardioMinutes:timePlan.cardio, cardioOptional:cardio?.optional ?? true, restSeconds:settings.rest_seconds, week, preparation, guidedCoreEnabled:true, ...(plannedPair ? { superset:plannedPair } : {}) }
       const { data, error } = await supabase.from('sessions').insert({ date: today, day_id: dayId, workout_plan }).select('*').single()
       if (error?.code === '23505') {
         await refresh()
@@ -611,6 +620,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     }
     const amended=amendWorkout(base,item.id,alt??null,performed)
     if(!amended)return false
+    if(exById.get(item.exercise_id)?.muscle_primary==='Abdomen') amended.guidedCoreEnabled=false
     if(!replacementId) amended.skipped=(base.skipped??0)+1
     const result=await supabase.from('sessions').update({workout_plan:amended}).eq('id',session.id).eq('status','in_progress').select('id')
     if(result.error||!result.data?.length)return false
@@ -717,10 +727,11 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const dateLabel = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)
   const routineNames = Object.fromEntries([...days, ...routineDays].map((d) => [d.weekday, d.name]))
 
-  const coverage = sessionCoverage(session?.workout_plan?.items ?? activeItems.map(i => ({
+  const coverage = sessionCoverage(snapshot ? ordinaryItems(snapshot.items,snapshot.guidedCore) : activeItems.map(i => ({
     exercise_id: i.exercise_id, sets: rxFor(i, exById.get(i.exercise_id)!).sets,
   })), doneCount)
-  const savedCoverage = sessionCoverage(rawSession?.workout_plan?.items ?? [], doneCount)
+  const savedPlan = rawSession?.workout_plan
+  const savedCoverage = sessionCoverage(ordinaryItems(savedPlan?.items ?? [],savedPlan?.guidedCore), doneCount)
   const cardioMissing = !!cardio && plannedCardio > 0 && cardioMin === 0
   const askFinish = () => {
     if (!coverage.qualifies || cardioMissing) { setCloseError(''); setConfirmFinish(true) }
@@ -750,6 +761,29 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     } catch { setSupersetError('No se pudo separar el bloque. Inténtalo otra vez.') }
     finally { separating.current = false }
   }
+
+  const replaceable = snapshot ? replaceableCore(snapshot,exById,doneCount) : []
+  const guided = coreEligible && coreEligible===sessionId && replaceable.length && cardioMin===0
+    ? guidedPhases(exercises,new Set(Object.keys(flags)),recentCore) : []
+  const canGuide = guided.length>0 && snapshot?.guidedCoreEnabled && session?.status==='in_progress' && readRun()?.sessionId!==sessionId
+
+  async function saveGuided():Promise<boolean> {
+    if(!canGuide || !session || !snapshot || !coreRun || coreRun.sessionId!==session.id || readRun()?.sessionId===session.id)return false
+    const relevant=replaceable.map(i=>i.exercise_id)
+    if(!relevant.length)return false
+    const checks=await supabase.from('sets').select('id',{head:true,count:'exact'}).eq('session_id',session.id).in('exercise_id',relevant).eq('done',true)
+    if(checks.error || checks.count!==0)return false
+    const next={...snapshot,guidedCore:{seconds:coreRun.phases.reduce((sum,p)=>sum+p.seconds,0),moves:[...new Set(coreRun.phases.flatMap(p=>p.move?[p.move.id]:[]))],replacedItemIds:replaceable.map(i=>i.id)}}
+    const result=await supabase.from('sessions').update({workout_plan:next}).eq('id',session.id)
+      .eq('status','in_progress').eq('workout_plan->>guidedCoreEnabled','true').is('workout_plan->>guidedCore',null).select('id')
+    if(result.error||result.data?.length!==1)return false
+    setSession(previous=>previous?.id===session.id?{...previous,workout_plan:next}:previous)
+    setCoreRun(null)
+    return true
+  }
+
+  if(coreRun && coreRun.sessionId===sessionId && session?.status==='in_progress' && !openCardio)
+    return <GuidedCore key={coreRun.sessionId} phases={coreRun.phases} onBack={()=>setCoreRun(null)} onSave={saveGuided} />
 
   if (practicePlan) return <RestProvider practice><WorkoutPractice plan={practicePlan} onExit={() => {setPracticePlan(null);window.scrollTo({top:0})}} /></RestProvider>
 
@@ -913,6 +947,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
           <div className="workout-complete-mark" aria-hidden="true">✓</div>
           <div className="workout-complete-copy">
             <h3>Resumen de la sesión</h3>
+            {snapshot?.guidedCore&&<p>Core guiado · {cardioDurationLabel(snapshot.guidedCore.seconds)}</p>}
             <WorkoutReview sessionId={session.id} sessionDate={session.date} exercises={exercises} exerciseOrder={activeItems.map((item) => item.exercise_id)} cardioMin={cardioMin} />
             <p className="muted">Tu entrenamiento está guardado. Reabre la sesión solo si quieres revisar o editar los ejercicios.</p>
             <button className="primary" onClick={reopen}>Reabrir entrenamiento</button>
@@ -935,13 +970,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       {day && session?.status === 'in_progress' && (
         <section id="training-plan" className="hoy-active-session" aria-label="Ejercicios en curso">
           {snapshot?.preparation && <WarmupCard plan={snapshot.preparation.general} />}
+          {snapshot?.guidedCore&&<p className="card" role="status">✓ Core guiado · {cardioDurationLabel(snapshot.guidedCore.seconds)}</p>}
           {activeItems.map((item) => {
             const ex = exById.get(item.exercise_id)
             if (!ex) return null
             const rx = rxFor(item, ex)
             const done = doneCount[ex.id] ?? 0
             return (
-              <Fragment key={item.id}>{item.id===firstCore&&<div className="new-core-heading"><h3>Core</h3><span>{timePlan.core} min estimados</span></div>}<button className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => openWorkoutItem(item)}>
+              <Fragment key={item.id}>{item.id===firstCore&&<div className="new-core-heading"><h3>Core</h3><span>{timePlan.core} min estimados</span></div>}{item.id===firstCore&&canGuide&&<button className="exrow guided-core-entry" onClick={()=>{setCoreRun({sessionId:session.id,phases:guided});window.scrollTo({top:0})}}><span><strong>Core guiado</strong><small>Con temporizador y música opcional. Sustituye el bloque al guardarlo.</small></span><span className="count">›</span></button>}<button className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => openWorkoutItem(item)}>
                 <span>
                   <strong>{ex.name}</strong>
                   <small>

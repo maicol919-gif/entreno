@@ -931,3 +931,12 @@ label { color: #a4b1ad; }
 .equipment-settings button{min-height:44px}
 .equipment-settings form input{font-size:16px}
 .equipment-settings details{margin-top:.5rem}
+
+.guided-core { display:grid; gap:0.65rem; }
+.guided-core > .ghost { justify-self:start; }
+.guided-core-panel { display:grid; gap:0.75rem; text-align:center; }
+.guided-core-panel > :is(h2,p,figure) { margin:0; }
+.guided-core-time { font-size:clamp(3.75rem,18vw,7.5rem); line-height:1; font-weight:800; font-variant-numeric:tabular-nums; color:#ffb071; padding:0.25em 0; }
+.guided-core-track { display:grid; gap:0.25rem; padding:0.85rem; border:1px solid currentColor; border-radius:0.85rem; color:inherit; text-decoration:none; min-width:0; }
+.guided-core-track span { font-size:0.85rem; }
+.guided-core-entry { margin-bottom:0.5rem; }

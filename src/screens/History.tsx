@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import HistoryCardio from './HistoryCardio'
+import { cardioDurationLabel } from '../lib/cardioDuration'
 import { useData } from '../store'
 import { fmtDate, loadPast } from '../lib/history'
 import { previousSetSummary } from '../lib/exerciseRecord'
@@ -11,11 +12,15 @@ import type { Exercise, PastSession, Session } from '../types'
 export default function HistoryTab() {
   const { exercises } = useData()
   const [open, setOpen] = useState<Exercise | null>(null)
+  const [guided,setGuided]=useState<Session[]>([])
   const [free,setFree]=useState<Session[]>([])
   useEffect(()=>{
     let live=true
     void supabase.from('sessions').select('*').not('workout_plan->>freeStyle','is',null).neq('status','in_progress').order('started_at',{ascending:false}).limit(20).then(({data})=>{
       if(live)setFree((data??[]) as Session[])
+    })
+    void supabase.from('sessions').select('id,date,workout_plan').not('workout_plan->>guidedCore','is',null).neq('status','in_progress').order('started_at',{ascending:false}).limit(20).then(({data})=>{
+      if(live)setGuided((data??[]) as Session[])
     })
     return()=>{live=false}
   },[])
@@ -27,6 +32,9 @@ export default function HistoryTab() {
     <div className="screen">
       <h2>Historial</h2>
       <HistoryCardio />
+      {guided.length>0&&<details className="card"><summary>Core guiado</summary>
+        {guided.map(row=>{const log=row.workout_plan?.guidedCore;return log&&<div key={row.id}><strong>{fmtDate(row.date)} · {cardioDurationLabel(log.seconds)}</strong><p>{log.moves.flatMap(id=>exercises.find(e=>e.id===id)?.name??[]).join(' · ')}</p></div>})}
+      </details>}
       <h3>Por ejercicio</h3>
       {free.length>0&&<details className="card"><summary>Sesiones libres</summary>
         {free.map(row=>{const plan=row.workout_plan;return plan?.freeStyle&&<details key={row.id}><summary>{STYLE[plan.freeStyle].name} · {fmtDate(row.date)} · {Math.round((plan.freeEndedElapsed??0)/60)} min{row.status==='incomplete'?' · incompleta':''}</summary><p>Plan: {[...new Set((plan.freeSteps??[]).filter(x=>x.kind==='work').map(x=>x.name))].join(' · ')}</p></details>})}
