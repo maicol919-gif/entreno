@@ -1,3 +1,7 @@
+## 3.77 · Objetivo semanal de masa muscular
+
+- Evolución compara el volumen con 12 series equivalentes por grupo muscular (directa: 1, indirecta: ½), sin prescribir series extra.
+
 ## 3.76 · Equipo y fotos en Ajustes
 
 - La barra queda en Hoy, Evolución y Ajustes. Fotos y disponibilidad se conservan en Ajustes → Equipo y fotos.

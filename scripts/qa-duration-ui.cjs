@@ -3,6 +3,7 @@ const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
 const runtime=runtimeModule?.default ?? runtimeModule;
 const focus=process.env.QA_FOCUS;
+const qaVolume=process.env.QA_VOLUME==='1';
 const qaGym=process.env.QA_GYM==='1';
 const qaCycle=process.env.QA_CYCLE==='1';
 const qaSmith=process.env.QA_SMITH==='1';
@@ -40,6 +41,10 @@ async function main(){
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
+  if(k.startsWith('sessions.')){
+    const field=k.split('.')[1]; const val=v.slice(v.indexOf('.')+1);
+    return v.startsWith('neq.') ? String(row.sessions?.[field])!==val : String(row.sessions?.[field])===val;
+  }
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>special')return v==='eq.'+row.workout_plan?.special;
   if(k==='workout_plan->>guidedCoreEnabled')return v==='eq.true'&&row.workout_plan?.guidedCoreEnabled===true;
@@ -96,6 +101,31 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(qaVolume){
+     db.exercises.find(e=>e.id==='push').muscles_secondary=['Tríceps','Tríceps'];
+     db.sessions.push({id:'goal-week',date:day,status:'done',source:'app',day_id:dayId},{id:'goal-open',date:day,status:'in_progress',source:'app',day_id:dayId},{id:'goal-old',date:'2026-11-25',status:'done',source:'app',day_id:dayId});
+     function add(session_id,exercise_id,n,is_warmup=false){
+       for(let i=0;i<n;i++)db.sets.push({id:session_id+'-'+exercise_id+'-'+is_warmup+'-'+i,session_id,exercise_id,done:true,is_warmup,set_number:i+1,reps:9,rir:2,load_kg:5});
+     }
+     add('goal-week','push',6);
+     add('goal-week','tri',9);
+     add('goal-week','tri',2,true);
+     add('goal-open','tri',2);
+     add('goal-old','tri',1);
+     await button('Evolución').click();
+     await p.getByRole('heading',{name:'Objetivo de masa muscular'}).waitFor();
+     await p.getByRole('button',{name:'Tríceps: 12 de 12 series equivalentes por semana'}).click();
+     await p.getByText('0 directas · 6 indirectas',{exact:true}).waitFor();
+     await p.getByText('9 directas · 0 indirectas',{exact:true}).waitFor();
+     await p.getByRole('button',{name:'Pecho: 6 de 12 series equivalentes por semana'}).waitFor();
+     await p.getByRole('button',{name:'Antebrazo: 0 de 12 series equivalentes por semana'}).waitFor();
+     await button('30 días').click();
+     await p.getByRole('button',{name:'Tríceps: 3,03 de 12 series equivalentes por semana'}).waitFor();
+     assert.deepEqual(writes,[]);
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile muscular goal: direct + indirect, excludes open and warmup, shows period and no writes');
+     return;
+   }
    if(qaGym){
      const nav=p.getByRole('navigation');
      await nav.getByRole('button',{name:'Ajustes'}).waitFor();

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
 import { totalLoad } from '../lib/progression'
+import { equivalentPerWeek, muscleVolume, MUSCLES, WEEKLY_MUSCLE_GOAL } from '../lib/muscleVolume'
 import { toISODate } from '../lib/plan'
 import type { Exercise } from '../types'
 
@@ -12,22 +13,6 @@ interface Row {
   rir: number | null
   session_id: string
   sessions: { date: string; status: string; workout_plan?: {curl37ExerciseId?: string} | null } | { date: string; status: string; workout_plan?: {curl37ExerciseId?: string} | null }[]
-}
-
-/** Rango semanal de series directas por músculo (evidencia: ~10-20 grandes, 6-12 pequeños). */
-const TARGETS: Record<string, [number, number]> = {
-  Pecho: [8, 14],
-  Espalda: [10, 16],
-  Hombros: [8, 14],
-  Trapecio: [2, 6],
-  Bíceps: [6, 12],
-  Tríceps: [6, 12],
-  Cuádriceps: [6, 12],
-  Isquiotibiales: [4, 10],
-  Glúteos: [4, 10],
-  Aductores: [2, 6],
-  Gemelos: [6, 10],
-  Abdomen: [6, 12],
 }
 
 async function loadAllSets(): Promise<Row[]> {
@@ -52,7 +37,7 @@ export default function Progress() {
   const { exercises } = useData()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const [period, setPeriod] = useState<7 | 30 | 90>(30)
+  const [period, setPeriod] = useState<7 | 30 | 90>(7)
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null)
 
   useEffect(() => {
@@ -61,19 +46,14 @@ export default function Progress() {
 
   const exById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
   const dateOf = (r: Row) => (Array.isArray(r.sessions) ? r.sessions[0].date : r.sessions.date)
+  const today = toISODate(new Date())
   const cutoff = toISODate(new Date(Date.now() - (period - 1) * 86400000))
-  const visibleRows = useMemo(() => (rows ?? []).filter((r) => dateOf(r) >= cutoff), [rows, cutoff])
+  const visibleRows = useMemo(() => (rows ?? []).filter((r) => dateOf(r) >= cutoff && dateOf(r) <= today), [rows, cutoff, today])
   const trainingDays = new Set(visibleRows.map(dateOf)).size
   const doneSets = visibleRows.length
 
-  const weekly = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const r of visibleRows) {
-      const m = exById.get(r.exercise_id)?.muscle_primary
-      if (m) counts.set(m, (counts.get(m) ?? 0) + 1)
-    }
-    return counts
-  }, [visibleRows, exById])
+  const weekly = useMemo(() => muscleVolume(visibleRows, exById), [visibleRows, exById])
+  const fmt = (n: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(n)
 
   if (err) return <div className="screen"><p className="err">{err}</p></div>
 
@@ -91,25 +71,28 @@ export default function Progress() {
             </div>
             <div className="evolution-kpis">
               <div><strong>{trainingDays}</strong><span>días entrenados</span></div>
-              <div><strong>{doneSets}</strong><span>series efectivas</span></div>
+              <div><strong>{doneSets}</strong><span>series de trabajo</span></div>
               <div><strong>{(Math.round((doneSets / period) * 7 * 10) / 10).toFixed(1)}</strong><span>series / semana</span></div>
             </div>
           </section>
           <section className="card">
-            <h3>Volumen por grupo muscular</h3>
-            <p className="muted">Promedio semanal durante estos {period} días, comparado con tu rango de referencia. Toca un músculo para ver qué ejercicios aportan series.</p>
-            {Object.entries(TARGETS).map(([m, [lo, hi]]) => {
-              const n = Math.round(((weekly.get(m) ?? 0) * 7 / period) * 10) / 10
-              const cls = n >= lo && n <= hi ? 'ok' : n > hi ? 'warn-t' : ''
-              const selected = visibleRows.filter((r) => exById.get(r.exercise_id)?.muscle_primary === m)
+            <h3>Objetivo de masa muscular</h3>
+            <p className="muted">Meta orientativa: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>. Una serie directa cuenta 1 y una indirecta, ½ según los músculos de la ficha. No cuenta el calentamiento.</p>
+            <p className="muted">{period === 7 ? 'Últimos 7 días.' : 'Promedio semanal en los últimos ' + period + ' días.'} Toca un grupo para ver qué ejercicios aportan.</p>
+            {MUSCLES.map((m) => {
+              const selected = weekly.get(m)
+              const total = equivalentPerWeek(selected?.values() ?? [],period)
+              const reached = total >= WEEKLY_MUSCLE_GOAL
               const expanded = selectedMuscle === m
               return (
                 <div className="evolution-muscle" key={m}>
-                  <button className="evolution-muscle-row" aria-expanded={expanded} onClick={() => setSelectedMuscle(expanded ? null : m)}>
-                    <span>{m}</span><span className="evolution-muscle-track"><i className={cls} style={{ width: `${Math.min(100, (n / hi) * 100)}%` }} /></span>
-                    <strong className={cls}>{n}<small> / sem</small></strong><span className="count">{expanded ? '−' : '+'}</span>
+                  <button className="evolution-muscle-row" aria-expanded={expanded} aria-label={m + ': ' + fmt(total) + ' de 12 series equivalentes por semana'} onClick={() => setSelectedMuscle(expanded ? null : m)}>
+                    <span>{m}</span><span className="evolution-muscle-track"><i className={reached?'ok':''} style={{ width: `${Math.min(100, (total / WEEKLY_MUSCLE_GOAL) * 100)}%` }} /></span>
+                    <strong className={reached?'ok':''}>{fmt(total)}<small> / {WEEKLY_MUSCLE_GOAL}</small></strong><span className="count">{expanded ? '−' : '+'}</span>
                   </button>
-                  {expanded && <div className="evolution-muscle-detail">{[...new Set(selected.map((r) => r.exercise_id))].map((id) => <p key={id}><strong>{exById.get(id)?.name}</strong><span>{selected.filter((r) => r.exercise_id === id).length} series · {Math.round(selected.filter((r) => r.exercise_id === id).length * 7 / period * 10) / 10}/sem</span></p>)}{selected.length === 0 && <p className="muted">Sin series registradas en este periodo.</p>}</div>}
+                  {expanded && <div className="evolution-muscle-detail">
+                    {selected ? [...selected].map(([id,count])=><p key={id}><strong>{exById.get(id)?.name}</strong><span>{count.direct} directas · {count.indirect} indirectas</span></p>) : <p className="muted">Sin series registradas en este periodo.</p>}
+                  </div>}
                 </div>
               )
             })}
