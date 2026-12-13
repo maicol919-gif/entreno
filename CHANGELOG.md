@@ -1,3 +1,7 @@
+## 3.74 · Solo Smith
+
+- Rutina opcional de cuerpo completo con series normales y registro individual, sin avanzar el ciclo habitual.
+
 ## 3.73 · Core guiado
 
 - Bloque opcional con cuenta atrás, cambios de lado, pausa y enlace de música; sustituye al core previsto al guardarlo.

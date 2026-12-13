@@ -3,6 +3,7 @@ const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
 const runtime=runtimeModule?.default ?? runtimeModule;
 const focus=process.env.QA_FOCUS;
+const qaSmith=process.env.QA_SMITH==='1';
 const qaCore=process.env.QA_CORE==='1';
 const day=focus==='B'?'2026-12-12':'2026-12-05';
 const dayId='d1', baseDate=day+'T13:00:00Z';
@@ -37,6 +38,7 @@ async function main(){
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
+  if(k==='workout_plan->>special')return v==='eq.'+row.workout_plan?.special;
   if(k==='workout_plan->>guidedCoreEnabled')return v==='eq.true'&&row.workout_plan?.guidedCoreEnabled===true;
   if(k==='workout_plan->>guidedCore')return v==='is.null'?!row.workout_plan?.guidedCore:!!row.workout_plan?.guidedCore;
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
@@ -65,7 +67,7 @@ async function main(){
    if(method==='HEAD')return respond(200,undefined,{'content-range':result.length?'0-'+(result.length-1)+'/'+result.length:'*/0'});
    if(method==='POST'){
       const input=q.postDataJSON(), rows=Array.isArray(input)?input:[input];
-      result=rows.map(x=>name==='sessions'?{id:'s'+(++serial),source:'app',day_id:null,status:'in_progress',started_at:mockStart,ended_at:null,...x}:name==='sets'?{id:'set'+(++serial),done:false,rir:null,is_warmup:false,...x}:{id:'row'+(++serial),...x});
+      result=rows.map(x=>name==='sessions'?{id:'s'+(++serial),source:'app',day_id:null,status:'in_progress',started_at:mockStart,ended_at:null,...x}:name==='sets'?{id:'set'+(++serial),done:false,rir:null,is_warmup:false,...x}:name==='exercises'?{id:'row'+(++serial),available:true,...x}:{id:'row'+(++serial),...x});
       writes.push([name,method,rows]); table.push(...result);
    } else if(method==='DELETE'){
       writes.push([name,method,result]);
@@ -89,6 +91,41 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(qaSmith){
+     await button('Elegir otra rutina').click();
+     await p.getByRole('button',{name:/Solo Smith/}).click();
+     assert.equal(await p.getByText('45–55 min aprox.',{exact:false}).count(),1);
+     assert.equal(writes.length,0);
+     await button('Empezar Solo Smith').click();
+     await p.locator('#training-plan').getByRole('button',{name:/Remo inclinado Smith/}).waitFor();
+     assert.equal(db.exercises.filter(x=>x.equipment==='Smith').length,6);
+     assert.equal(db.sessions.length,1);
+     assert.equal(db.sessions[0].day_id,null);
+     assert.equal(db.sessions[0].workout_plan.items.length,6);
+     assert.equal(db.sessions[0].workout_plan.countsForCycle,false);
+     assert.equal(await p.locator('#training-plan').getByRole('button',{name:/Cardio/}).count(),0);
+     await p.reload();
+     const training=p.locator('#training-plan');
+     await training.getByRole('button',{name:/Peso muerto rumano Smith/}).waitFor();
+     await training.getByRole('button',{name:/Gemelo en Smith/}).waitFor();
+     await training.getByRole('button',{name:/Press inclinado Smith/}).click();
+     await p.getByRole('heading',{name:'Press inclinado Smith',exact:true}).waitFor();
+     const firstId = db.sessions[0].id;
+     const liftId=db.exercises.find(x=>x.name==='Press inclinado Smith').id;
+     db.sets.push({id:'sim-done',session_id:firstId,exercise_id:liftId,done:true,is_warmup:false,set_number:1,reps:9,rir:3,load_kg:5});
+     await p.reload();
+     await training.getByRole('button',{name:/Press inclinado Smith/}).getByText('1/3').waitFor();
+     await button('Terminar sesión').click();
+     const finish=p.getByRole('button',{name:/Guardar sesión/});
+     if(await finish.count())await finish.first().click();
+     await p.getByRole('heading',{name:'Resumen de la sesión'}).waitFor();
+     assert.equal(db.sessions[0].status,'done');
+     assert.equal(db.sessions[0].workout_plan.countsForCycle,false);
+     assert.equal(db.sets.filter(r=>r.done).length,1);
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile Solo Smith preview, lazy catalog, active guard, reload, real series reading and closing without cycle credit');
+     return;
+   }
    await button('Preparar entrenamiento').click();
    const details = async(target) => {
      await button(target+' min').click();
@@ -347,6 +384,6 @@ async function main(){
    console.table(rows);
    console.log('PASS mobile preview and saved cardio agree after the workout target has passed');
    assert.deepEqual(errors,[]);
- } finally {await br.close()}
+ } catch(e) { if(qaSmith)console.error(await p.locator('body').innerText(),{writes,errors});throw e } finally {await br.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

@@ -79,6 +79,7 @@ export interface SavedWorkout {
   guidedCoreEnabled?: boolean
   guidedCore?: import('./lib/guidedCore').GuidedCoreLog
   curl37ExerciseId?: string
+  special?: 'smith'
   freeStyle?: import('./lib/freeWorkout').FreeStyle
   freeSteps?: import('./lib/freeWorkout').FreeStep[]
   freeEndedElapsed?: number

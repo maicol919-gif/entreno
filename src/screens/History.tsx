@@ -13,6 +13,7 @@ export default function HistoryTab() {
   const { exercises } = useData()
   const [open, setOpen] = useState<Exercise | null>(null)
   const [guided,setGuided]=useState<Session[]>([])
+  const [smith,setSmith]=useState<Session[]>([])
   const [free,setFree]=useState<Session[]>([])
   useEffect(()=>{
     let live=true
@@ -21,6 +22,9 @@ export default function HistoryTab() {
     })
     void supabase.from('sessions').select('id,date,workout_plan').not('workout_plan->>guidedCore','is',null).neq('status','in_progress').order('started_at',{ascending:false}).limit(20).then(({data})=>{
       if(live)setGuided((data??[]) as Session[])
+    })
+    void supabase.from('sessions').select('id,date,status,source,workout_plan').eq('workout_plan->>special','smith').neq('status','in_progress').order('started_at',{ascending:false}).limit(20).then(({data})=>{
+      if(live)setSmith((data??[]) as Session[])
     })
     return()=>{live=false}
   },[])
@@ -34,6 +38,9 @@ export default function HistoryTab() {
       <HistoryCardio />
       {guided.length>0&&<details className="card"><summary>Core guiado</summary>
         {guided.map(row=>{const log=row.workout_plan?.guidedCore;return log&&<div key={row.id}><strong>{fmtDate(row.date)} · {cardioDurationLabel(log.seconds)}</strong><p>{log.moves.flatMap(id=>exercises.find(e=>e.id===id)?.name??[]).join(' · ')}</p></div>})}
+      </details>}
+      {smith.length>0&&<details className="card"><summary>Solo Smith</summary>
+        {smith.map(row=><details key={row.id}><summary>{fmtDate(row.date)}{row.status==='incomplete'||row.source==='app_incomplete'?' · incompleta':''}</summary><p>Plan: {row.workout_plan?.items.flatMap(item=>exercises.find(e=>e.id===item.exercise_id)?.name??[]).join(' · ')}</p><p className="muted">Consulta los pesos y series guardados en el historial de cada ejercicio.</p></details>)}
       </details>}
       <h3>Por ejercicio</h3>
       {free.length>0&&<details className="card"><summary>Sesiones libres</summary>

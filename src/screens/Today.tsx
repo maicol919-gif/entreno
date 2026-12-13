@@ -20,6 +20,7 @@ import Cardio from './Cardio'
 import FreeSession from './FreeSession'
 import GuidedCore from './GuidedCore'
 import { guidedPhases, ordinaryItems, replaceableCore, type CorePhase } from '../lib/guidedCore'
+import { SMITH_DAY, isSmithEquipment, sessionDayKey, smithCatalogMissing, smithItems, smithOnlyNames, smithPreview, smithReady, smithSessionId } from '../lib/smithWorkout'
 import { STYLE } from '../lib/freeWorkout'
 import { amendWorkout, coreLabel, durationSlots, isometricCore, sessionOptions, variedCore } from '../lib/sessionDesign'
 import { cardioPhase, levelMinutes, type LegContext } from '../lib/treadmill'
@@ -207,7 +208,7 @@ function readAck(): string | null {
 }
 
 export default function Today({ notificationTarget }: { notificationTarget: HTMLDivElement | null }) {
-  const { days, items, exercises, settings } = useData()
+  const { days, items, exercises, settings, reload } = useData()
   // Los días archivados siguen disponibles para interpretar sesiones antiguas;
   // solo los activos aparecen como opciones para entrenamientos nuevos.
   const routineDays = useMemo(() => days.filter((d) => d.is_active !== false), [days])
@@ -223,7 +224,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [lastRoutineDates, setLastRoutineDates] = useState<ReadonlyMap<string, string> | null>(null)
   const [completedOrder, setCompletedOrder] = useState<number[]>([])
   const [currentCycleNumber, setCurrentCycleNumber] = useState(1)
-  const [todayPanel, setTodayPanel] = useState<'routine' | 'prepare'>('prepare')
+  const [todayPanel, setTodayPanel] = useState<'routine' | 'prepare' | 'smith'>('prepare')
   const controls = useRef<HTMLDialogElement>(null)
   const [practicePlan, setPracticePlan] = useState<PracticePlan | null>(null)
   const [startingSession, setStartingSession] = useState(false)
@@ -264,19 +265,21 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   // la pantalla no se apaga mientras la sesión de entreno está en curso
   // la sesión de hoy solo se muestra en su propio día: otro día se ve como un día nuevo (sin cardio ni series hechas)
   const incompleteSession = rawSession?.status === 'incomplete' || rawSession?.source === 'app_incomplete'
-  const session = rawSession && !rawSession.workout_plan?.freeStyle && !incompleteSession && rawSession.day_id === dayId ? rawSession : null
+  const session = rawSession && !rawSession.workout_plan?.freeStyle && !incompleteSession && sessionDayKey(rawSession) === dayId ? rawSession : null
   const doneTotal = Object.values(doneCount).reduce((a, n) => a + n, 0)
   useKeepAwake(rawSession?.status === 'in_progress')
 
-  const day = days.find((d) => d.id === dayId) ?? null
+  const day = dayId === SMITH_DAY.id ? SMITH_DAY : days.find((d) => d.id === dayId) ?? null
   const exById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
+
+  const regularExercises = useMemo(() => exercises.filter(e=> !smithOnlyNames.has(e.name) || items.some(i=>i.exercise_id===e.id)),[exercises,items])
 
   const refresh = useCallback(async () => {
     const { data: s } = await supabase.from('sessions').select('*').eq('date', today).order('started_at', { ascending: false })
     const todays = (s ?? []) as Session[]
     // puede haber varias sesiones hoy (por ejemplo dos días distintos): la en curso, si no la del día seleccionado, si no la última
     const normal = todays.filter(x=>!x.workout_plan?.freeStyle)
-    const cur = todays.find((x) => x.status === 'in_progress') ?? normal.find((x) => x.day_id === dayIdRef.current) ?? normal[0] ?? null
+    const cur = todays.find((x) => x.status === 'in_progress') ?? normal.find((x) => sessionDayKey(x) === dayIdRef.current) ?? normal[0] ?? null
     const freeHistory = await supabase.from('sessions').select('*').eq('status','done').not('workout_plan->>freeStyle','is',null).order('started_at',{ascending:false}).limit(1)
     setLatestFree((freeHistory.data?.[0] ?? null) as Session | null)
     setSession(cur)
@@ -370,7 +373,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       } else setDayId(null)
     }
     if (cur) {
-      if (cur.status === 'in_progress' || !touched.current) setDayId((d) => cur.day_id ?? d)
+      if (cur.status === 'in_progress' || !touched.current) setDayId((d) => sessionDayKey(cur) ?? d)
       const { data: sets } = await supabase.from('sets').select('exercise_id').eq('session_id', cur.id).eq('done', true).eq('is_warmup', false)
       const c: Record<string, number> = {}
       for (const r of sets ?? []) c[r.exercise_id as string] = (c[r.exercise_id as string] ?? 0) + 1
@@ -413,10 +416,10 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const variant = snapshot?.variant ?? calendarVariant(session?.date ?? today)
   const visibleWeek = snapshot?.week ?? week
   const eligible = items.filter(i => i.day_id === dayId && i.start_week <= visibleWeek)
-  const rotated = fullVariant(eligible, exercises, variant)
+  const rotated = fullVariant(eligible, regularExercises, variant)
   const visibleExerciseIds = new Set(eligible.map(i => i.exercise_id))
   const futureIds = new Set(items.filter(i => i.day_id === dayId && i.start_week > visibleWeek && !visibleExerciseIds.has(i.exercise_id)).map(i => i.exercise_id))
-  const slots = session ? null : durationSlots(variedCore(rotated.items, eligible, exercises, variant, recentCore), eligible, exercises, day?.weekday ?? 0, variant, futureIds)
+  const slots = session ? null : durationSlots(variedCore(rotated.items, eligible, regularExercises, variant, recentCore), eligible, regularExercises, day?.weekday ?? 0, variant, futureIds)
   const dayItems = snapshot ? ordinaryItems(snapshot.items,snapshot.guidedCore) : (slots ? [...orderWorkout(slots.base, exById), ...slots.extras] : itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position))
   const extraIds = new Set(slots?.extras.map(i => i.id))
   const focusMinimum = Object.fromEntries((slots?.focusIds ?? []).map(id => [id, 1]))
@@ -483,6 +486,46 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   }
 
   const starting = useRef(false)
+  async function startSmith() {
+    if (starting.current || rawSession?.status === 'in_progress') return
+    starting.current=true
+    setStartingSession(true)
+    setStartError('')
+    try {
+      const current=await supabase.from('sessions').select('id').eq('date',today).eq('status','in_progress').limit(1)
+      if(current.error) throw current.error
+      if(current.data?.length) { await refresh(); controls.current?.close(); return }
+      const {data:auth,error:authError}=await supabase.auth.getSession()
+      if(authError || !auth.session) throw new Error('No hay sesión iniciada')
+      const id=await smithSessionId(auth.session.user.id,today)
+      const prior=await supabase.from('sessions').select('id,status').eq('id',id).maybeSingle()
+      if(prior.error) throw prior.error
+      if(prior.data) { setStartError('Hoy ya tienes una sesión Solo Smith guardada.'); return }
+      const missing=smithCatalogMissing(exercises)
+      if(missing.length) {
+        const created=await supabase.from('exercises').upsert(missing,{onConflict:'user_id,name',ignoreDuplicates:true})
+        if(created.error) throw created.error
+      }
+      const {data:catalog,error:catalogError}=await supabase.from('exercises').select('*').in('name',smithPreview.map(x=>x.name))
+      if(catalogError) throw catalogError
+      const planItems=smithItems(catalog as Exercise[])
+      if(!smithReady(planItems)) { setStartError('Falta una variante principal de Smith o la tienes excluida. No se inició la sesión.'); return }
+      const workout_plan:SavedWorkout={version:1,special:'smith',variant:calendarVariant(today),items:planItems,
+        maxMinutes:null,targetMinutes:50,countsForCycle:false,cardioMinutes:0,cardioOptional:true,restSeconds:120,week}
+      const {data,error}=await supabase.from('sessions').insert({id,date:today,workout_plan}).select('*').single()
+      if(error?.code==='23505') { await reload(); await refresh(); controls.current?.close(); return }
+      if(error||!data) throw error ?? new Error('No se guardó')
+      await reload()
+      touched.current=true
+      setDayId(SMITH_DAY.id)
+      setDoneCount({})
+      setCardioMin(0)
+      setSession(data as Session)
+      controls.current?.close()
+    } catch { setStartError('No se pudo iniciar Solo Smith. Inténtalo otra vez.') }
+    finally { starting.current=false;setStartingSession(false) }
+  }
+
   async function start() {
     if (!dayId || rawSession?.status==='in_progress' || starting.current || !readyStrength) return
     starting.current = true
@@ -522,7 +565,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       const patch = {
         status: hasWork || !plan ? 'done' : 'incomplete',
         ended_at: new Date().toISOString(),
-        ...(plan ? { workout_plan: { ...plan, countsForCycle: coverage.qualifies } } : {}),
+        ...(plan ? { workout_plan: { ...plan, countsForCycle: plan.special !== 'smith' && coverage.qualifies } } : {}),
       }
       let result = await supabase.from('sessions').update(patch).eq('id', session.id).eq('status', 'in_progress').select('id')
       if (!hasWork && result.error?.code === '23514') {
@@ -583,7 +626,11 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   }
 
   async function reopen() {
-    if (!session) return
+    if (!session || rawSession?.status === 'in_progress') return
+    if(session.workout_plan?.special==='smith') {
+      const existing=await supabase.from('sessions').select('id').eq('date',today).eq('status','in_progress').limit(1)
+      if(existing.error || existing.data?.length) { await refresh(); return }
+    }
     await supabase.from('sessions').update({ status: 'in_progress', ended_at: null }).eq('id', session.id)
     void refresh()
   }
@@ -613,6 +660,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     const alt=replacementId ? exById.get(replacementId) : null
     if(replacementId&&!alt)return false
     if (alt) {
+      if (base.special === 'smith' && !isSmithEquipment(alt)) return false
       const original = exById.get(item.exercise_id)
       const saved = new Set(Object.keys(doneCount))
       if (performed > 0) saved.add(item.exercise_id)
@@ -628,7 +676,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     return true
   }
 
-  const cardioBase = day ? cardioFor(day.weekday, visibleWeek) : null
+  const cardioBase = day && day.id !== SMITH_DAY.id ? cardioFor(day.weekday, visibleWeek) : null
   const cardio = cardioBase && snapshot ? {...cardioBase, optional:snapshot.cardioOptional} : cardioBase
   const startedAt = session?.started_at ? Date.parse(session.started_at) : NaN
   const workoutDeadline = workoutCutoff(snapshot?.maxMinutes, snapshot?.targetMinutes, startedAt)
@@ -704,7 +752,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     if (snapshot) return { sets:item.sets, repMin:item.rep_min, repMax:item.rep_max, rirTarget:item.rir_target, label:null }
     return { ...baseRx(item, ex), sets: timePlan.sets[item.id] ?? item.sets }
   }
-  const includedItems = dayItems.filter(i => (timePlan.sets[i.id] ?? 0) > 0)
+  const includedItems = snapshot?.special==='smith' ? dayItems.filter(i=>exById.has(i.exercise_id)) : dayItems.filter(i => (timePlan.sets[i.id] ?? 0) > 0)
   const activeItems = session ? includedItems : orderWorkout(includedItems, exById)
   const readyStrength = timeItems.some(i => i.group === 'strength' && (timePlan.sets[i.id] ?? 0) > 0)
   const skippedItems = dayItems.filter(i => !extraIds.has(i.id) && (timePlan.sets[i.id] ?? 0) === 0 )
@@ -833,7 +881,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         getAlternatives={(discomfort, performed) => {
           const recorded = new Set(Object.keys(doneCount))
           if (performed > 0) recorded.add(ex.id)
-          return sessionOptions(ex, exercises, activeItems, discomfort, [...recorded])
+          return sessionOptions(ex, snapshot?.special==='smith' ? exercises.filter(isSmithEquipment) : regularExercises, activeItems, discomfort, [...recorded])
         }}
         onReplace={(id,performed)=>replaceExercise(openItem,id,performed)}
       />
@@ -854,13 +902,13 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         <div className="hero-copy hoy-hero-copy">
           <span className="eyebrow"><i /> {session?.status === 'done' ? 'Entreno completado' : session ? 'Sesión en marcha' : touched.current && day ? 'Rutina elegida' : day ? 'Sugerencia de hoy' : 'Descanso'} · {dateLabel}</span>
           <h1>{liveFree ? STYLE[liveFree].name : day?.name ?? 'Día de recuperación'}</h1>
-          {day && !session && !liveFree && <>
+          {day && dayId!==SMITH_DAY.id && !session && !liveFree && <>
             <p className="hoy-metrics"><strong>{totalSets} series</strong><strong>≈ {timePlan.totalMin} min en total</strong></p>
             {cardio && <p className="hoy-cardio-note">Variante {variant} · Incluye cardio{cardio.optional ? ' opcional' : ''}</p>}
           </>}
           {!day && !liveFree && <p>Descansa o elige una rutina si te apetece entrenar.</p>}
           <div className="hoy-hero-actions">
-            {day && !session && !liveFree && <button className="primary" onClick={() => showPanel('prepare')}>Preparar entrenamiento</button>}
+            {day && dayId!==SMITH_DAY.id && !session && !liveFree && <button className="primary" onClick={() => showPanel('prepare')}>Preparar entrenamiento</button>}
             {session && <button className="primary" onClick={() => document.getElementById(session.status === 'done' ? 'completed-session' : 'training-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
               {session.status === 'done' ? 'Ver resumen' : 'Continuar sesión'}
             </button>}
@@ -876,13 +924,21 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         onCancel={(event) => { if (starting.current) event.preventDefault() }}>
         <div className="notification-handle" aria-hidden="true" />
         <div className="notification-heading">
-          <h2 id="hoy-panel-title">{todayPanel === 'routine' ? '¿Qué quieres entrenar?' : '¿Cuánto tiempo tienes?'}</h2>
+          <h2 id="hoy-panel-title">{todayPanel === 'routine' ? '¿Qué quieres entrenar?' : todayPanel==='smith' ? 'Solo Smith' : '¿Cuánto tiempo tienes?'}</h2>
           <button type="button" className="notification-dismiss" aria-label="Cerrar panel" disabled={startingSession} onClick={() => controls.current?.close()}>×</button>
         </div>
         {todayPanel === 'routine' ? <>
           <RoutineChoices routines={routineDays} selected={dayId} lastDates={lastRoutineDates} today={today} onChoose={chooseRoutine} />
+          <button type="button" className="choice" onClick={()=>{setStartError('');setTodayPanel('smith')}}><strong>Solo Smith</strong> <span className="muted">· Cuerpo completo</span></button>
           <button type="button" className="link" onClick={()=>{controls.current?.close();setOpenFree(true)}}>Sesión libre</button>
           <button type="button" className="link hoy-rest-choice" onClick={() => chooseRoutine(null)}>Elegir descanso</button>
+        </> : todayPanel==='smith' ? <>
+          <p>45–55 min aprox. · En lugar de tu rutina de hoy. Queda en el historial sin avanzar el ciclo habitual.</p>
+          <ul>{smithPreview.map(x=><li key={x.name}>{x.name} · {x.sets}×{x.min}–{x.max}</li>)}</ul>
+          <p className="muted">Calienta y prueba primero con la barra sin discos. Ajusta los topes y deja unas 3 repeticiones en reserva. Los accesorios que tengas excluidos no se añaden.</p>
+          {startError && <p className="err" role="alert">{startError}</p>}
+          <button className="primary" disabled={startingSession} onClick={()=>void startSmith()}>{startingSession?'Iniciando…':'Empezar Solo Smith'}</button>
+          <button className="link" disabled={startingSession} onClick={()=>setTodayPanel('routine')}>Volver a rutinas</button>
         </> : <>
 
           <p className="muted">Duración objetivo de la sesión</p>
@@ -935,7 +991,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         <section className="card warn">
           <h3>Sesión incompleta guardada</h3>
           <p>{doneTotal} {doneTotal === 1 ? 'serie guardada' : 'series guardadas'}. Aún no cuenta para Constancia.</p>
-          {savedCoverage.qualifies && <button className="primary" disabled={recoveringClose} onClick={() => void recoverIncomplete()}>
+          {savedPlan?.special!=='smith' && savedCoverage.qualifies && <button className="primary" disabled={recoveringClose} onClick={() => void recoverIncomplete()}>
             {cardioMin > 0 ? 'Contar esta sesión' : 'Contar sin cardio'}
           </button>}
           {closeError && <p role="alert">{closeError}</p>}
