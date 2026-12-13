@@ -473,6 +473,14 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     : []
   const selectedReplacement = replacementOptions.find(ex => ex.id === chosenAlt)
 
+  const renderReplacement = (a: Exercise) => <div className="choice-row" key={a.id}>
+    <button className="choice" disabled={changing} aria-pressed={chosenAlt===a.id} onClick={()=>setChosenAlt(a.id)}>
+      <strong>{a.name}</strong> <span className="muted">{a.equipment}</span>
+    </button>
+    <button type="button" className="exercise-icon" aria-label={'Guía de '+a.name} title="Cómo hacerlo" onClick={()=>setPreview(preview?.id===a.id?null:a)}>▷</button>
+    {preview?.id===a.id&&<GuidePanel key={a.id} exercise={a}/>}
+  </div>
+
   if (showAnimation && hasInteractiveDemo) return (
     <div className="screen exercise-demo-screen">
       <button className="link back" onClick={() => setShowAnimation(false)}>← Volver al ejercicio</button>
@@ -506,7 +514,11 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           <button type="button" className="exercise-icon sheet-close" onClick={()=>setAction(null)} disabled={changing} aria-label="Cerrar">×</button>
             <h3>{action==='change'?'Cambiar ejercicio':'Alternativas'}</h3>
             {!replacementOptions.length&&<p className="muted">No hay una alternativa disponible que no repita el plan.</p>}
-            {replacementOptions.map(a=><div className="choice-row" key={a.id}><button className="choice" disabled={changing} aria-pressed={chosenAlt===a.id} onClick={()=>setChosenAlt(a.id)}><strong>{a.name}</strong> <span className="muted">{a.equipment}</span></button><button type="button" className="exercise-icon" aria-label={'Guía de '+a.name} title="Cómo hacerlo" onClick={()=>setPreview(preview?.id===a.id?null:a)}>▷</button>{preview?.id===a.id&&<GuidePanel key={a.id} exercise={a}/>}</div>)}
+            {replacementOptions.slice(0,3).map(renderReplacement)}
+            {replacementOptions.length > 3 && <details className="exercise-extra-variants">
+              <summary>Más variantes de este movimiento</summary>
+              {replacementOptions.slice(3).map(renderReplacement)}
+            </details>}
             {selectedReplacement&&<button type="button" className="primary" disabled={changing} onClick={()=>void doReplace(selectedReplacement.id,action==='discomfort-change')}>Usar {selectedReplacement.name}</button>}
             {action==='discomfort-change'&&<button className="link" disabled={changing} onClick={()=>void doReplace(null,true)}>Omitir lo que falta</button>}
             {changeError&&<p className="err" role="alert">{changeError}</p>}

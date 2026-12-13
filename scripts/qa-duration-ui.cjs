@@ -70,8 +70,8 @@ async function main(){
    if(method==='GET')reads.push(name);
    const selected=u.searchParams.get('select')??'';
    const rawFilters=[...u.searchParams].filter(([key])=>!['select','order','limit','offset','on_conflict'].includes(key));
-   let result=table.map(r=>name==='sessions'?{...r,sets:db.sets.filter(s=>s.session_id===r.id)}:selected.includes('sessions!inner')?{...r,sessions:db.sessions.find(s=>s.id===r.session_id)??null}:r)
-     .filter(r=>rawFilters.every(([k,v])=>compare(r,k,v)));
+   let result=table.map(r=>name==='sessions'?{...r,sets:db.sets.filter(s=>s.session_id===r.id&&rawFilters.every(([k,v])=>!k.startsWith('sets.')||compare(s,k.slice(5),v)))}:selected.includes('sessions!inner')?{...r,sessions:db.sessions.find(s=>s.id===r.session_id)??null}:r)
+     .filter(r=>rawFilters.every(([k,v])=>k.startsWith('sets.')||compare(r,k,v)));
    if(selected.includes('sets!inner'))result=result.filter(r=>r.sets.length);
    if(u.searchParams.has('limit'))result=result.slice(0,Number(u.searchParams.get('limit')));
    if(method==='HEAD')return respond(200,undefined,{'content-range':result.length?'0-'+(result.length-1)+'/'+result.length:'*/0'});
@@ -103,7 +103,8 @@ async function main(){
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
    if(qaVolume){
      db.exercises.find(e=>e.id==='push').muscles_secondary=['Tríceps','Tríceps'];
-     db.sessions.push({id:'goal-week',date:day,status:'done',source:'app',day_id:dayId},{id:'goal-open',date:day,status:'in_progress',source:'app',day_id:dayId},{id:'goal-old',date:'2026-11-25',status:'done',source:'app',day_id:dayId});
+     const goalOpen={id:'goal-open',date:day,status:'in_progress',source:'app',day_id:dayId,workout_plan:{version:1,items:items.filter(i=>['push','tri'].includes(i.exercise_id)).map(i=>({...i,sets:4}))}};
+     db.sessions.push({id:'goal-week',date:day,status:'done',source:'app',day_id:dayId},goalOpen,{id:'goal-old',date:'2026-11-25',status:'done',source:'app',day_id:dayId});
      function add(session_id,exercise_id,n,is_warmup=false){
        for(let i=0;i<n;i++)db.sets.push({id:session_id+'-'+exercise_id+'-'+is_warmup+'-'+i,session_id,exercise_id,done:true,is_warmup,set_number:i+1,reps:9,rir:2,load_kg:5});
      }
@@ -111,9 +112,15 @@ async function main(){
      add('goal-week','tri',9);
      add('goal-week','tri',2,true);
      add('goal-open','tri',2);
+     add('goal-open','push',2,true);
      add('goal-old','tri',1);
      await button('Evolución').click();
      await p.getByRole('heading',{name:'Objetivo de masa muscular'}).waitFor();
+     await p.getByText('Sesión en curso · Pecho, hombros y tríceps',{exact:true}).waitFor();
+     const muscle=(label) => p.locator('.evolution-muscle').filter({has:p.getByRole('button',{name:new RegExp('^'+label+':')})});
+     assert.equal(await muscle('Pecho').locator('.evolution-active-sets').innerText(),'0 hechas en esta sesión · 4 pendientes');
+     assert.equal(await muscle('Tríceps').locator('.evolution-active-sets').innerText(),'2 hechas en esta sesión · 4 pendientes');
+     assert.equal(await muscle('Antebrazo').locator('.evolution-active-sets').count(),0);
      await p.getByRole('button',{name:'Tríceps: 12 de 12 series equivalentes por semana'}).click();
      await p.getByText('0 directas · 6 indirectas',{exact:true}).waitFor();
      await p.getByText('9 directas · 0 indirectas',{exact:true}).waitFor();
@@ -121,9 +128,16 @@ async function main(){
      await p.getByRole('button',{name:'Antebrazo: 0 de 12 series equivalentes por semana'}).waitFor();
      await button('30 días').click();
      await p.getByRole('button',{name:'Tríceps: 3,03 de 12 series equivalentes por semana'}).waitFor();
+     assert.equal(await muscle('Tríceps').locator('.evolution-active-sets').innerText(),'2 hechas en esta sesión · 4 pendientes');
+     goalOpen.status='done';
+     await button('Historial').click();
+     await button('Progreso').click();
+     await p.getByText('Inicia una rutina en Hoy para ver aquí sus series pendientes.',{exact:true}).waitFor();
+     await p.getByRole('button',{name:'Tríceps: 14 de 12 series equivalentes por semana'}).waitFor();
+     assert.equal(await p.locator('.evolution-active-sets').count(),0);
      assert.deepEqual(writes,[]);
      assert.deepEqual(errors,[]);
-     console.log('PASS mobile muscular goal: direct + indirect, excludes open and warmup, shows period and no writes');
+     console.log('PASS mobile muscular goal: direct + indirect, separate started/done and remaining, tracks closed only, period and no writes');
      return;
    }
    if(qaGym){

@@ -1,6 +1,7 @@
 import type { Exercise, RoutineItem, SavedWorkout } from '../types'
 import { alternatives } from './alternatives'
 import { exerciseChoiceKey } from './exerciseAliases'
+import { exerciseLibraryFamily, sameLibraryVariant } from './exerciseLibrary'
 import { recordedSwaps } from './swapMemory'
 import { GOBLET_SQUAT_NAME } from './exerciseNames'
 
@@ -83,7 +84,7 @@ export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog
   return strength
 }
 
-export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem[], discomfort = false, recordedIds: readonly string[] = [], allEligible = false, remembered: readonly string[] = []) {
+export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem[], discomfort = false, recordedIds: readonly string[] = [], allEligible = false, remembered: readonly string[] = [], includeVariants = false) {
   const originalPattern = corePattern(ex)
   const byId = new Map(all.map(x => [x.id, x]))
   const occupied = new Set([...items.map(i=>i.exercise_id), ...recordedIds])
@@ -120,12 +121,25 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
   // representative wins the ranking today. Existing saved IDs stay intact.
   if (allEligible) return ranked
   const offered = new Set<string>()
-  return ranked.filter(candidate=>{
+  const displayed: Exercise[] = []
+  const suggestions = ranked.filter(candidate=>{
+    if (includeVariants && !discomfort && !remembered.includes(candidate.id) &&
+      [ex,...displayed].some(other => sameLibraryVariant(other,candidate))) return false
     const key = exerciseChoiceKey(candidate)
     if (offered.has(key)) return false
     offered.add(key)
+    displayed.push(candidate)
     return true
   }).slice(0,3)
+  if (!includeVariants || discomfort) return suggestions
+  const family = exerciseLibraryFamily(ex)
+  const expanded = [...suggestions]
+  for (const candidate of ranked) {
+    if (exerciseLibraryFamily(candidate) !== family || expanded.some(e => e.id === candidate.id)) continue
+    if (!remembered.includes(candidate.id) && [ex,...expanded].some(e => sameLibraryVariant(e,candidate))) continue
+    expanded.push(candidate)
+  }
+  return expanded
 }
 
 /** A substitution modifies only this plan. A completed portion retains its original row and identity. */

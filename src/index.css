@@ -949,3 +949,13 @@ label { color: #a4b1ad; }
 .equipment-photo-content ul { list-style:none; margin:0; padding:0; }
 .equipment-photo-content li { gap:12px; padding:5px 0; }
 .equipment-photo-content li button { flex-shrink:0; min-height:38px; }
+
+.exercise-library-variant { display:grid; gap:6px; margin:4px 0 14px; color:var(--muted); font-size:.8rem; }
+.exercise-library-variant select { min-width:0; width:100%; }
+.exercise-extra-variants { margin:10px 0 14px; }
+.exercise-extra-variants > summary { color:var(--accent); cursor:pointer; padding:7px 0; }
+
+.evolution-active-session { display:grid; gap:4px; background:rgba(127,151,143,.09); border-radius:9px; padding:10px 12px; margin:12px 0; font-size:.8rem; }
+.evolution-active-session span,.evolution-active-sets { color:var(--muted); }
+.evolution-active-sets { margin:0 2px 9px; font-size:.74rem; }
+.evolution-active-sets strong { color:var(--accent); }

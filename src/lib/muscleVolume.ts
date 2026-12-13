@@ -5,7 +5,7 @@ export const MUSCLES = ['Pecho','Espalda','Hombros','Trapecio','Bíceps','Tríce
 const knownGroups = new Set<string>(MUSCLES)
 
 type Contribution = {direct:number;indirect:number}
-export function muscleVolume(rows:readonly {exercise_id:string}[],catalog:ReadonlyMap<string,Exercise>) {
+export function muscleVolume(rows:readonly {exercise_id:string; series?:number}[],catalog:ReadonlyMap<string,Exercise>) {
   const muscles = new Map<string,Map<string,Contribution>>()
   for (const row of rows) {
     const exercise=catalog.get(row.exercise_id)
@@ -14,7 +14,7 @@ export function muscleVolume(rows:readonly {exercise_id:string}[],catalog:Readon
       if(!knownGroups.has(muscle))continue
       const group=muscles.get(muscle)??new Map<string,Contribution>()
       const count=group.get(exercise.id)??{direct:0,indirect:0}
-      if(muscle===exercise.muscle_primary)count.direct++; else count.indirect++
+      if(muscle===exercise.muscle_primary)count.direct+=row.series??1; else count.indirect+=row.series??1
       group.set(exercise.id,count)
       muscles.set(muscle,group)
     }

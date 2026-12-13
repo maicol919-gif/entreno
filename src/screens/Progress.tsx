@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useData } from '../store'
 import { totalLoad } from '../lib/progression'
 import { equivalentPerWeek, muscleVolume, MUSCLES, WEEKLY_MUSCLE_GOAL } from '../lib/muscleVolume'
+import { remainingMuscleVolume, selectedVolumeSession, type VolumeSession } from '../lib/plannedMuscleVolume'
 import { toISODate } from '../lib/plan'
 import type { Exercise } from '../types'
 
@@ -34,19 +35,44 @@ async function loadAllSets(): Promise<Row[]> {
 }
 
 export default function Progress() {
-  const { exercises } = useData()
+  const { exercises, days } = useData()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [period, setPeriod] = useState<7 | 30 | 90>(7)
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null)
+  const [active, setActive] = useState<{ date: string; sessions?: VolumeSession[] } | null>(null)
+  const today = toISODate(new Date())
 
   useEffect(() => {
     loadAllSets().then(setRows).catch((e) => setErr(String(e.message ?? e)))
   }, [])
 
+  useEffect(() => {
+    let current = true
+    void supabase.from('sessions')
+      .select('id,date,day_id,status,source,workout_plan,sets(id,exercise_id,done,is_warmup)')
+      .eq('date', today)
+      .eq('status', 'in_progress')
+      .neq('source', 'app_incomplete')
+      .eq('sets.done', true)
+      .eq('sets.is_warmup', false)
+      .limit(2)
+      .then(({ data, error }) => {
+        if (current) setActive({ date: today, ...(error ? {} : { sessions: (data ?? []) as VolumeSession[] }) })
+      })
+    return () => { current = false }
+  }, [today])
+
   const exById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
+  const selected = useMemo(() => {
+    const candidate = selectedVolumeSession(active?.date === today ? active.sessions ?? [] : [], today)
+    return candidate && !rows?.some(row => row.session_id === candidate.session.id) ? candidate : null
+  }, [active, today, rows])
+  const running = useMemo(() => selected ? remainingMuscleVolume(
+    selected.plan.items, selected.session.sets, exById, selected.plan.guidedCore, selected.plan.curl37ExerciseId,
+  ) : null, [selected, exById])
+  const runningTitle = selected?.plan.special === 'smith' ? 'Solo Smith' : days.find(d => d.id === selected?.session.day_id)?.name ?? 'Rutina elegida'
   const dateOf = (r: Row) => (Array.isArray(r.sessions) ? r.sessions[0].date : r.sessions.date)
-  const today = toISODate(new Date())
   const cutoff = toISODate(new Date(Date.now() - (period - 1) * 86400000))
   const visibleRows = useMemo(() => (rows ?? []).filter((r) => dateOf(r) >= cutoff && dateOf(r) <= today), [rows, cutoff, today])
   const trainingDays = new Set(visibleRows.map(dateOf)).size
@@ -79,10 +105,20 @@ export default function Progress() {
             <h3>Objetivo de masa muscular</h3>
             <p className="muted">Meta orientativa: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>. Una serie directa cuenta 1 y una indirecta, ½ según los músculos de la ficha. No cuenta el calentamiento.</p>
             <p className="muted">{period === 7 ? 'Últimos 7 días.' : 'Promedio semanal en los últimos ' + period + ' días.'} Toca un grupo para ver qué ejercicios aportan.</p>
+            {active?.date === today && (
+              <div className="evolution-active-session">
+                {running ? <>
+                  <strong>Sesión en curso · {runningTitle}</strong>
+                  <span>Sus series equivalentes hechas y pendientes aparecen por separado. La barra solo cuenta sesiones cerradas.</span>
+                </> : <span>{active.sessions ? 'Inicia una rutina en Hoy para ver aquí sus series pendientes.' : 'No se pudo comprobar si hay una rutina en curso.'}</span>}
+              </div>
+            )}
             {MUSCLES.map((m) => {
               const selected = weekly.get(m)
               const total = equivalentPerWeek(selected?.values() ?? [],period)
               const reached = total >= WEEKLY_MUSCLE_GOAL
+              const currentDone = equivalentPerWeek(running?.performed.get(m)?.values() ?? [], 7)
+              const currentLeft = equivalentPerWeek(running?.remaining.get(m)?.values() ?? [], 7)
               const expanded = selectedMuscle === m
               return (
                 <div className="evolution-muscle" key={m}>
@@ -90,6 +126,9 @@ export default function Progress() {
                     <span>{m}</span><span className="evolution-muscle-track"><i className={reached?'ok':''} style={{ width: `${Math.min(100, (total / WEEKLY_MUSCLE_GOAL) * 100)}%` }} /></span>
                     <strong className={reached?'ok':''}>{fmt(total)}<small> / {WEEKLY_MUSCLE_GOAL}</small></strong><span className="count">{expanded ? '−' : '+'}</span>
                   </button>
+                  {(currentDone > 0 || currentLeft > 0) && <p className="evolution-active-sets">
+                    {fmt(currentDone)} hechas en esta sesión · <strong>{fmt(currentLeft)} pendientes</strong>
+                  </p>}
                   {expanded && <div className="evolution-muscle-detail">
                     {selected ? [...selected].map(([id,count])=><p key={id}><strong>{exById.get(id)?.name}</strong><span>{count.direct} directas · {count.indirect} indirectas</span></p>) : <p className="muted">Sin series registradas en este periodo.</p>}
                   </div>}

@@ -1,3 +1,8 @@
+## 3.80
+
+- La biblioteca agrupa fichas equivalentes. Las variantes de equipo o agarre conservan su propia técnica y siguen disponibles en «Cambiar» cuando son compatibles. No se toca el historial.
+- El objetivo de masa muscular separa el volumen de sesiones cerradas de las series hechas y pendientes en la rutina iniciada.
+
 ## 3.79
 
 - «Cambiar» conserva el ejercicio sustituido como alternativa. Recupera solo los cambios antiguos con evidencia y deja la plancha inclinada fuera de la rotación inicial.

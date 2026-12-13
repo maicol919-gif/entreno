@@ -893,7 +893,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         getAlternatives={(discomfort, performed) => {
           const recorded = new Set(Object.keys(doneCount))
           if (performed > 0) recorded.add(ex.id)
-          return sessionOptions(ex, snapshot?.special==='smith' ? exercises.filter(isSmithEquipment) : regularExercises, activeItems, discomfort, [...recorded], false, swaps.alternativesFor(ex.id))
+          return sessionOptions(ex, snapshot?.special==='smith' ? exercises.filter(isSmithEquipment) : regularExercises, activeItems, discomfort, [...recorded], false, swaps.alternativesFor(ex.id), true)
         }}
         onReplace={(id,performed)=>replaceExercise(openItem,id,performed)}
       />

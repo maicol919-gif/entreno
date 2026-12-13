@@ -27,6 +27,14 @@ exercises.push(alternateFlat,wristCable);
 const inclinePlank={...exercises.find(e=>e.id==='plank'),id:'plank-inclined',name:'Plancha frontal inclinada'};
 const selectedPress={...exercises.find(e=>e.id==='press'),id:'press-chosen',name:'Press militar Smith'};
 exercises.push(inclinePlank,selectedPress);
+if(process.env.QA_LIBRARY==='1'){
+ exercises.push({...inclinePlank,name:'Plancha',id:'plank-alias'});
+ const row={...selectedPress,muscle_primary:'Espalda',equipment:'Polea baja'};
+ exercises.push(
+ {...row,name:'Remo sentado a dos manos en polea baja',id:'row-primary'},
+ {...row,name:'Remo sentado en polea baja',id:'row-alias',equipment:'Polea'},
+ {...row,name:'Remo sentado polea agarre neutro',id:'row-neutral',equipment:'Polea + agarre neutro'});
+}
 
 items.push({...items[0],id:'duplicate-flat',position:9,exercise_id:alternateFlat.id});
 items.push({...items[0],id:'prescribed-cable',position:10,exercise_id:wristCable.id,sets:2});
@@ -96,6 +104,31 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(process.env.QA_LIBRARY==='1'){
+     await button('Evolución').click();
+     await button('Ejercicios').click();
+     const plank=p.getByRole('button',{name:/^Plancha frontal /});
+     await plank.click();
+     const details=plank.locator('..');
+     const picker=details.getByLabel('Ver técnica de');
+     assert.deepEqual(await picker.locator('option').evaluateAll(o=>o.map(x=>x.value)),['plank','plank-inclined']);
+     await picker.selectOption('plank-inclined');
+     assert.equal(await picker.inputValue(),'plank-inclined');
+     const search=p.getByRole('textbox',{name:'Buscar ejercicio'});
+     await search.fill('agarre neutro');
+     await p.getByRole('button',{name:/^Remo sentado polea agarre neutro/}).waitFor();
+     assert.equal(await p.getByRole('button',{name:/^Remo sentado a dos manos/}).count(),0);
+     await search.fill('remo sentado');
+     const row=p.getByRole('button',{name:/^Remo sentado a dos manos/});
+     await row.press("Enter");
+     const rowPicker=row.locator('..').getByLabel('Ver técnica de');
+     await rowPicker.waitFor();
+     assert.deepEqual(await rowPicker.locator('option').evaluateAll(o=>o.map(x=>x.value)),['row-primary','row-neutral']);
+     assert.equal(writes.length,0);
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile library: one frontal plank card, selectable incline, equivalent seated rows grouped, neutral grip searchable, no data writes.');
+     return;
+   }
    await button('Preparar entrenamiento').click();
    await button('120 min').click();
    await button('Empezar sesión').click();
