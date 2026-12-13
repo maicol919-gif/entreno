@@ -90,7 +90,7 @@ export default function GymPhotos() {
     <section className="card">
       <h3>Fotos del gimnasio</h3>
       <p className="muted">
-        Sube fotos de las máquinas. Son privadas. Cuando las reviso y las uso para actualizar el catálogo, se borran solas; si repites una máquina que ya está, la descarto.
+        Sube fotos de las máquinas como referencia. Son privadas y no se borran automáticamente. Puedes eliminarlas desde aquí.
       </p>
       <label className="filebtn">
         {busy ? 'Subiendo…' : '📷 Subir fotos'}

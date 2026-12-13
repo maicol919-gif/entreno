@@ -1,43 +1,50 @@
+import { useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
 import GymPhotos from './GymPhotos'
 
-export default function Gym() {
+export default function EquipmentAndPhotos() {
   const { exercises, reload } = useData()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  const saving = useRef(false)
 
-  async function restore(id: string) {
-    await supabase.from('exercises').update({ available: true }).eq('id', id)
-    await reload()
+  async function restore(id: string, name: string) {
+    if (saving.current) return
+    saving.current = true
+    setBusy(id)
+    setMessage(null)
+    try {
+      const {data,error}=await supabase.from('exercises').update({available:true}).eq('id',id).eq('available',false).select('id')
+      if (error || data?.length !== 1) {
+        setMessage({text:'No se pudo confirmar el cambio. Cierra esta sección y vuelve a intentarlo.', error:true})
+        return
+      }
+      await reload()
+      setMessage({text:name + ': vuelve a estar disponible.'})
+    } catch {
+      setMessage({text:'No se pudo confirmar el cambio. Vuelve a intentarlo.', error:true})
+    } finally {
+      saving.current=false
+      setBusy(null)
+    }
   }
 
-  const missing = exercises.filter((e) => !e.available)
-  const byEquip = new Map<string, typeof exercises>()
-  for (const e of exercises.filter((x) => x.available)) byEquip.set(e.equipment ?? 'Otros', [...(byEquip.get(e.equipment ?? 'Otros') ?? []), e])
-
-  return (
-    <div className="screen">
-      <h2>Mi gimnasio (Darko)</h2>
-      <GymPhotos />
-      <p className="muted">
-        No tienes que marcar nada: se asume que hay todo. Si en un ejercicio no encuentras la máquina, toca "No hay esta máquina" dentro del ejercicio y la app te propone un reemplazo.
-      </p>
-      {missing.length > 0 && (
-        <section className="card warn">
-          <h3>Máquinas que no hay</h3>
-          {missing.map((e) => (
-            <div key={e.id} className="row between">
-              <span>{e.name}</span>
-              <button className="link" onClick={() => void restore(e.id)}>Ya la hay</button>
-            </div>
-          ))}
-        </section>
-      )}
-      {[...byEquip.entries()].map(([equip, list]) => (
-        <section key={equip} className="card">
-          <h3>{equip}</h3>
-          {list.map((e) => <p key={e.id} className="muted">{e.name}</p>)}
-        </section>
-      ))}
-    </div>
-  )
+  const missing = exercises.filter(e=>!e.available)
+  return <div className="equipment-photo-content">
+    <section className="card">
+      <h3>Disponibilidad de ejercicios</h3>
+      <p className="muted">Si una máquina está ocupada, usa «Cambiar» dentro del ejercicio. Los ajustes de asiento, respaldo o polea también están allí.</p>
+      {missing.length === 0
+        ? <p className="muted">No tienes ejercicios marcados como no disponibles.</p>
+        : <ul>{missing.map(e=><li className="row between" key={e.id}>
+            <span>{e.name}</span>
+            <button type="button" className="link" disabled={busy!==null} aria-label={'Volver a habilitar '+e.name} onClick={()=>void restore(e.id,e.name)}>
+              {busy===e.id?'Guardando…':'Volver a habilitar'}
+            </button>
+          </li>)}</ul>}
+      {message&&<p className={message.error?'err':'ok'} role={message.error?'alert':'status'}>{message.text}</p>}
+    </section>
+    <GymPhotos />
+  </div>
 }

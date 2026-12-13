@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import EquipmentAndPhotos from './Gym'
 import { useData } from '../store'
 
 const SOUND_KEY = 'entreno.sound.enabled'
 
 export default function SettingsTab() {
   const { settings, reload } = useData()
+  const [equipmentOpen,setEquipmentOpen]=useState(false)
   const [offset, setOffset] = useState(String(settings.week_offset ?? 0))
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) !== 'false')
   const [msg, setMsg] = useState<string | null>(null)
@@ -61,6 +63,10 @@ export default function SettingsTab() {
         <h3>Avisos sonoros</h3>
         <label className="check-row"><input type="checkbox" checked={sound} onChange={(e) => toggleSound(e.target.checked)} /><span>Sonido al cambiar tramo de cardio y al terminar el descanso</span></label>
       </section>
+      <details className="card equipment-and-photos" onToggle={event=>setEquipmentOpen(event.currentTarget.open)}>
+        <summary>Equipo y fotos</summary>
+        {equipmentOpen && <EquipmentAndPhotos />}
+      </details>
       <section className="card"><h3>Datos</h3><button onClick={exportAll}>Descargar respaldo</button></section>
       <section className="card">
         <h3>Versión de la app</h3><p>Versión <strong>{__VERSION__}</strong></p><p className="muted">Compilada: {__BUILD__}</p>

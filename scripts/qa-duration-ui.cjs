@@ -3,6 +3,7 @@ const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
 const runtime=runtimeModule?.default ?? runtimeModule;
 const focus=process.env.QA_FOCUS;
+const qaGym=process.env.QA_GYM==='1';
 const qaCycle=process.env.QA_CYCLE==='1';
 const qaSmith=process.env.QA_SMITH==='1';
 const qaCore=process.env.QA_CORE==='1';
@@ -33,8 +34,9 @@ const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.inva
 const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:authUser.id,exp:2070000000})).toString('base64url')+'.dummy';
 async function main(){
  const br=await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {headless:true,executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
- const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[]};
- const writes=[];let serial=0; const mockStart=baseDate;
+ const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[],gym_photos:qaGym?[{id:'photo-1',path:'test/photo.jpg',note:'Referencia de prueba',created_at:baseDate}]:[]};
+ if(qaGym)db.exercises.find(e=>e.id==='rear').available=false;
+ const writes=[];const reads=[];let serial=0; const mockStart=baseDate;
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
@@ -57,8 +59,10 @@ async function main(){
    const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,DELETE,HEAD,OPTIONS','access-control-expose-headers':'content-range','content-type':'application/json'};
    const respond=(status,obj,extras={})=>route.fulfill({status,headers:{...cors,...extras},body:obj===undefined?undefined:JSON.stringify(obj)});
    if(method==='OPTIONS')return respond(204);
+   if(u.pathname.startsWith('/storage/'))return respond(200,[]);
    if(u.pathname.startsWith('/auth/'))return respond(200,authUser);
    const name=u.pathname.split('/')[3], table=db[name]??[];
+   if(method==='GET')reads.push(name);
    const selected=u.searchParams.get('select')??'';
    const rawFilters=[...u.searchParams].filter(([key])=>!['select','order','limit','offset','on_conflict'].includes(key));
    let result=table.map(r=>name==='sessions'?{...r,sets:db.sets.filter(s=>s.session_id===r.id)}:selected.includes('sessions!inner')?{...r,sessions:db.sessions.find(s=>s.id===r.session_id)??null}:r)
@@ -92,6 +96,32 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(qaGym){
+     const nav=p.getByRole('navigation');
+     await nav.getByRole('button',{name:'Ajustes'}).waitFor();
+     assert.deepEqual(await nav.getByRole('button').allTextContents(),['Hoy','Evolución','Ajustes']);
+     await nav.getByRole('button',{name:'Ajustes'}).click();
+     await p.getByText('Equipo y fotos',{exact:true}).waitFor();
+     assert.equal(reads.includes('gym_photos'),false);
+     await p.getByText('Equipo y fotos',{exact:true}).click();
+     await p.getByRole('heading',{name:'Disponibilidad de ejercicios'}).waitFor();
+     await p.getByText('Sin vista previa',{exact:true}).waitFor();
+     assert.equal(await p.locator('input[type=file]').count(),1);
+     assert.match(await p.getByText('Son privadas',{exact:false}).innerText(),/no se borran automáticamente/);
+     assert.equal(writes.length,0);
+     await button('Volver a habilitar Elevación posterior sentado').click();
+     await p.getByText('Elevación posterior sentado: vuelve a estar disponible.').waitFor();
+     assert.equal(db.exercises.find(e=>e.id==='rear').available,true);
+     assert.deepEqual(writes,[['exercises','PATCH',{available:true}]]);
+     assert.equal(db.gym_photos.length,1);
+     assert.equal(await button('Volver a habilitar Elevación posterior sentado').count(),0);
+     await nav.getByRole('button',{name:'Evolución'}).click();
+     await button('Ejercicios').click();
+     await p.getByRole('checkbox',{name:'Solo ejercicios disponibles'}).waitFor();
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile navigation, lazy private photos read, per-exercise restore, and catalog');
+     return;
+   }
    if(qaCycle){
      const seed=(date,id,day_id,countsForCycle,status='done')=>{
        db.sessions.push({id,date,day_id,started_at:date+'T10:00:00Z',ended_at:date+'T11:00:00Z',status,source:'app',workout_plan:{countsForCycle}});

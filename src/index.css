@@ -942,3 +942,10 @@ label { color: #a4b1ad; }
 .guided-core-track { display:grid; gap:0.25rem; padding:0.85rem; border:1px solid currentColor; border-radius:0.85rem; color:inherit; text-decoration:none; min-width:0; }
 .guided-core-track span { font-size:0.85rem; }
 .guided-core-entry { margin-bottom:0.5rem; }
+
+.equipment-and-photos > summary { cursor:pointer; font-weight:750; padding:3px 0; }
+.equipment-and-photos[open] > summary { margin-bottom:12px; }
+.equipment-photo-content .card { margin:12px 0 0; }
+.equipment-photo-content ul { list-style:none; margin:0; padding:0; }
+.equipment-photo-content li { gap:12px; padding:5px 0; }
+.equipment-photo-content li button { flex-shrink:0; min-height:38px; }

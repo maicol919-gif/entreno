@@ -28,7 +28,7 @@ export default function ExerciseLibrary() {
         <label>Músculo<select value={muscle} onChange={(e) => setMuscle(e.target.value)}>{muscles.map((m) => <option key={m}>{m}</option>)}</select></label>
         <label>Equipo<select value={equipment} onChange={(e) => setEquipment(e.target.value)}>{equipmentTypes.map((e) => <option key={e}>{e}</option>)}</select></label>
       </div>
-      <label className="exercise-library-toggle"><input type="checkbox" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} /> Solo equipo disponible en DarkoGym</label>
+      <label className="exercise-library-toggle"><input type="checkbox" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} /> Solo ejercicios disponibles</label>
     </section>
     <p className="muted">{filtered.length} ejercicios</p>
     {filtered.map((ex) => <LibraryCard key={ex.id} ex={ex} expanded={open === ex.id} onToggle={() => setOpen(open === ex.id ? null : ex.id)} />)}
@@ -48,7 +48,7 @@ function LibraryCard({ ex, expanded, onToggle }: { ex: Exercise; expanded: boole
       <span className="count">{expanded ? '−' : '+'}</span>
     </button>
     {expanded && <div className="exercise-library-detail">
-      {!ex.available && <p className="warn-text">Marcado como no disponible en tu gimnasio.</p>}
+      {!ex.available && <p className="warn-text">Marcado como no disponible en Entreno.</p>}
       {!!ex.muscles_secondary.length && <p><strong>También trabaja:</strong> {ex.muscles_secondary.join(', ')}</p>}
       {animation && <GuideAnimation key={animation.video} guide={animation} />}
       {hasDemo && <div className="exercise-library-animation"><span className="eyebrow">GUÍA ANIMADA INTERACTIVA</span><iframe title={`Animación: ${ex.name}`} src={`${import.meta.env.BASE_URL}demos/jalon-al-pecho/?embedded=1`} loading="lazy" /></div>}

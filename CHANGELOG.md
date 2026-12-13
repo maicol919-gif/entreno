@@ -1,3 +1,7 @@
+## 3.76 · Equipo y fotos en Ajustes
+
+- La barra queda en Hoy, Evolución y Ajustes. Fotos y disponibilidad se conservan en Ajustes → Equipo y fotos.
+
 ## 3.75 · Repeticiones en Tu constancia
 
 - El icono de cada rutina muestra ×2, ×3 o más dentro de ese ciclo, sin sumar días distintos.
