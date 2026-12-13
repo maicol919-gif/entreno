@@ -21,6 +21,12 @@ const curlStand={...exercises[0],id:'curl-stand',name:'Curl martillo de pie',mus
 const curlSeat={...curlStand,id:'curl-seat',name:'Curl martillo sentado',preference:1};
 exercises.push(curlStand,curlSeat);
 items.push(...[curlStand,curlSeat].map((e,i)=>({...items[0],id:'icurl'+i,position:7+i,exercise_id:e.id})));
+const alternateFlat={...exercises[0],id:'flat-duplicate',name:'Press plano con mancuernas'};
+const wristCable={...exercises.find(e=>e.id==='wrist'),id:'wrist-cable',name:'Flexión de muñeca polea baja',equipment:'Polea'};
+exercises.push(alternateFlat,wristCable);
+items.push({...items[0],id:'duplicate-flat',position:9,exercise_id:alternateFlat.id});
+items.push({...items[0],id:'prescribed-cable',position:10,exercise_id:wristCable.id,sets:2});
+
 const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
 const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:authUser.id,exp:2070000000})).toString('base64url')+'.dummy';
 async function main(){
@@ -93,6 +99,9 @@ async function main(){
    assert.equal(actual.items.find(x=>/^curl-/.test(x.exercise_id)).exercise_id,'curl-seat');
    assert(actual.items.some(x=>x.exercise_id==='push'));
    assert(actual.items.some(x=>x.exercise_id==='incl'));
+   assert(!actual.items.some(x=>x.exercise_id==='flat-duplicate'));
+   assert(!actual.items.some(x=>x.exercise_id==='wrist-cable'));
+   await plan.getByRole('button',{name:/^Flexión de muñeca mancuerna sentado/}).waitFor();
    // An existing session can contain a manual change. Reload with a saved
    // alternative in the other position; no plan refresh may discard that row.
    actual.items.push({...items[6],id:'saved-manual-entry',sets:1});

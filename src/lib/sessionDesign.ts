@@ -91,13 +91,17 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
     const item = byId.get(id)
     return item && (id !== ex.id || recordedIds.includes(id)) ? [exerciseChoiceKey(item)] : []
   }))
+  const otherFamilies = new Set(items.flatMap(row => {
+    const other = byId.get(row.exercise_id)
+    return other && other.id !== ex.id ? [nearDuplicateKey(other)] : []
+  }))
   const occupiedPatterns = new Set([...occupied].flatMap(id => {
     if (id === ex.id && !recordedIds.includes(id)) return []
     const item = byId.get(id)
     return item ? [corePattern(item)] : []
   }))
   const available = all.filter(e => {
-    if (!availableForWorkout(e)) return false
+    if (!availableForWorkout(e) || (!allEligible && otherFamilies.has(nearDuplicateKey(e)))) return false
     if (occupiedKeys.has(exerciseChoiceKey(e)) || exerciseChoiceKey(e) === originKey) return false
     if (/pallof/i.test(ex.name) && /pallof/i.test(e.name)) return false
     if (ex.muscle_primary !== 'Abdomen') return true
@@ -162,21 +166,28 @@ const movementFamily = (ex: Exercise) => {
  * If the catalogue only changes posture, equipment or a minor grip variation, use
  * the exercise as an alternative, not another automatic slot. Keep distinct stimuli.
  */
-function nearDuplicateKey(ex: Exercise): string {
-  const name = ex.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  let family: string | undefined
-  if (ex.muscle_primary === 'Bíceps' && /curl.*martillo/.test(name)) family = 'curl-martillo'
-  else if (ex.muscle_primary === 'Bíceps' && /curl/.test(name) && !/martillo|predicador|concentrado|inclinado|inverso/.test(name)) family = 'curl-estandar'
-  else if (ex.muscle_primary === 'Hombros' && /press militar|press.*(?:de hombros|sobre cabeza)/.test(name)) family = 'press-vertical'
-  else if (ex.muscle_primary === 'Hombros' && /elevacion.*lateral|^elevacion unilateral isometrica$/.test(name)) family = 'elevacion-lateral'
-  else if (ex.muscle_primary === 'Hombros' && /elevacion.*posterior|^pajaros\b|^pec deck inverso\b/.test(name)) family = 'elevacion-posterior'
-  else if (ex.muscle_primary === 'Espalda' && /remo.*unilateral/.test(name)) family = 'remo-unilateral'
-  else if (ex.muscle_primary === 'Pecho' && /press.*inclinado/.test(name)) family = 'press-inclinado'
-  else if (directShrug(ex)) family = 'encogimiento'
-  else if (ex.muscle_primary === 'Antebrazo' && /(?:flexion|extension) de muneca/.test(name)) family = name.includes('extension') ? 'extension-muneca' : 'flexion-muneca'
-  else if (ex.muscle_primary === 'Cuádriceps' && /sentadilla.*(?:goblet|banco.*mancuerna)/.test(name)) family = 'sentadilla-goblet'
-  const cleaned = name.replace(/\b(?:de pie|sentad[oa]s?|altern[oa]s?|a una mano|a dos manos|unilateral|bilateral)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim()
-  return ex.muscle_primary + '|' + (family ?? (cleaned || ex.id))
+const movementName = (ex: Exercise) => ex.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
+/** A family is a single automatic slot; equipment choices are still available manually. */
+const equivalentMovements: Record<string, Array<[string, RegExp]>> = {
+  'Pecho': [['press-inclinado', /press.*inclinado/], ['press-plano', /press.*(?:plano|horizontal)|^press de pecho/], ['aperturas', /apertura|pec deck/]],
+  'Espalda': [['remo', /\bremo\b/], ['traccion-vertical', /jalon.*pecho|^dominada/], ['pullover', /pullover|jalon.*brazos.*rectos/]],
+  'Hombros': [['press-vertical', /press militar|press.*(?:hombros|sobre cabeza|sentado.*neutro)/], ['elevacion-lateral', /elevacion.*lateral|^elevacion unilateral isometrica$/], ['elevacion-posterior', /elevacion.*posterior|^pajaros\b|^pec deck inverso\b/]],
+  'Bíceps': [['curl-martillo', /martillo/], ['curl-inclinado', /curl.*inclinado/], ['curl-predicador', /predicador|scott/], ['curl-concentrado', /concentrado/], ['curl-inverso', /curl.*inverso/], ['curl-estandar', /\bcurl\b/]],
+  'Tríceps': [['extension-sobre-cabeza', /sobre la cabeza|sobre cabeza|por encima|tras nuca|overhead/], ['extension-tumbada', /press frances|tumbad[oa]/], ['empuje-polea', /extension.*(?:polea alta|cuerda)|pushdown|empuje abajo/], ['press-cerrado', /press.*cerrado/], ['fondos', /fondos/]],
+  'Cuádriceps': [['extension', /extension.*cuadriceps/], ['goblet', /sentadilla.*(?:goblet|banco.*mancuerna)/], ['una-pierna', /bulgara|estocada|zancada|escalon/], ['prensa', /prensa.*pierna/], ['sentadilla', /sentadilla|perfect squat/]],
+  'Glúteos': [['empuje-cadera', /hip thrust|glute trainer|puente.*glute/], ['abduccion', /abduccion|abductor/], ['patada', /patada.*glute|kickback/]],
+  'Isquiotibiales': [['curl-femoral', /curl.*femoral/], ['bisagra', /peso muerto.*rumano|^rumano/]],
+  'Gemelos': [['gemelo-sentado', /sentad[oa]/], ['gemelo-extendido', /gemelo|pantorrilla/]],
+  'Aductores': [['aduccion', /aductor|aduccion/]],
+  'Trapecio': [['encogimiento', /encogimiento/]],
+  'Antebrazo': [['flexion-muneca', /flexion de muneca/], ['extension-muneca', /extension de muneca/]],
+  'Abdomen': [['plancha-lateral', /plancha lateral/], ['plancha-frontal', /^plancha/], ['pallof', /pallof|antirrotacion/], ['crunch', /crunch(?!.*inverso)/]],
+}
+export function nearDuplicateKey(ex: Exercise): string {
+  const name = movementName(ex)
+  const family = equivalentMovements[ex.muscle_primary]?.find(([, pattern]) => pattern.test(name))?.[0]
+  return ex.muscle_primary + '|' + (family ?? exerciseChoiceKey(ex))
 }
 
 export function uniqueExerciseVariants(rows: RoutineItem[], catalog: ReadonlyMap<string, Exercise>) {

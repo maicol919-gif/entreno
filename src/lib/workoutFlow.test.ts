@@ -151,7 +151,7 @@ describe('trabajo directo de antebrazo y trapecio en rutinas nuevas',()=>{
     return durationSlots(variedCore(next.items,input,xs,variant),input,xs,weekday,variant,futureIds)
   }
 
-  it.each([['A',flexA,shrugA],['B',extA,shrugB]] as const)('conserva trabajo directo y el ejercicio principal con 45 o 60 min (%s)',(variant,wrist,trap)=>{
+  it.each([['A',flexA,shrugA],['B',extB,shrugB]] as const)('conserva trabajo directo y el ejercicio principal con 45 o 60 min (%s)',(variant,wrist,trap)=>{
     const frozen=JSON.stringify(rows)
     const s=plan(variant)
     expect(s.base.filter(row=>[wrist.id,trap.id].includes(row.exercise_id))).toHaveLength(2)
@@ -174,9 +174,9 @@ describe('trabajo directo de antebrazo y trapecio en rutinas nuevas',()=>{
     const usable=catalog.map(e=>e.id===shrugA.id||e.id===flexA.id?{...e,available:false}:e)
     const a=plan('A',usable)
     expect(a.base.map(i=>i.exercise_id)).toEqual(expect.arrayContaining([shrugB.id,flexB.id]))
-    const b=plan('B',catalog.map(e=>e.id===extA.id||e.id===shrugB.id?{...e,avoid_in_plans:true}:e))
-    expect(b.base.map(i=>i.exercise_id)).toEqual(expect.arrayContaining([shrugA.id,extB.id]))
-    expect(b.base.map(i=>i.exercise_id)).not.toContain(extA.id)
+    const b=plan('B',catalog.map(e=>e.id===extB.id||e.id===shrugB.id?{...e,avoid_in_plans:true}:e))
+    expect(b.base.map(i=>i.exercise_id)).toEqual(expect.arrayContaining([shrugA.id,extA.id]))
+    expect(b.base.map(i=>i.exercise_id)).not.toContain(extB.id)
     expect(b.base.map(i=>i.exercise_id)).not.toContain(shrugB.id)
   })
   it('mantiene el ejercicio directo que ya estaba y no lo duplica ni en las extras',()=>{

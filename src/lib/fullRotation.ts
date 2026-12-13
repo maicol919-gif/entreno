@@ -1,7 +1,7 @@
 
 import type { Exercise, RoutineItem } from '../types'
 import { exerciseChoiceKey } from './exerciseAliases'
-import { availableForWorkout, excludedFromWorkout } from './sessionDesign'
+import { availableForWorkout, excludedFromWorkout, nearDuplicateKey } from './sessionDesign'
 
 const replacement: Record<string,string> = {
   "Press de pecho máquina horizontal": "Press plano con mancuernas",
@@ -49,13 +49,18 @@ const replacement: Record<string,string> = {
   "Sentadilla Perfect Squat": "Sentadilla Smith",
   "Glute Trainer": "Hip thrust",
   "Curl predicador con barra Z": "Curl de bíceps sentado mancuernas",
-  "Flexión de muñeca mancuerna sentado": "Flexión de muñeca polea baja",
-  "Extensión de muñeca mancuerna sentado": "Extensión de muñeca polea baja"
+  "Flexión de muñeca polea baja": "Flexión de muñeca mancuerna sentado",
+  "Extensión de muñeca polea baja": "Extensión de muñeca mancuerna sentado"
 }
 
 export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant: 'A' | 'B') {
   const byId = new Map(exercises.map(x=>[x.id,x]))
   const byName = new Map(exercises.map(x=>[x.name,x]))
+  const wristFamilies = ['Antebrazo|flexion-muneca', 'Antebrazo|extension-muneca']
+  const wristChoice = (family: string) => exercises.filter(e => availableForWorkout(e) && nearDuplicateKey(e) === family)
+    .sort((a,b) => (b.preference??0)-(a.preference??0) ||
+      Number(/mancuerna/i.test(b.name)) - Number(/mancuerna/i.test(a.name)) ||
+      a.name.localeCompare(b.name, 'es'))[0]
   const result: RoutineItem[] = []
   const unavailable: string[] = []
   const seen = new Set<string>()
@@ -67,7 +72,9 @@ export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant
     const listed = byName.get(replacement[source.name])
     const possible = [db ? byId.get(db.exercise_id) : undefined, listed].filter(x=>x && availableForWorkout(x) && x.id!==source.id && x.muscle_primary===source.muscle_primary && !seen.has(x.id))
       .sort((a,b)=>(b?.preference??0)-(a?.preference??0))[0]
-    const choice = variant==='A' ? (availableForWorkout(source) ? source : possible) : possible
+    const family = nearDuplicateKey(source)
+    const choice = wristFamilies.includes(family) ? wristChoice(family)
+      : variant==='A' ? (availableForWorkout(source) ? source : possible) : possible
     if (!choice || !availableForWorkout(choice) || seen.has(choice.id)) {
       if (!excludedFromWorkout(source)) unavailable.push(source.name)
       continue
@@ -82,19 +89,12 @@ export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant
   }
   if (!result.some(i=>byId.get(i.exercise_id)?.muscle_primary==='Abdomen'))
     add(variant==='A'?'Crunch abdominal máquina':'Plancha frontal','core',2)
-  // Keep the new routine usable when one piece of equipment has been disabled.
-  // Choose within the requested motion before falling back to the other motion.
-  const wristNames = [
-    ['Flexión de muñeca mancuerna sentado','Flexión de muñeca polea baja'],
-    ['Extensión de muñeca polea baja','Extensión de muñeca mancuerna sentado'],
-  ]
+  // Alternate complementary motions; dumbbells win by default in both blocks.
+  // Choose within the requested motion before trying the other.
   if (rows.some(i=>['Pecho','Espalda','Bíceps','Hombros','Tríceps'].includes(byId.get(i.exercise_id)?.muscle_primary??'')) && !result.some(i=>byId.get(i.exercise_id)?.muscle_primary==='Antebrazo')) {
-    const names = (variant === 'A' ? wristNames : [...wristNames].reverse()).flat()
-    const candidate = names.find(name => {
-      const exercise = byName.get(name)
-      return !!exercise && availableForWorkout(exercise) && !seen.has(exercise.id)
-    })
-    if (candidate) add(candidate,'antebrazo',2)
+    const ordered = variant === 'A' ? wristFamilies : [...wristFamilies].reverse()
+    const candidate = ordered.map(wristChoice).find(exercise => exercise && !seen.has(exercise.id))
+    if (candidate) add(candidate.name,'antebrazo',2)
   }
   return { items:result, unavailable }
 }

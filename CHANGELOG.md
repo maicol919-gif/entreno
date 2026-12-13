@@ -1,3 +1,8 @@
+## 3.78
+
+- Mancuernas como primera opción de flexión y extensión de muñeca; la polea queda disponible como alternativa.
+- Los planes nuevos asignan un hueco por movimiento equivalente, conservando preferencias, variantes útiles e historial.
+
 ## 3.77 · Objetivo semanal de masa muscular
 
 - Evolución compara el volumen con 12 series equivalentes por grupo muscular (directa: 1, indirecta: ½), sin prescribir series extra.

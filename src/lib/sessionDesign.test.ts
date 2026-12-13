@@ -224,3 +224,40 @@ it('usa solo una lateral y un pájaro por plan sin borrar la opción preferida',
   expect(uniqueExerciseVariants(rows,new Map(eq.map(e=>[e.id,e])))).toEqual([rows[1],rows[3],rows[4],rows[5],rows[6]])
   expect(rows).toHaveLength(7)
 })
+
+it('privilegia mancuernas para ambas muñecas, conserva preferencias y admite polea como alternativa', () => {
+  const upper = ex('Press de pecho máquina horizontal','Pecho')
+  const incline = ex('Press banca inclinado mancuernas','Pecho')
+  const curls = ['Flexión de muñeca mancuerna sentado','Flexión de muñeca polea baja',
+    'Extensión de muñeca mancuerna sentado','Extensión de muñeca polea baja'].map(name=>ex(name,'Antebrazo'))
+  const [df, cf, de, ce] = curls
+  const all = [upper,incline,...curls]
+  expect(fullVariant([row(upper)],all,'A').items.at(-1)?.exercise_id).toBe(df.id)
+  expect(fullVariant([row(upper)],all,'B').items.at(-1)?.exercise_id).toBe(de.id)
+  expect(fullVariant([row(ce)],all,'A').items[0]?.exercise_id).toBe(de.id)
+  expect(fullVariant([row(ce)],all.map(e=>e.id===de.id?{...e,available:false}:e),'B').items[0]?.exercise_id).toBe(ce.id)
+  expect(fullVariant([row(upper)],all.map(e=>e.id===cf.id?{...e,preference:1}:e),'A').items.at(-1)?.exercise_id).toBe(cf.id)
+  expect(sessionOptions(df,all,[row(df)]).map(e=>e.id)).toContain(cf.id)
+})
+
+it.each([
+  ['Espalda','Remo Hammer máquina','Remo sentado en polea baja','Jalón al pecho'],
+  ['Pecho','Press plano con mancuernas','Press de pecho máquina horizontal','Press inclinado Smith'],
+  ['Tríceps','Extensión tríceps polea alta (una mano)','Extensión tríceps con cuerda','Press francés barra Z'],
+  ['Cuádriceps','Extensión de cuádriceps','Extensión unilateral de cuádriceps','Prensa de piernas'],
+  ['Isquiotibiales','Curl femoral sentado','Curl femoral unilateral sentado','Peso muerto rumano barra'],
+  ['Glúteos','Hip thrust','Glute Trainer','Abductor máquina'],
+  ['Gemelos','Elevación gemelo máquina','Gemelo en prensa','Gemelo sentado'],
+  ['Antebrazo','Flexión de muñeca polea baja','Flexión de muñeca mancuerna sentado','Extensión de muñeca mancuerna sentado'],
+])('separa alternativas de patrones distintos en %s', (primary, a, b, distinct) => {
+  const all=[ex(a,primary),{...ex(b,primary),preference:1},ex(distinct,primary)]
+  const rows=all.map(e=>row(e))
+  expect(uniqueExerciseVariants(rows,new Map(all.map(e=>[e.id,e])))).toEqual([rows[1],rows[2]])
+})
+
+it('no ofrece una copia del remo que ya está en otro hueco del plan', () => {
+  const vertical = ex('Jalón al pecho','Espalda')
+  const rowA = ex('Remo Hammer máquina','Espalda')
+  const rowB = ex('Remo sentado en polea baja','Espalda')
+  expect(sessionOptions(vertical,[vertical,rowA,rowB],[row(vertical),row(rowA)])).toEqual([])
+})
