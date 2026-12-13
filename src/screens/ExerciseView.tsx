@@ -16,6 +16,7 @@ import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
 import { previousSetSummary } from '../lib/exerciseRecord'
+import { readComparisonValue, requiresStation, stationForSession, stationForSet, writeComparisonValue } from '../lib/comparableProgress'
 import EquipmentSettings from './EquipmentSettings'
 import { knownVariantCandidates } from '../lib/fullRotation'
 import type { Exercise, PastSession, SetRow } from '../types'
@@ -128,7 +129,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [feedbackSaving, setFeedbackSaving] = useState(false)
   const [feedbackError, setFeedbackError] = useState('')
   const timed = isometricCore(exercise.name)
-  const canAdjustEquipment = !timed && /banco|m[aá]quina|polea|smith|prensa/i.test(exercise.equipment ?? '')
+  const needsComparisonStation = !timed && exercise.load_type !== 'bodyweight' && requiresStation(exercise)
+  const canAdjustEquipment = !timed && (needsComparisonStation || /banco|m[aá]quina|polea|smith|prensa/i.test(exercise.equipment ?? ''))
   const [noteType, setNoteType] = useState('otra')
   const [noteTypeAvailable, setNoteTypeAvailable] = useState<boolean | null>(null)
   const { start: startTimer, clear: clearRest, kind: restKind, remaining: restRemainingSeconds } = useRest()
@@ -189,6 +191,10 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     if (!current) return
     const turn = turnFor(setsRef.current)
     if (!current.done && turn && (turn.side !== superset?.side || setsRef.current?.find(r=>!r.done && !r.is_warmup)?.id !== current.id)) return
+    if (!practice && needsComparisonStation && !current.is_warmup) {
+      const station = current.done ? '' : readComparisonValue(stationForSession(sessionId,exercise.id))
+      writeComparisonValue(stationForSet(current.id),station)
+    }
     patch(current.id,{done:!current.done},true)
     onWorkingCount?.(setsRef.current?.filter(r=>r.done && !r.is_warmup).length ?? 0)
     if (current.done) return
@@ -608,7 +614,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {curl37Active&&<p role="status">{sets?.filter(r=>r.done).length ?? 0}/10 miniseries{methodRest>0?' · Descanso '+Math.floor(methodRest/60)+':'+String(methodRest%60).padStart(2,'0'):''}</p>}
         </section>
       )}
-      {canAdjustEquipment && <EquipmentSettings key={exercise.id + String(practice)} exerciseId={exercise.id} practice={practice}/> }
+      {canAdjustEquipment && <EquipmentSettings key={exercise.id + String(practice)} exerciseId={exercise.id} practice={practice} sessionId={needsComparisonStation ? sessionId : undefined}/> }
       {methodError&&<p className="err" role="alert">{methodError}</p>}
       <section className="card">
         {superset && <div className="superset-option exercise-superset">

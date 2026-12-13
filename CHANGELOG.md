@@ -1,3 +1,7 @@
+## 3.82
+
+- Evolución compara primeras series de trabajo con variante, carga y RIR comparables. Los ajustes de máquina seleccionados se vinculan a las series nuevas en el dispositivo; no se atribuyen máquinas a los registros anteriores. El gráfico sigue mostrando el historial sin declarar comparables todas las sesiones.
+
 ## 3.81
 
 - Evolución compara las tres últimas semanas completas cuando hay registros suficientes. Señala hasta dos grupos con volumen bajo persistente; sugiere reasignar dos series solo si otro grupo del mismo bloque tiene margen. No cambia el plan guardado ni el historial.

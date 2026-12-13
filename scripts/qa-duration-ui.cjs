@@ -3,6 +3,7 @@ const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
 const runtime=runtimeModule?.default ?? runtimeModule;
 const focus=process.env.QA_FOCUS;
+const qaComparison=process.env.QA_COMPARISON==='1';
 const qaTrend=process.env.QA_TREND==='1';
 const qaVolume=process.env.QA_VOLUME==='1';
 const qaGym=process.env.QA_GYM==='1';
@@ -102,6 +103,28 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(qaComparison){
+     const machine='["pecho matrix (darko)","asiento 4"]', different='["pecho matrix (synergym)","asiento 4"]';
+     function seed(id,date,reps){
+       db.sessions.push({id,date,day_id:dayId,status:'done',source:'app',started_at:date+'T12:00:00Z'});
+       db.sets.push({id:id+'-1',exercise_id:'push',session_id:id,set_number:1,done:true,is_warmup:false,load_kg:80,reps,rir:2});
+     }
+     seed('p1','2026-12-01',10);seed('p2','2026-12-03',11);seed('p3','2026-12-05',12);
+     await p.evaluate(([machine,different])=>{localStorage.setItem('entreno.comparison.set.p1-1',machine);localStorage.setItem('entreno.comparison.set.p2-1',different)},[machine,different]);
+     await button('Evolución').click();
+     const card=p.getByRole('complementary',{name:'Comparación de rendimiento'});
+     await card.getByText('Sin datos comparables todavía.',{exact:true}).waitFor();
+     await p.getByText('3 sesiones registradas',{exact:true}).waitFor();
+     await p.evaluate(machine=>localStorage.setItem('entreno.comparison.set.p3-1',machine),machine);
+     await button('Historial').click();await button('Progreso').click();
+     await card.getByText('Mejor serie con esfuerzo similar',{exact:true}).waitFor();
+     await card.getByText(/80 kg × 10 · RIR 2/).waitFor();
+     await card.getByText(/80 kg × 12 · RIR 2/).waitFor();
+     assert.equal(await card.getByText(/80 kg × 11/).count(),0);
+     assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
+     console.log('PASS mobile comparison: 80 × 10 → 80 × 12, excludes other gym and unknown machine, no writes');
+     return;
+   }
    if(qaTrend){
      const stages=[['2026-11-09','2026-11-11','2026-11-13'],['2026-11-16','2026-11-18','2026-11-20'],['2026-11-23','2026-11-25','2026-11-27']];
      const add=(date, exercise_id, count)=>{
