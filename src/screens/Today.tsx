@@ -1,3 +1,4 @@
+import { applySwapPreferences, swapPreferences } from '../lib/swapMemory'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
@@ -236,6 +237,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [closeError, setCloseError] = useState('')
   const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
   const [completedByRoutine, setCompletedByRoutine] = useState<Record<string, number>>({})
+  const [savedSwapPlans,setSavedSwapPlans] = useState<(SavedWorkout | null)[]>([])
   const [recentCore, setRecentCore] = useState<ReadonlySet<string>[]>([])
   const [recentSessions, setRecentSessions] = useState<(Omit<RecentDuration, 'sameRoutine'> & { day_id: string })[]>([])
   const [deferred, setDeferred] = useState<string[]>([])
@@ -305,6 +307,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       .order('started_at', { ascending: true })
     if (!doneError && doneRows) {
       setLastRoutineDates(latestRoutineDates(doneRows, today))
+      setSavedSwapPlans(doneRows.filter(r=>r.date<=today && r.id!==cur?.id).map(r=>r.workout_plan as SavedWorkout | null))
       setRecentCore(doneRows.filter(r => r.date <= today && r.id !== cur?.id).slice(-2).reverse().map(r =>
         new Set([...r.sets.filter(set => !set.is_warmup).map(set => set.exercise_id), ...((r.workout_plan as SavedWorkout | null)?.guidedCore?.moves ?? [])])
       ))
@@ -420,10 +423,15 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const variant = snapshot?.variant ?? calendarVariant(session?.date ?? today)
   const visibleWeek = snapshot?.week ?? week
   const eligible = items.filter(i => i.day_id === dayId && i.start_week <= visibleWeek)
-  const rotated = fullVariant(eligible, regularExercises, variant)
+  const swaps = useMemo(()=>swapPreferences([...savedSwapPlans,snapshot],regularExercises),[savedSwapPlans,snapshot,regularExercises])
+  const planCatalog = useMemo(()=>regularExercises.filter(ex=>!swaps.choices.has(ex.id))
+    .map(ex=>swaps.preferred.has(ex.id) ? {...ex,preference:Math.max(ex.preference??0,1)} : ex),[regularExercises,swaps])
+  const rotationRows = applySwapPreferences(eligible,swaps,planCatalog)
+  const rotated = fullVariant(rotationRows, planCatalog, variant, swaps.preferred)
+  const chosenPlan = applySwapPreferences(rotated.items,swaps,planCatalog)
   const visibleExerciseIds = new Set(eligible.map(i => i.exercise_id))
   const futureIds = new Set(items.filter(i => i.day_id === dayId && i.start_week > visibleWeek && !visibleExerciseIds.has(i.exercise_id)).map(i => i.exercise_id))
-  const slots = session ? null : durationSlots(variedCore(rotated.items, eligible, regularExercises, variant, recentCore), eligible, regularExercises, day?.weekday ?? 0, variant, futureIds)
+  const slots = session ? null : durationSlots(variedCore(chosenPlan, rotationRows, planCatalog, variant, recentCore), rotationRows, planCatalog, day?.weekday ?? 0, variant, futureIds)
   const dayItems = snapshot ? ordinaryItems(snapshot.items,snapshot.guidedCore) : (slots ? [...orderWorkout(slots.base, exById), ...slots.extras] : itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position))
   const extraIds = new Set(slots?.extras.map(i => i.id))
   const focusMinimum = Object.fromEntries((slots?.focusIds ?? []).map(id => [id, 1]))
@@ -668,7 +676,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       const original = exById.get(item.exercise_id)
       const saved = new Set(Object.keys(doneCount))
       if (performed > 0) saved.add(item.exercise_id)
-      if (!original || !sessionOptions(original, exercises, base.items, false, [...saved], true).some(e => e.id === alt.id)) return false
+      if (!original || !sessionOptions(original, exercises, base.items, false, [...saved], true, swaps.alternativesFor(original.id)).some(e => e.id === alt.id)) return false
     }
     const amended=amendWorkout(base,item.id,alt??null,performed)
     if(!amended)return false
@@ -816,7 +824,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
   const replaceable = snapshot ? replaceableCore(snapshot,exById,doneCount) : []
   const guided = coreEligible && coreEligible===sessionId && replaceable.length && cardioMin===0
-    ? guidedPhases(exercises,new Set(Object.keys(flags)),recentCore) : []
+    ? guidedPhases(planCatalog,new Set(Object.keys(flags)),recentCore) : []
   const canGuide = guided.length>0 && snapshot?.guidedCoreEnabled && session?.status==='in_progress' && readRun()?.sessionId!==sessionId
 
   async function saveGuided():Promise<boolean> {
@@ -885,7 +893,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         getAlternatives={(discomfort, performed) => {
           const recorded = new Set(Object.keys(doneCount))
           if (performed > 0) recorded.add(ex.id)
-          return sessionOptions(ex, snapshot?.special==='smith' ? exercises.filter(isSmithEquipment) : regularExercises, activeItems, discomfort, [...recorded])
+          return sessionOptions(ex, snapshot?.special==='smith' ? exercises.filter(isSmithEquipment) : regularExercises, activeItems, discomfort, [...recorded], false, swaps.alternativesFor(ex.id))
         }}
         onReplace={(id,performed)=>replaceExercise(openItem,id,performed)}
       />

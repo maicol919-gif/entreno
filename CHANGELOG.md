@@ -1,3 +1,7 @@
+## 3.79
+
+- «Cambiar» conserva el ejercicio sustituido como alternativa. Recupera solo los cambios antiguos con evidencia y deja la plancha inclinada fuera de la rotación inicial.
+
 ## 3.78
 
 - Mancuernas como primera opción de flexión y extensión de muñeca; la polea queda disponible como alternativa.

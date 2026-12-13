@@ -24,6 +24,10 @@ items.push(...[curlStand,curlSeat].map((e,i)=>({...items[0],id:'icurl'+i,positio
 const alternateFlat={...exercises[0],id:'flat-duplicate',name:'Press plano con mancuernas'};
 const wristCable={...exercises.find(e=>e.id==='wrist'),id:'wrist-cable',name:'Flexión de muñeca polea baja',equipment:'Polea'};
 exercises.push(alternateFlat,wristCable);
+const inclinePlank={...exercises.find(e=>e.id==='plank'),id:'plank-inclined',name:'Plancha frontal inclinada'};
+const selectedPress={...exercises.find(e=>e.id==='press'),id:'press-chosen',name:'Press militar Smith'};
+exercises.push(inclinePlank,selectedPress);
+
 items.push({...items[0],id:'duplicate-flat',position:9,exercise_id:alternateFlat.id});
 items.push({...items[0],id:'prescribed-cable',position:10,exercise_id:wristCable.id,sets:2});
 
@@ -32,6 +36,11 @@ const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({su
 async function main(){
  const br=await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {headless:true,executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
  const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[]};
+ const historical={id:'old',date:'2026-12-04',day_id:dayId,source:'app',status:'done',started_at:'2026-12-04T13:00:00Z',ended_at:'2026-12-04T14:00:00Z',
+  workout_plan:{version:1,variant:'A',items:[],countsForCycle:false,exerciseSwaps:[{from:'press',to:'press-chosen'}]}};
+ db.sessions.push(historical);
+ db.sets.push({id:'old-set',session_id:'old',exercise_id:'press-chosen',done:true,is_warmup:false});
+ const frozenHistory=JSON.stringify(historical);
  const writes=[];let serial=0; const mockStart=baseDate;
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
@@ -94,13 +103,16 @@ async function main(){
    await plan.waitFor();
    await plan.getByRole('button',{name:/^Curl martillo sentado/}).waitFor();
    assert.equal(await plan.getByRole('button',{name:/^Curl martillo de pie/}).count(),0);
-   const actual=db.sessions[0].workout_plan;
+   const actual=db.sessions.find(s=>s.id!=='old').workout_plan;
    assert.equal(actual.items.filter(x=>/^curl-/.test(x.exercise_id)).length,1);
    assert.equal(actual.items.find(x=>/^curl-/.test(x.exercise_id)).exercise_id,'curl-seat');
    assert(actual.items.some(x=>x.exercise_id==='push'));
    assert(actual.items.some(x=>x.exercise_id==='incl'));
    assert(!actual.items.some(x=>x.exercise_id==='flat-duplicate'));
    assert(!actual.items.some(x=>x.exercise_id==='wrist-cable'));
+   assert(!actual.items.some(x=>x.exercise_id==='plank-inclined'));
+   assert(!actual.items.some(x=>x.exercise_id==='press'));
+   await plan.getByRole('button',{name:/^Press militar Smith/}).waitFor();
    await plan.getByRole('button',{name:/^Flexión de muñeca mancuerna sentado/}).waitFor();
    // An existing session can contain a manual change. Reload with a saved
    // alternative in the other position; no plan refresh may discard that row.
@@ -108,8 +120,9 @@ async function main(){
    await p.reload();
    await plan.getByRole('button',{name:/^Curl martillo de pie/}).waitFor();
    await plan.getByRole('button',{name:/^Curl martillo sentado/}).waitFor();
-   assert.equal(db.sessions[0].workout_plan.items.find(x=>x.id==='saved-manual-entry').exercise_id,'curl-stand');
+   assert.equal(db.sessions.find(s=>s.id!=='old').workout_plan.items.find(x=>x.id==='saved-manual-entry').exercise_id,'curl-stand');
    assert.equal(writes.filter(([table,method])=>table==='sessions'&&method==='PATCH').length,0);
+   assert.equal(JSON.stringify(historical),frozenHistory);
    assert.deepEqual(errors,[]);
    console.log('PASS mobile: a new plan picks one preferred variant, retains distinct presses, and preserves an existing manual addition after reload.');
  } finally {await br.close()}

@@ -1,6 +1,7 @@
 import type { Exercise, RoutineItem, SavedWorkout } from '../types'
 import { alternatives } from './alternatives'
 import { exerciseChoiceKey } from './exerciseAliases'
+import { recordedSwaps } from './swapMemory'
 import { GOBLET_SQUAT_NAME } from './exerciseNames'
 
 export type CorePattern = 'flexion' | 'antirotation' | 'stability'
@@ -82,7 +83,7 @@ export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog
   return strength
 }
 
-export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem[], discomfort = false, recordedIds: readonly string[] = [], allEligible = false) {
+export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem[], discomfort = false, recordedIds: readonly string[] = [], allEligible = false, remembered: readonly string[] = []) {
   const originalPattern = corePattern(ex)
   const byId = new Map(all.map(x => [x.id, x]))
   const occupied = new Set([...items.map(i=>i.exercise_id), ...recordedIds])
@@ -102,8 +103,8 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
   }))
   const available = all.filter(e => {
     if (!availableForWorkout(e) || (!allEligible && otherFamilies.has(nearDuplicateKey(e)))) return false
-    if (occupiedKeys.has(exerciseChoiceKey(e)) || exerciseChoiceKey(e) === originKey) return false
-    if (/pallof/i.test(ex.name) && /pallof/i.test(e.name)) return false
+    if (occupiedKeys.has(exerciseChoiceKey(e)) || (exerciseChoiceKey(e) === originKey && !remembered.includes(e.id))) return false
+    if (!remembered.includes(e.id) && /pallof/i.test(ex.name) && /pallof/i.test(e.name)) return false
     if (ex.muscle_primary !== 'Abdomen') return true
     const p = corePattern(e)
     return !!p && !occupiedPatterns.has(p) && (p !== 'stability' || isometricCore(e.name))
@@ -114,7 +115,7 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
     (ex.name === GOBLET_SQUAT_NAME && e.name === 'Sentadilla a banco con mancuerna')
   )) ? 1 : 0
   const ranked = alternatives(ex, available, [...occupied], discomfort ? 'dolor' : null, available.length)
-    .sort((a,b) => directVariant(b)-directVariant(a) || samePatternPriority(b)-samePatternPriority(a) || preferenceRank(b)-preferenceRank(a))
+    .sort((a,b) => Number(remembered.includes(b.id))-Number(remembered.includes(a.id)) || directVariant(b)-directVariant(a) || samePatternPriority(b)-samePatternPriority(a) || preferenceRank(b)-preferenceRank(a))
   // Server-side revalidation of a selected ID checks eligibility, not which
   // representative wins the ranking today. Existing saved IDs stay intact.
   if (allEligible) return ranked
@@ -133,7 +134,9 @@ export function amendWorkout(plan: SavedWorkout, itemId: string, alternative: Ex
   if (!item || !Number.isInteger(performed) || performed<0 || performed>=item.sets || (alternative && (!availableForWorkout(alternative) || plan.items.some(x=>x.exercise_id===alternative.id)))) return null
   const rest=item.sets-performed
   const after = alternative ? [{...item,id:item.id+(performed?'-replacement':''),exercise_id:alternative.id,sets:rest,rep_min:alternative.rep_min,rep_max:alternative.rep_max}] : []
-  return {...plan, ...(plan.superset && [plan.superset.firstId, plan.superset.secondId].includes(itemId) ? {superset:null} : {}), items:plan.items.flatMap(x=>x.id!==itemId?[x]:[...(performed?[{...x,sets:performed}]:[]),...after])}
+  const exerciseSwaps = alternative && !plan.special && !plan.freeStyle
+    ? [...recordedSwaps(plan), {from:item.exercise_id,to:alternative.id}] : null
+  return {...plan, ...(exerciseSwaps ? {exerciseSwaps} : {}), ...(plan.superset && [plan.superset.firstId, plan.superset.secondId].includes(itemId) ? {superset:null} : {}), items:plan.items.flatMap(x=>x.id!==itemId?[x]:[...(performed?[{...x,sets:performed}]:[]),...after])}
 }
 
 /** Neighboring muscles to train when the main session has time, not an unrestricted second routine. */

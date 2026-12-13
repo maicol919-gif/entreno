@@ -261,3 +261,11 @@ it('no ofrece una copia del remo que ya está en otro hueco del plan', () => {
   const rowB = ex('Remo sentado en polea baja','Espalda')
   expect(sessionOptions(vertical,[vertical,rowA,rowB],[row(vertical),row(rowA)])).toEqual([])
 })
+
+it('guarda qué ejercicio se cambió antes de hacer la primera serie', () => {
+  const old = ex('Plancha frontal inclinada')
+  const chosen = ex('Plancha frontal')
+  const base = {version:1 as const,variant:'B' as const,items:[row(old)],maxMinutes:null,cardioMinutes:10,cardioOptional:true,restSeconds:60,week:1}
+  expect(amendWorkout(base,base.items[0].id,chosen,0)?.exerciseSwaps).toEqual([{from:old.id,to:chosen.id}])
+  expect(amendWorkout(base,base.items[0].id,null,0)?.exerciseSwaps).toBeUndefined()
+})

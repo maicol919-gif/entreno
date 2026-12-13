@@ -75,6 +75,7 @@ export interface SavedWorkout {
   restSeconds: number
   week: number
   skipped?: number
+  exerciseSwaps?: { from: string; to: string }[]
   superset?: SupersetPair | null
   guidedCoreEnabled?: boolean
   guidedCore?: import('./lib/guidedCore').GuidedCoreLog

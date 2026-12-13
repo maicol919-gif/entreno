@@ -53,7 +53,7 @@ const replacement: Record<string,string> = {
   "Extensión de muñeca polea baja": "Extensión de muñeca mancuerna sentado"
 }
 
-export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant: 'A' | 'B') {
+export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant: 'A' | 'B', preferred: ReadonlySet<string> = new Set()) {
   const byId = new Map(exercises.map(x=>[x.id,x]))
   const byName = new Map(exercises.map(x=>[x.name,x]))
   const wristFamilies = ['Antebrazo|flexion-muneca', 'Antebrazo|extension-muneca']
@@ -73,8 +73,9 @@ export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant
     const possible = [db ? byId.get(db.exercise_id) : undefined, listed].filter(x=>x && availableForWorkout(x) && x.id!==source.id && x.muscle_primary===source.muscle_primary && !seen.has(x.id))
       .sort((a,b)=>(b?.preference??0)-(a?.preference??0))[0]
     const family = nearDuplicateKey(source)
+    const preferSource = preferred.has(source.id) && (source.preference??0) > 0 && availableForWorkout(source) && (!possible || (source.preference??0) >= (possible.preference??0))
     const choice = wristFamilies.includes(family) ? wristChoice(family)
-      : variant==='A' ? (availableForWorkout(source) ? source : possible) : possible
+      : (variant==='A' || preferSource) ? (availableForWorkout(source) ? source : possible) : possible
     if (!choice || !availableForWorkout(choice) || seen.has(choice.id)) {
       if (!excludedFromWorkout(source)) unavailable.push(source.name)
       continue
