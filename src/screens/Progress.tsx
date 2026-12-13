@@ -4,6 +4,7 @@ import { useData } from '../store'
 import { totalLoad } from '../lib/progression'
 import { equivalentPerWeek, muscleVolume, MUSCLES, WEEKLY_MUSCLE_GOAL } from '../lib/muscleVolume'
 import { remainingMuscleVolume, selectedVolumeSession, type VolumeSession } from '../lib/plannedMuscleVolume'
+import { reviewMuscleVolume } from '../lib/muscleVolumeTrends'
 import { toISODate } from '../lib/plan'
 import type { Exercise } from '../types'
 
@@ -26,6 +27,7 @@ async function loadAllSets(): Promise<Row[]> {
       .eq('is_warmup', false)
       .eq('sessions.status', 'done')
       .neq('sessions.source', 'app_incomplete')
+      .order('id')
       .range(from, from + 999)
     if (error) throw error
     out.push(...(data as unknown as Row[]).filter(r => (Array.isArray(r.sessions) ? r.sessions[0] : r.sessions).workout_plan?.curl37ExerciseId !== r.exercise_id))
@@ -79,6 +81,11 @@ export default function Progress() {
   const doneSets = visibleRows.length
 
   const weekly = useMemo(() => muscleVolume(visibleRows, exById), [visibleRows, exById])
+  const review = useMemo(() => {
+    // If an active plan could not be read, don't suggest something it may already cover.
+    if (!active?.sessions || active.date !== today || (active.sessions.length > 0 && !running)) return []
+    return reviewMuscleVolume((rows ?? []).map(row=>({date:dateOf(row),exercise_id:row.exercise_id})),exById,today,running)
+  }, [active, rows, exById, today, running])
   const fmt = (n: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(n)
 
   if (err) return <div className="screen"><p className="err">{err}</p></div>
@@ -113,6 +120,16 @@ export default function Progress() {
                 </> : <span>{active.sessions ? 'Inicia una rutina en Hoy para ver aquí sus series pendientes.' : 'No se pudo comprobar si hay una rutina en curso.'}</span>}
               </div>
             )}
+            {review.length > 0 && <aside className="evolution-active-session evolution-volume-review" aria-label="Volumen a revisar">
+              <strong>Volumen a revisar</strong>
+              <span>Últimas 3 semanas completas, de la más antigua a la más reciente. Solo con registros suficientes.</span>
+              {review.map(({muscle, weeks, donor}, i) => <div key={muscle} className="evolution-review-item">
+                <strong>{muscle} · {weeks.map(fmt).join(' / ')} series equivalentes</strong>
+                <span>{donor && i === 0
+                  ? `Si quieres priorizarlo, cambia 2 series de un accesorio de ${donor.toLowerCase()} por 2 directas de ${muscle.toLowerCase()} en una próxima sesión del mismo bloque. No añadas series.`
+                  : 'Revísalo al ajustar tu próxima rutina. No hace falta añadir series para perseguir el número.'}</span>
+              </div>)}
+            </aside>}
             {MUSCLES.map((m) => {
               const selected = weekly.get(m)
               const total = equivalentPerWeek(selected?.values() ?? [],period)

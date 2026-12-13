@@ -1,3 +1,7 @@
+## 3.81
+
+- Evolución compara las tres últimas semanas completas cuando hay registros suficientes. Señala hasta dos grupos con volumen bajo persistente; sugiere reasignar dos series solo si otro grupo del mismo bloque tiene margen. No cambia el plan guardado ni el historial.
+
 ## 3.80
 
 - La biblioteca agrupa fichas equivalentes. Las variantes de equipo o agarre conservan su propia técnica y siguen disponibles en «Cambiar» cuando son compatibles. No se toca el historial.

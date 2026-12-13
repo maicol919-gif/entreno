@@ -3,6 +3,7 @@ const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
 const runtime=runtimeModule?.default ?? runtimeModule;
 const focus=process.env.QA_FOCUS;
+const qaTrend=process.env.QA_TREND==='1';
 const qaVolume=process.env.QA_VOLUME==='1';
 const qaGym=process.env.QA_GYM==='1';
 const qaCycle=process.env.QA_CYCLE==='1';
@@ -101,6 +102,38 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(qaTrend){
+     const stages=[['2026-11-09','2026-11-11','2026-11-13'],['2026-11-16','2026-11-18','2026-11-20'],['2026-11-23','2026-11-25','2026-11-27']];
+     const add=(date, exercise_id, count)=>{
+       const id='week_'+date;
+       if(!db.sessions.some(x=>x.id===id)) db.sessions.push({id,date,day_id:dayId,status:'done',source:'app'});
+       for(let j=0;j<count;j++) db.sets.push({id:id+exercise_id+j,session_id:id,exercise_id,done:true,is_warmup:false,set_number:j+1});
+     };
+     stages.forEach(([mon,wed,fri],i)=>{add(mon,'push',7);add(wed,'push',7);add(fri,'wrist',i+3);add(fri,'lateral',9)});
+     const muscles=['Espalda','Trapecio','Bíceps','Tríceps','Cuádriceps','Isquiotibiales','Glúteos','Aductores','Gemelos','Abdomen'];
+     muscles.forEach((m,i)=>{
+       const id='steady'+i;
+       db.exercises.push({...db.exercises[0],id,name:m,muscle_primary:m});
+       stages.forEach(([,wed])=>add(wed,id,9));
+     });
+     await p.reload();
+     await button('Evolución').click();
+     const card=p.getByRole('complementary',{name:'Volumen a revisar'});
+     await card.getByText('Antebrazo · 3 / 4 / 5 series equivalentes',{exact:true}).waitFor();
+     await card.getByText('No añadas series.',{exact:false}).waitFor();
+     assert.equal(await card.locator('.evolution-review-item').count(),1);
+     const box=await card.boundingBox(); assert(box.x>=0&&box.x+box.width<=390);
+     const wrist={...items[0],id:'wrist-slot',exercise_id:'wrist',sets:2};
+     db.sessions.push({id:'goal-current',date:day,day_id:dayId,status:'in_progress',source:'app',workout_plan:{version:1,items:[wrist]}});
+     await button('Historial').click();
+     await button('Progreso').click();
+     await p.getByText('Sesión en curso · Pecho, hombros y tríceps',{exact:true}).waitFor();
+     assert.equal(await card.count(),0);
+     assert.deepEqual(writes,[]);
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile recurring volume: 3 completed weeks, swap not add, no alert when the active routine already covers it, no writes');
+     return;
+   }
    if(qaVolume){
      db.exercises.find(e=>e.id==='push').muscles_secondary=['Tríceps','Tríceps'];
      const goalOpen={id:'goal-open',date:day,status:'in_progress',source:'app',day_id:dayId,workout_plan:{version:1,items:items.filter(i=>['push','tri'].includes(i.exercise_id)).map(i=>({...i,sets:4}))}};

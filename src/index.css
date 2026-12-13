@@ -959,3 +959,6 @@ label { color: #a4b1ad; }
 .evolution-active-session span,.evolution-active-sets { color:var(--muted); }
 .evolution-active-sets { margin:0 2px 9px; font-size:.74rem; }
 .evolution-active-sets strong { color:var(--accent); }
+
+.evolution-review-item { display:grid; gap:4px; padding-top:7px; margin-top:3px; border-top:1px solid rgba(255,255,255,.08); }
+.evolution-volume-review { overflow-wrap:anywhere; }
