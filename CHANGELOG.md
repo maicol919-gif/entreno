@@ -1,3 +1,7 @@
+## 3.75 · Repeticiones en Tu constancia
+
+- El icono de cada rutina muestra ×2, ×3 o más dentro de ese ciclo, sin sumar días distintos.
+
 ## 3.74 · Solo Smith
 
 - Rutina opcional de cuerpo completo con series normales y registro individual, sin avanzar el ciclo habitual.

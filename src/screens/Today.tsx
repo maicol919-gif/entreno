@@ -5,7 +5,7 @@ import { adjustForSoreness, cardioFor, prescribe, toISODate, weekdayOf, type Pre
 import { blockFor, itemsForBlock } from '../lib/rotation'
 import { fullVariant } from '../lib/fullRotation'
 import { calendarVariant, canDefer, nextPlanned, orderWorkout, wholeWorkout, workoutCutoff } from '../lib/workoutFlow'
-import { computeCycles, nextPendingDay, routineOrder, type CycleSession } from '../lib/cycles'
+import { computeCycles, nextPendingDay, routineCounts, routineOrder, type CycleSession } from '../lib/cycles'
 import { readRun } from '../lib/cardioRun'
 import { cardioDurationLabel, recordedCardioSeconds } from '../lib/cardioDuration'
 import type { Exercise, RoutineItem, SavedWorkout, Session, SetRow } from '../types'
@@ -222,6 +222,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   /** número de día -> series hechas ese día en el ciclo actual */
   const [cycleOrder, setCycleOrder] = useState<number[]>([])
   const [lastRoutineDates, setLastRoutineDates] = useState<ReadonlyMap<string, string> | null>(null)
+  const [cycleCounts, setCycleCounts] = useState<Record<number, number>>({})
+  const [completedCounts, setCompletedCounts] = useState<Record<number, number>>({})
   const [completedOrder, setCompletedOrder] = useState<number[]>([])
   const [currentCycleNumber, setCurrentCycleNumber] = useState(1)
   const [todayPanel, setTodayPanel] = useState<'routine' | 'prepare' | 'smith'>('prepare')
@@ -342,6 +344,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     const incl = computeCycles(all)
     setCompleted(base.completed)
     setCycleOrder(routineOrder(incl.current, all))
+    setCycleCounts(routineCounts(incl.current, all))
+    setCompletedCounts(incl.last ? routineCounts(incl.last, all) : {})
     setCompletedOrder(incl.last ? routineOrder(incl.last, all) : [])
     setCurrentCycleNumber(incl.completed + 1)
     if (cur && cur.status === 'done' && incl.completed > base.completed && incl.last) {
@@ -918,7 +922,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       </section>
 
       <RoutineCycle cycle={showSummary ? week : Math.max(1, currentCycleNumber + (settings.week_offset ?? 0))}
-        order={showSummary ? completedOrder : cycleOrder} names={routineNames} free={latestFree?.workout_plan?.freeStyle ? {style:latestFree.workout_plan.freeStyle,minutes:Math.round((latestFree.workout_plan.freeEndedElapsed??0)/60),date:latestFree.date} : undefined} />
+        order={showSummary ? completedOrder : cycleOrder} counts={showSummary ? completedCounts : cycleCounts} names={routineNames} free={latestFree?.workout_plan?.freeStyle ? {style:latestFree.workout_plan.freeStyle,minutes:Math.round((latestFree.workout_plan.freeEndedElapsed??0)/60),date:latestFree.date} : undefined} />
 
       <dialog ref={controls} className="notification-sheet hoy-controls" aria-labelledby="hoy-panel-title"
         onCancel={(event) => { if (starting.current) event.preventDefault() }}>

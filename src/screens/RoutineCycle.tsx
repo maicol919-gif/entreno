@@ -7,9 +7,10 @@ const ROUTINE_ICONS: Record<number, { label: string; path: string; head?: [numbe
   5: { label: 'Torso', path: 'M8 3 3 6l-2 5 5 2 2-3v11h8V10l2 3 5-2-2-5-5-3c0 3-8 3-8 0ZM9 10h6m-5 4h4m-3 3h2' },
 }
 
-export default function RoutineCycle({ cycle, order, names, free }: {
+export default function RoutineCycle({ cycle, order, counts = {}, names, free }: {
   cycle: number
   order: number[]
+  counts?: Readonly<Record<number, number>>
   names: Record<number, string>
   free?: {style:FreeStyle; minutes:number; date:string}
 }) {
@@ -21,7 +22,9 @@ export default function RoutineCycle({ cycle, order, names, free }: {
         const value = order[i]
         const icon = ROUTINE_ICONS[value]
         const name = names[value] ?? (value ? 'Rutina ' + value : 'Espacio pendiente')
-        return <li key={i} aria-label={name} title={name} className={value ? 'filled' : ''}>
+        const count = counts[value] ?? 0
+        const label = count > 1 ? name + ' · ' + count + ' veces en este ciclo' : name
+        return <li key={i} aria-label={label} title={label} className={value ? 'filled' : ''}>
           {icon ? <>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
@@ -29,6 +32,7 @@ export default function RoutineCycle({ cycle, order, names, free }: {
               {icon.head && <circle cx={icon.head[0]} cy={icon.head[1]} r="2" />}
             </svg>
             <small aria-hidden="true">{icon.label}</small>
+            {count > 1 && <span className="routine-repeat" aria-hidden="true">×{count}</span>}
           </> : <span aria-hidden="true">·</span>}
         </li>
       })}

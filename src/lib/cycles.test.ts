@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeCycles, nextPendingDay, routineOrder, type CycleSession } from './cycles'
+import { computeCycles, nextPendingDay, routineCounts, routineOrder, type CycleSession } from './cycles'
 
 const s = (id: string, date: string, dayNumber: number): CycleSession => ({ id, date, startedAt: date + 'T20:00:00Z', dayNumber })
 
@@ -91,4 +91,12 @@ describe('iconos de rutinas del ciclo', () => {
     expect(routineOrder(result.current, rows)).toEqual([])
     expect(routineOrder(result.last!, rows)).toEqual([2, 4, 1, 5, 3])
   })
+})
+
+
+it('cuenta cada repetición solo dentro de su ciclo, sin duplicar sesiones', () => {
+  const st = computeCycles(real)
+  expect(routineCounts(st.last!, [...real, real[0]])).toEqual({1:1,2:1,3:3,4:2,5:2})
+  expect(routineCounts(st.current, real)).toEqual({3:1})
+  expect(routineCounts(computeCycles([]).current, real)).toEqual({})
 })

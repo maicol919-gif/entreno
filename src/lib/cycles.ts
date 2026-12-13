@@ -68,3 +68,14 @@ export function routineOrder(cycle: Cycle, chronological: CycleSession[]): numbe
     .sort((a, b) => a.date.localeCompare(b.date) || a.startedAt.localeCompare(b.startedAt))
     .map((session) => session.dayNumber))]
 }
+
+/** Count sessions, not sets, within the same cycle boundaries as the icons. */
+export function routineCounts(cycle: Cycle, sessions: readonly CycleSession[]): Record<number, number> {
+  const members = new Set(cycle.sessionIds)
+  const counts: Record<number, number> = {}
+  for (const session of sessions) {
+    if (!members.delete(session.id)) continue
+    counts[session.dayNumber] = (counts[session.dayNumber] ?? 0) + 1
+  }
+  return counts
+}

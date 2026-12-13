@@ -21,3 +21,15 @@ describe('Tu constancia', () => {
     expect(html).not.toContain('✓')
   })
 })
+
+
+it('muestra ×2 y ×3 en el mismo icono sin aumentar las rutinas distintas', () => {
+  const html = renderToStaticMarkup(<RoutineCycle cycle={6} order={[2, 1, 4]} counts={{ 2:2, 1:3, 4:1 }} names={names} />)
+  expect(html).toContain('3 de 5')
+  expect(html).toContain('Espalda, bíceps y core · 2 veces en este ciclo')
+  expect(html).toContain('Pierna A · 3 veces en este ciclo')
+  expect(html).toContain('>×2<')
+  expect(html).toContain('>×3<')
+  expect(html).not.toContain('×1')
+  expect(html.match(/<svg/g)).toHaveLength(3)
+})

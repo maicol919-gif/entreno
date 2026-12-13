@@ -3,6 +3,7 @@ const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
 const runtime=runtimeModule?.default ?? runtimeModule;
 const focus=process.env.QA_FOCUS;
+const qaCycle=process.env.QA_CYCLE==='1';
 const qaSmith=process.env.QA_SMITH==='1';
 const qaCore=process.env.QA_CORE==='1';
 const day=focus==='B'?'2026-12-12':'2026-12-05';
@@ -91,6 +92,34 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(qaCycle){
+     const seed=(date,id,day_id,countsForCycle,status='done')=>{
+       db.sessions.push({id,date,day_id,started_at:date+'T10:00:00Z',ended_at:date+'T11:00:00Z',status,source:'app',workout_plan:{countsForCycle}});
+       for(let i=0;i<2;i++)db.sets.push({id:id+'-'+i,session_id:id,exercise_id:'push',done:true,is_warmup:false,set_number:i+1});
+     };
+     days.push({id:'d2',weekday:2,name:'Espalda',is_active:true});
+     seed('2026-11-26','a','d1',true);
+     seed('2026-11-27','b','d1',true);
+     seed('2026-11-28','c','d1',true);
+     seed('2026-11-29','d','d2',true);
+     seed('2026-11-30','e','d2',true);
+     seed('2026-12-01','incomplete','d1',false);
+     seed('2026-12-02','smith',null,false);
+     await p.reload();
+     const cycle=p.getByRole('region',{name:'Tu constancia'});
+     await cycle.getByText('2 de 5',{exact:true}).waitFor();
+     const tiles=cycle.locator('li.filled');
+     assert.equal(await tiles.count(),2);
+     assert.equal(await tiles.nth(0).getByText('×3',{exact:true}).count(),1);
+     assert.equal(await tiles.nth(1).getByText('×2',{exact:true}).count(),1);
+     assert.match(await tiles.nth(0).getAttribute('aria-label'),/3 veces/);
+     const box=await cycle.boundingBox();
+     assert(box.width<=390 && box.x>=0);
+     assert.deepEqual(writes,[]);
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile cycle: ×3 and ×2 once per routine, 2/5, excludes non-credit and Smith, no writes');
+     return;
+   }
    if(qaSmith){
      await button('Elegir otra rutina').click();
      await p.getByRole('button',{name:/Solo Smith/}).click();
