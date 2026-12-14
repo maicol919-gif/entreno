@@ -1,3 +1,4 @@
+import { isApexForearm } from './apexForearm'
 
 import type { Exercise, RoutineItem } from '../types'
 import { exerciseChoiceKey } from './exerciseAliases'
@@ -57,7 +58,7 @@ export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant
   const byId = new Map(exercises.map(x=>[x.id,x]))
   const byName = new Map(exercises.map(x=>[x.name,x]))
   const wristFamilies = ['Antebrazo|flexion-muneca', 'Antebrazo|extension-muneca']
-  const wristChoice = (family: string) => exercises.filter(e => availableForWorkout(e) && nearDuplicateKey(e) === family)
+  const wristChoice = (family: string) => exercises.filter(e => !isApexForearm(e.name) && availableForWorkout(e) && nearDuplicateKey(e) === family)
     .sort((a,b) => (b.preference??0)-(a.preference??0) ||
       Number(/mancuerna/i.test(b.name)) - Number(/mancuerna/i.test(a.name)) ||
       a.name.localeCompare(b.name, 'es'))[0]

@@ -1,3 +1,4 @@
+import { isApexForearm } from './apexForearm'
 import type { Exercise, RoutineItem, SavedWorkout } from '../types'
 import { alternatives } from './alternatives'
 import { exerciseChoiceKey } from './exerciseAliases'
@@ -135,7 +136,7 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
   const family = exerciseLibraryFamily(ex)
   const expanded = [...suggestions]
   for (const candidate of ranked) {
-    if (exerciseLibraryFamily(candidate) !== family || expanded.some(e => e.id === candidate.id)) continue
+    if ((exerciseLibraryFamily(candidate) !== family && !(ex.muscle_primary === 'Antebrazo' && isApexForearm(candidate.name))) || expanded.some(e => e.id === candidate.id)) continue
     if (!remembered.includes(candidate.id) && [ex,...expanded].some(e => sameLibraryVariant(e,candidate))) continue
     expanded.push(candidate)
   }
@@ -276,7 +277,7 @@ export function durationSlots(
     if (ex && strengthExercise(ex)) counts.set(ex.muscle_primary, (counts.get(ex.muscle_primary) ?? 0)+1)
   }
   const groups = accessoryGroups[weekday] ?? [...counts.keys()]
-  const optional = catalog.filter(ex => availableForWorkout(ex) && strengthExercise(ex) && !picked.has(ex.id)
+  const optional = catalog.filter(ex => !isApexForearm(ex.name) && availableForWorkout(ex) && strengthExercise(ex) && !picked.has(ex.id)
     && !futureIds.has(ex.id) && groups.includes(ex.muscle_primary)
     && !families.has(movementFamily(ex)) && !sameVariants.has(nearDuplicateKey(ex)) && !/elevaci[oó]n a ment[oó]n|sentadilla b[uú]lgara|peso muerto/i.test(ex.name))
   const extras: RoutineItem[] = []

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from './lib/supabase'
 import { ensureGoblet, seedIfEmpty } from './lib/seed'
+import { missingApexForearm } from './lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from './lib/exerciseNames'
 import type { Exercise, RoutineDay, RoutineItem } from './types'
 
@@ -49,6 +50,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
           const { data: existing } = await supabase.from('exercises').select('*').eq('name', GOBLET_SQUAT_NAME).maybeSingle()
           if (existing) exercises.push(existing as Exercise)
         }
+      }
+      const missing = missingApexForearm(exercises)
+      if (missing.length) {
+        const { data: added, error: addError } = await supabase.from('exercises').upsert(missing, {
+          onConflict: 'user_id,name', ignoreDuplicates: true,
+        }).select('*')
+        if (!addError) exercises.push(...(added as Exercise[] ?? []))
+        // Optional additions must never prevent an existing account from loading.
       }
       setState({
         exercises,

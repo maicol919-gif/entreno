@@ -1,3 +1,4 @@
+import { apexForearm } from '../lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from '../lib/exerciseNames'
 
 export interface Guide {
@@ -9,6 +10,7 @@ export interface Guide {
 }
 
 export const GUIDES: Record<string, Guide> = {
+  ...Object.fromEntries(apexForearm.map(ex => [ex.name, ex.guide])),
   "Press inclinado con mancuernas agarre neutro": {
     setup: "Inclina el banco moderadamente y apoya cabeza, espalda y glúteos. Sujeta las mancuernas con las palmas enfrentadas, a ambos lados del pecho.",
     steps: ["Empuja sin cambiar el agarre y sin que las mancuernas choquen.", "Baja con control al rango que te sea cómodo."],

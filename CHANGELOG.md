@@ -1,3 +1,7 @@
+## 3.84
+
+- Cinco variantes del reel de Apex en Antebrazo, con guía propia. Sin nuevas series automáticas ni cambios al historial.
+
 ## 3.83
 
 - Evolución compara el mismo ejercicio sin seleccionar gimnasio ni máquina, también con registros anteriores. Los ajustes del equipo siguen como notas opcionales y el historial no cambia.
