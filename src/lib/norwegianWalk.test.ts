@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {norwegianWalk, norwegianWalkBlock} from './norwegianWalk'
+import {availableWalkVariant, norwegianWalk, norwegianWalkBlock} from './norwegianWalk'
 import {locate, totalSeconds} from './treadmill'
 
 describe('intervalos opcionales caminando en cinta', () => {
@@ -30,5 +30,14 @@ describe('intervalos opcionales caminando en cinta', () => {
     const legs = {cap:'media',optional:true} as const
     expect(getBlock(legs)).not.toBeNull()
     expect(getBlock({...legs,practice:true})).toBeNull()
+  })
+})
+
+describe('duración compatible con la carga seleccionada', () => {
+  it('mantiene el 4×4 en alta y prefiere una caminata corta si la carga baja', () => {
+    expect(availableWalkVariant('full','dura',40)).toBe('full')
+    expect(availableWalkVariant('full','media',null)).toBe('short20')
+    expect(availableWalkVariant('full','suave',15)).toBe('short15')
+    expect(availableWalkVariant('short10','media',20)).toBe('short10')
   })
 })

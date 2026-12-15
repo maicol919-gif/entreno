@@ -1,4 +1,4 @@
-import { capLevel, type LegsFeel, type Level, type Segment } from './treadmill'
+import { capLevel, type LegsFeel, type Level, type MatchSoon, type Segment } from './treadmill'
 
 export const WALK_EFFORT_LABEL: Record<Level,string> = { suave:'Baja', media:'Media', dura:'Alta' }
 export const WALK_EFFORT_CUE: Record<Level,string> = {
@@ -14,6 +14,27 @@ export const LEG_LOAD_CUE: Record<LegsFeel,string> = {
 
 export function walkingCap(feel: LegsFeel | null, recoveryOnly: boolean, noHard: boolean): Level {
   return feel === 'cargadas' || recoveryOnly ? 'suave' : noHard ? 'media' : 'dura'
+}
+
+export function walkingContext({ feel, cap, optional, hold, match, recentHard }: {
+  feel: LegsFeel | null
+  cap: Level
+  optional: boolean
+  hold: boolean
+  match: MatchSoon
+  recentHard: boolean
+}): { cap: Level; reason: string | null } {
+  const recoveryOnly = hold || match !== 'no' || cap === 'suave'
+  const noHard = optional || cap === 'media' || recentHard
+  const reason = hold ? 'Por la molestia registrada, hoy solo está disponible Baja.'
+    : match !== 'no' ? `Por el partido ${match === 'hoy' ? 'de hoy' : 'de mañana'}, solo está disponible Baja.`
+    : cap === 'suave' ? 'Tu plan está en descarga: hoy solo está disponible Baja.'
+    : feel === 'cargadas' ? 'Con las piernas cargadas, elige una caminata suave.'
+    : optional ? 'Día de pierna: puedes elegir Baja o Media. La carga Alta y el 4×4 completo quedan para otro día.'
+    : recentHard ? 'Hiciste intervalos intensos recientemente: puedes elegir Baja o Media.'
+    : cap === 'media' ? 'Tu plan de hoy permite Baja o Media.'
+    : null
+  return { cap: walkingCap(feel, recoveryOnly, noHard), reason }
 }
 
 export function runningCap(feel: LegsFeel | null, cap: Level, recentHard: boolean): Level {

@@ -1,3 +1,9 @@
+## 3.85 · La carga de la cinta responde al día de pierna
+
+- Permite Baja o Media en día de pierna sin otros límites, con velocidad y pendiente acordes.
+- Explica el límite activo y deja el 4×4 completo solo para carga Alta; si deja de encajar, muestra una caminata más corta.
+- Mantiene las restricciones por molestias, partido, descarga y piernas cargadas.
+
 ## 3.84
 
 - Cinco variantes del reel de Apex en Antebrazo, con guía propia. Sin nuevas series automáticas ni cambios al historial.

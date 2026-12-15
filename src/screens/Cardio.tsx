@@ -42,10 +42,10 @@ import {
   type Segment,
   type SpeechTest,
 } from '../lib/treadmill'
-import { adaptGuidedContext, adaptWalk, intervalNextStep, LEG_LOAD_CUE, runningCap, WALK_EFFORT_CUE, WALK_EFFORT_LABEL, walkingCap } from '../lib/treadmillContext'
+import { adaptGuidedContext, adaptWalk, intervalNextStep, runningCap, WALK_EFFORT_CUE, WALK_EFFORT_LABEL, walkingContext } from '../lib/treadmillContext'
 import { beep, useRest } from '../rest'
 import { PERSONAL_DURATION_OPTIONS, personalProtocolFor } from '../lib/personalWalk'
-import { NORWEGIAN_WALK_NAME, WALK_INTERVAL_OPTIONS, isWalkingIntervalProtocol, norwegianWalk, norwegianWalkBlock, type NorwegianWalk } from '../lib/norwegianWalk'
+import { NORWEGIAN_WALK_NAME, WALK_INTERVAL_OPTIONS, availableWalkVariant, isWalkingIntervalProtocol, norwegianWalk, type NorwegianWalk } from '../lib/norwegianWalk'
 
 interface LogRow extends PastCardio {
   id: string
@@ -123,7 +123,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const [other, setOther] = useState(false)
   const [another,setAnother] = useState(false)
   const [route, setRoute] = useState<'choose' | 'guided' | 'custom' | 'norwegian'>(() => isWalkingIntervalProtocol(saved.current?.protocolId) ? 'norwegian' : saved.current?.mode === 'custom' ? 'custom' : 'choose')
-  const [walkVariant, setWalkVariant] = useState<NorwegianWalk>(() => preferredCardioOption(WALK_INTERVAL_OPTIONS, 'intro', maxMinutes))
+  const [walkVariantChoice, setWalkVariant] = useState<NorwegianWalk>(() => preferredCardioOption(WALK_INTERVAL_OPTIONS, 'intro', maxMinutes))
   const [personalMinutes, setPersonalMinutes] = useState(() => preferredCardioOption(PERSONAL_DURATION_OPTIONS.map(minutes => ({ value:minutes, minutes })), 30, maxMinutes))
   const [walkChoice, setWalkChoice] = useState<Level | null>(null)
   const [personalChoice, setPersonalChoice] = useState<Level | null>(null)
@@ -191,7 +191,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const runCap = runningCap(feel, capEff, warnings.length > 0)
   const recommended: Level | null = feel ? (hardBlocked ? 'suave' : capLevel(levelFor(feel), runCap)) : null
   const level: Level | null = run?.level ?? (levelChoice ? capLevel(levelChoice, runCap) : recommended)
-  const walkCap = walkingCap(feel, capEff === 'suave' || hold.active || plan.optional || match !== 'no', warnings.length > 0 || capEff === 'media')
+  const { cap: walkCap, reason: walkLimitReason } = walkingContext({ feel, cap: plan.cap, optional: plan.optional,
+    hold: hold.active, match, recentHard: warnings.length > 0 })
   const personalEffort = capLevel(personalChoice ?? 'media', walkCap)
   const intervalEffort = capLevel(walkChoice ?? 'dura', walkCap)
 
@@ -332,16 +333,17 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     persistRun(r)
   }
 
+  const walkVariant = feel ? availableWalkVariant(walkVariantChoice, intervalEffort, shownLimit) : walkVariantChoice
+  // No reactivar sin aviso el 4×4 descartado si vuelve a subir la carga.
+  useEffect(() => {
+    if (route === 'norwegian' && !run && feel && walkVariant !== walkVariantChoice) setWalkVariant(walkVariant)
+  }, [route, run, feel, walkVariant, walkVariantChoice])
   const walkOption = WALK_INTERVAL_OPTIONS.find(option => option.value === walkVariant)!
   const walkSegments = adaptWalk(norwegianWalk(walkVariant), intervalEffort, feel, true)
   const walkTotal = totalSeconds(walkSegments)
   const comparableWalk = (logs ?? []).find(l => l.protocol?.walk_variant === walkVariant &&
     l.protocol?.walk_effort === intervalEffort && l.protocol?.walk_complete === true)
-  const walkBlock = !feel ? 'Indica cómo sientes las piernas para empezar.'
-    : walkVariant === 'full' && intervalEffort !== 'dura'
-      ? walkCap === 'dura' ? 'El 4×4 completo es de carga alta. Para carga baja o media, elige 10, 15, 20 min o 4×2.'
-        : norwegianWalkBlock({ feel, cap: plan.cap, optional: plan.optional, hold: hold.active, match, warnings, practice }) ?? 'Hoy el 4×4 de carga alta no está disponible. Prueba una opción más suave.'
-      : null
+  const walkBlock = !feel ? 'Indica cómo sientes las piernas para empezar.' : null
   const walkFits = cardioStartBudget(walkTotal, Date.now(), workoutDeadline, maxMinutes).fits
   function beginNorwegianWalk() {
     if (run || !feel || walkBlock) return
@@ -633,17 +635,18 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         {feel && <>
           <h3>Carga de la cinta</h3>
           <WalkEffortChips value={intervalEffort} cap={walkCap} onChange={setWalkChoice} />
-          <p className="muted">{LEG_LOAD_CUE[feel]} {WALK_EFFORT_CUE[intervalEffort]}</p>
-          {walkCap !== 'dura' && <p className="muted">Cargas limitadas por el contexto de hoy: piernas, partido, descarga o intervalos recientes.</p>}
+          <p className="muted">{WALK_EFFORT_CUE[intervalEffort]}</p>
+          {walkLimitReason && <p className="fixed" role="status">{walkLimitReason}</p>}
         </>}
       </section>
       <section className="card">
         <h3>Cardio de hoy · {fmt(walkTotal)}</h3>
         <div className="timechips cardio-duration-options">
           {WALK_INTERVAL_OPTIONS.map(option => <button key={option.value} className={`levelchip ${walkVariant === option.value ? 'on' : ''}`}
-            disabled={shownLimit != null && option.minutes > shownLimit} aria-pressed={walkVariant === option.value}
+            disabled={(shownLimit != null && option.minutes > shownLimit) || (option.value === 'full' && (!feel || intervalEffort !== 'dura'))} aria-pressed={walkVariant === option.value}
             onClick={() => {setWalkVariant(option.value); setPreviewChanged(false)}}>{option.label}</button>)}
         </div>
+        {feel && intervalEffort !== 'dura' && <p className="muted">El 4×4 completo requiere carga Alta. Con {WALK_EFFORT_LABEL[intervalEffort]} puedes hacer la caminata por tramos.</p>}
         <p className="muted">Las cifras son un punto de partida, no una obligación. Ajusta la inclinación o la velocidad, no ambas a la vez. Para si aparece dolor o inestabilidad.</p>
         {walkVariant === 'full' && intervalEffort === 'dura' && comparableWalk && <p className="muted">
           En tu último 4×4 completo{comparableWalk.rpe != null ? ` marcaste esfuerzo ${comparableWalk.rpe}/10` : ' no registraste el esfuerzo'}.
@@ -652,7 +655,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         {practice && <p className="muted">Solo estás probando el reloj. No se guarda ni se recomienda hacer el protocolo hoy.</p>}
         {walkBlock && <p className="fixed" role="status">{walkBlock}</p>}
         {(previewChanged || !walkFits) && <p role="status">No quedan {walkTotal / 60} min dentro del límite de esta sesión. Elige un cardio más corto, sin recortar el calentamiento ni las recuperaciones.</p>}
-        <button className="primary" onClick={beginNorwegianWalk} disabled={!!walkBlock || !walkFits}>Empezar intervalos</button>
+        <button className="primary" onClick={beginNorwegianWalk} disabled={!!walkBlock || !walkFits}>{intervalEffort === 'dura' ? 'Empezar intervalos' : 'Empezar caminata por tramos'}</button>
         <ol className="seglist">{walkSegments.map((s,i) => {
           const start = walkTime
           walkTime += s.sec
@@ -689,7 +692,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         <section className="card">
           <h3>Carga de la cinta</h3>
           <WalkEffortChips value={personalEffort} cap={walkCap} onChange={setPersonalChoice} />
-          <p className="muted">{LEG_LOAD_CUE[feel]} {WALK_EFFORT_CUE[personalEffort]}</p>
+          <p className="muted">{WALK_EFFORT_CUE[personalEffort]}</p>
+          {walkLimitReason && <p className="fixed" role="status">{walkLimitReason}</p>}
           <h3>¿Tienes partido pronto?</h3>
           <MatchChips value={match} onChange={setMatch} />
         </section>

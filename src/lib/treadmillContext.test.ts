@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { adaptGuidedContext, adaptWalk, intervalNextStep, runningCap, walkingCap } from './treadmillContext'
+import { adaptGuidedContext, adaptWalk, intervalNextStep, runningCap, walkingCap, walkingContext, walkingLoad } from './treadmillContext'
 import { norwegianWalk, WALK_INTERVAL_OPTIONS } from './norwegianWalk'
 import { personalProtocolFor, PERSONAL_DURATION_OPTIONS } from './personalWalk'
 import { DEFAULT_CONFIG, guidedSegments, totalSeconds, type Level } from './treadmill'
@@ -78,5 +78,22 @@ describe('cardio según esfuerzo, piernas y duración', () => {
     expect(intervalNextStep(3,true,true)).not.toMatch(/sube/)
     expect(intervalNextStep(3,true,false)).toMatch(/un punto de inclinación/)
     expect(intervalNextStep(9,true,false)).toMatch(/baja/)
+  })
+})
+
+describe('carga de cinta por contexto', () => {
+  const legsDay = { feel:'frescas', cap:'media', optional:true, hold:false, match:'no', recentHard:false } as const
+  it('tras pierna permite media sin confundir el motivo con un partido', () => {
+    expect(walkingContext(legsDay)).toMatchObject({ cap:'media', reason:expect.stringMatching(/Día de pierna/) })
+    expect(walkingLoad('media','frescas').incline).toBeGreaterThan(walkingLoad('suave','frescas').incline)
+    expect(walkingLoad('media','normales').incline).toBeLessThan(walkingLoad('media','frescas').incline)
+  })
+  it('conserva los límites de recuperación y mantiene alta en un día sin restricciones', () => {
+    expect(walkingContext({...legsDay, match:'manana'}).cap).toBe('suave')
+    expect(walkingContext({...legsDay, feel:'cargadas'}).cap).toBe('suave')
+    expect(walkingContext({...legsDay, hold:true}).cap).toBe('suave')
+    expect(walkingContext({...legsDay, cap:'suave'}).cap).toBe('suave')
+    expect(walkingContext({...legsDay, cap:'dura', optional:false})).toEqual({cap:'dura',reason:null})
+    expect(walkingContext({...legsDay, cap:'dura', optional:false, recentHard:true}).cap).toBe('media')
   })
 })

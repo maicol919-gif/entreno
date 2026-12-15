@@ -1,3 +1,4 @@
+import { preferredCardioOption } from './cardioDuration'
 import type { LegsFeel, Level, MatchSoon, Segment } from './treadmill'
 
 export type NorwegianWalk = 'short10' | 'short15' | 'short20' | 'intro' | 'full'
@@ -12,6 +13,11 @@ export const WALK_INTERVAL_OPTIONS = [
   { value:'intro', minutes:30, label:'4×2 Inicio · 30 min', protocolId:NORWEGIAN_WALK_ID, title:'Intervalos en cinta · 4×2 de inicio' },
   { value:'full', minutes:38, label:'4×4 Completo · 38 min', protocolId:NORWEGIAN_WALK_ID, title:NORWEGIAN_WALK_NAME },
 ] as const satisfies readonly {value:NorwegianWalk; minutes:number; label:string; protocolId:string; title:string}[]
+
+export function availableWalkVariant(choice: NorwegianWalk, effort: Level, budget: number | null): NorwegianWalk {
+  if (choice !== 'full' || effort === 'dura') return choice
+  return preferredCardioOption(WALK_INTERVAL_OPTIONS.filter(option => option.value !== 'full'), 'short20', budget)
+}
 
 export function isWalkingIntervalProtocol(id?: string): boolean {
   return id === NORWEGIAN_WALK_ID || id === SHORT_WALK_INTERVAL_ID
