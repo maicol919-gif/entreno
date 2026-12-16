@@ -101,6 +101,17 @@ interface Props {
 }
 
 
+function ExerciseNoteField({value,onChange,onBlur,forDiscomfort=false}:{
+  value:string;onChange:(value:string)=>void;onBlur:()=>void;forDiscomfort?:boolean
+}) {
+  return <>
+    <label htmlFor="exercise-today-note">{forDiscomfort ? '¿Qué sentiste y en qué momento?' : 'Nota de hoy'}</label>
+    <textarea id="exercise-today-note" rows={2}
+      placeholder={forDiscomfort ? 'Ej.: tirón en el hombro al bajar en la segunda serie.' : 'Sensaciones o algo que quieras recordar…'}
+      value={value} onChange={e=>onChange(e.target.value)} onBlur={onBlur} />
+  </>
+}
+
 export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started, practice = false, practiceRows, superset, onWorkingCount }: Props) {
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [mode, setMode] = useState<'normal'|'3/7'>('normal')
@@ -409,6 +420,10 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     } catch { return false }
   }
 
+  function persistNote() {
+    void saveExerciseNote().then(ok=>{if(!ok)setMethodError('No se pudo guardar la nota. Vuelve a intentarlo.')})
+  }
+
   async function saveFeedback(kind: 'rating' | 'discomfort', value: number | string | null) {
     if (feedbackSaving) return
     setFeedbackSaving(true); setFeedbackError('')
@@ -417,7 +432,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     if (ok) {
       if (kind === 'rating') setRating(value as number | null)
       else setDiscomfortReason(value as string | null)
-      setFeedbackPanel(null)
+      if (kind === 'rating') setFeedbackPanel(null)
     } else setFeedbackError('No se pudo guardar. Inténtalo otra vez.')
     setFeedbackSaving(false)
   }
@@ -648,6 +663,10 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         {feedbackPanel === 'discomfort' && <div className="exercise-feedback-detail">
           <p>¿Qué te molestó?</p>
           <div className="exercise-feedback-choices">{[['posicion','Posición'],['agarre','Agarre'],['equipo','Equipo'],['otra','Otro']].map(([value,label])=><button type="button" key={value} aria-pressed={discomfortReason===value} disabled={feedbackSaving} onClick={()=>void saveFeedback('discomfort',value)}>{label}</button>)}</div>
+          <div className="exercise-note-card">
+            <ExerciseNoteField value={note} onChange={setNote} onBlur={persistNote} forDiscomfort />
+            <small className="muted">{practice ? 'Las notas de prueba no se guardan.' : 'Es la misma Nota de hoy. Se guarda al salir del campo.'}</small>
+          </div>
           {discomfortReason && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('discomfort',null)}>Quitar marca</button>}
           {!practice && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>{setChosenAlt(null);setPreview(null);setChangeError('');setFeedbackPanel(null);setAction('discomfort-change')}}>Ver alternativas</button>}
         </div>}
@@ -662,10 +681,9 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       >
         {allDone && postponed ? 'Continuar ›' : nextName ? 'Siguiente: ' + nextName + ' →' : 'Volver a la sesión ✓'}
       </button>}
-      <section className="card exercise-note-card exercise-today-note">
-        <label htmlFor="exercise-today-note">Nota de hoy</label>
-        <textarea id="exercise-today-note" rows={2} placeholder="Sensaciones o algo que quieras recordar…" value={note} onChange={(e) => setNote(e.target.value)} onBlur={()=>{void saveExerciseNote().then(ok=>{if(!ok)setMethodError('No se pudo guardar la nota. Vuelve a intentarlo.')})}} />
-      </section>
+      {feedbackPanel !== 'discomfort' && <section className="card exercise-note-card exercise-today-note">
+        <ExerciseNoteField value={note} onChange={setNote} onBlur={persistNote} />
+      </section>}
 
       {past.length > 1 && (
         <section className="card">

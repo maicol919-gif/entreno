@@ -1,3 +1,7 @@
+## 3.92 · Nota junto a la molestia
+
+- «Me molestó» conserva abierto el panel al elegir un motivo y permite escribir en la misma «Nota de hoy».
+
 ## 3.91 · Registro más fácil de leer
 
 - «Última vez» resumido con detalle desplegable; las aproximaciones se pueden contraer.
