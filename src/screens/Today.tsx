@@ -306,9 +306,27 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       .not('day_id', 'is', null)
       .order('date', { ascending: true })
       .order('started_at', { ascending: true })
+    // Explicit changes remain choices even if the workout was incomplete.
+    // Read them separately from cycle counting and from the joined set query.
+    const extraSwapRows: Array<{id:string;date:string;started_at:string|null;workout_plan:unknown}> = []
+    const swapPage = 200
+    for (let offset=0;;offset+=swapPage) {
+      const explicit = await supabase.from('sessions')
+        .select('id,date,started_at,workout_plan').lte('date',today)
+        .not('workout_plan->exerciseSwaps','is',null)
+        .order('date',{ascending:true}).order('started_at',{ascending:true}).order('id',{ascending:true})
+        .range(offset,offset+swapPage-1)
+      if (explicit.error || !explicit.data?.length) break
+      extraSwapRows.push(...explicit.data)
+      if (explicit.data.length < swapPage) break
+    }
+    if (!doneError || extraSwapRows.length) {
+      const known = new Map([...(doneRows ?? []),...extraSwapRows].filter(r=>r.date<=today && r.id!==cur?.id).map(r=>[r.id,r]))
+      setSavedSwapPlans([...known.values()].sort((a,b)=>a.date.localeCompare(b.date) ||
+        (a.started_at??'').localeCompare(b.started_at??'') || a.id.localeCompare(b.id)).map(r=>r.workout_plan as SavedWorkout | null))
+    }
     if (!doneError && doneRows) {
       setLastRoutineDates(latestRoutineDates(doneRows, today))
-      setSavedSwapPlans(doneRows.filter(r=>r.date<=today && r.id!==cur?.id).map(r=>r.workout_plan as SavedWorkout | null))
       setRecentCore(doneRows.filter(r => r.date <= today && r.id !== cur?.id).slice(-2).reverse().map(r =>
         new Set([...r.sets.filter(set => !set.is_warmup).map(set => set.exercise_id), ...((r.workout_plan as SavedWorkout | null)?.guidedCore?.moves ?? [])])
       ))
@@ -432,7 +450,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const chosenPlan = applySwapPreferences(rotated.items,swaps,planCatalog)
   const visibleExerciseIds = new Set(eligible.map(i => i.exercise_id))
   const futureIds = new Set(items.filter(i => i.day_id === dayId && i.start_week > visibleWeek && !visibleExerciseIds.has(i.exercise_id)).map(i => i.exercise_id))
-  const slots = session ? null : durationSlots(variedCore(chosenPlan, rotationRows, planCatalog, variant, recentCore), rotationRows, planCatalog, day?.weekday ?? 0, variant, futureIds)
+  const slots = session ? null : durationSlots(variedCore(chosenPlan, rotationRows, planCatalog, variant, recentCore, swaps.explicitRank), rotationRows, planCatalog, day?.weekday ?? 0, variant, futureIds)
   const dayItems = snapshot ? ordinaryItems(snapshot.items,snapshot.guidedCore) : (slots ? [...orderWorkout(slots.base, exById), ...slots.extras] : itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position))
   const extraIds = new Set(slots?.extras.map(i => i.id))
   const focusMinimum = Object.fromEntries((slots?.focusIds ?? []).map(id => [id, 1]))

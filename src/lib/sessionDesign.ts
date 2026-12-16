@@ -30,7 +30,7 @@ const coreMovement = (e: Exercise) => {
   return name
 }
 
-export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog: Exercise[], variant: 'A' | 'B', recent: readonly ReadonlySet<string>[] = []) {
+export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog: Exercise[], variant: 'A' | 'B', recent: readonly ReadonlySet<string>[] = [], explicitRank: ReadonlyMap<string,number> = new Map()) {
   const available = catalog.filter(availableForWorkout)
   const byId = new Map(catalog.map(x => [x.id,x]))
   const recentMoves = recent.map(ids => new Set([...ids].flatMap(id => {
@@ -60,7 +60,7 @@ export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog
       return index < 0 ? order[p].length : index
     }
     const list = available.filter(x => corePattern(x) === p && automaticCore(x) && (p !== 'stability' || isometricCore(x.name)))
-      .sort((a,b) => preferenceRank(b)-preferenceRank(a) || recency(a)-recency(b) || rank(a.name)-rank(b.name) || a.name.localeCompare(b.name, 'es'))
+      .sort((a,b) => (explicitRank.get(b.id)??0)-(explicitRank.get(a.id)??0) || preferenceRank(b)-preferenceRank(a) || recency(a)-recency(b) || rank(a.name)-rank(b.name) || a.name.localeCompare(b.name, 'es'))
     candidates.set(p,list)
     if (list[0]) preferred.set(p,list[0])
   }
@@ -71,7 +71,7 @@ export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog
   if (last?.size && prior && last.size === prior.size && [...last].every(k => prior.has(k) && selected.has(k))) {
     for (const p of ['flexion','antirotation','stability'] as const) {
       const current = preferred.get(p)
-      if (!current || !last.has(coreMovement(current))) continue
+      if (!current || explicitRank.has(current.id) || !last.has(coreMovement(current))) continue
       const alternate = candidates.get(p)?.find(e => !selected.has(coreMovement(e)) && !/plancha.*inclinada/i.test(e.name))
       if (!alternate) continue
       preferred.set(p,alternate)

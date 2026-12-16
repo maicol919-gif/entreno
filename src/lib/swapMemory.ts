@@ -1,4 +1,5 @@
 import type { Exercise, RoutineItem, SavedWorkout } from '../types'
+import { exerciseChoiceKey } from './exerciseAliases'
 
 type Swap = { from: string; to: string }
 const incline = /^(?:plancha(?: frontal)? inclinada|plancha en banco)$/i
@@ -24,10 +25,20 @@ export function swapPreferences(plans: readonly (SavedWorkout | null | undefined
   const pickedFlat = exercises.filter(ex=>ex.available && !ex.avoid_in_plans && ex.muscle_primary==='Abdomen' && flat.test(ex.name.trim()))
     .sort((a,b)=>(b.preference??0)-(a.preference??0))[0]
   const choices = new Map<string,string|null>(exercises.filter(isInclinePlank).map(ex=>[ex.id,pickedFlat?.id??null]))
+  const explicitTargets: string[] = []
+  const byKey = new Map<string, string[]>()
+  for (const ex of exercises) {
+    const key = exerciseChoiceKey(ex)
+    byKey.set(key, [...(byKey.get(key) ?? []), ex.id])
+  }
   for(const plan of plans) for(const {from,to} of recordedSwaps(plan)) {
-    if (!members.has(from) || !members.has(to)) continue
-    choices.delete(to)
-    choices.set(from,to)
+    const before = members.get(from), after = members.get(to)
+    if (!before || !after) continue
+    const sourceKey = exerciseChoiceKey(before), targetKey = exerciseChoiceKey(after)
+    // An alternate spelling of the replaced exercise must not reappear via rotation.
+    for (const id of byKey.get(targetKey) ?? []) choices.delete(id)
+    for (const id of byKey.get(sourceKey) ?? []) if (id !== to) choices.set(id,to)
+    explicitTargets.push(to)
   }
   const mainFor = (id: string) => {
     const seen = new Set([id])
@@ -37,7 +48,9 @@ export function swapPreferences(plans: readonly (SavedWorkout | null | undefined
   }
   const alternativesFor = (id:string) => [...choices.keys()].filter(from=>mainFor(from)===id)
   const preferred = new Set([...choices.keys()].flatMap(id=>{const target=mainFor(id);return target?[target]:[]}))
-  return { choices, mainFor, alternativesFor, preferred }
+  const explicitRank = new Map<string,number>()
+  explicitTargets.forEach((id, i) => { if (!choices.has(id)) explicitRank.set(id, i + 1) })
+  return { choices, mainFor, alternativesFor, preferred, explicitRank }
 }
 
 export function applySwapPreferences(rows: RoutineItem[], prefs: ReturnType<typeof swapPreferences>, catalog: readonly Exercise[]) {

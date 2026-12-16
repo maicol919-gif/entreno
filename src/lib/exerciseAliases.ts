@@ -9,6 +9,7 @@ const aliases = [
   ['curl martillo','curl martillo alterno de pie','curl martillo de pie','curl martillo sentado'],
   ['press de pecho maquina horizontal','press horizontal de pecho en maquina'],
   ['crunch abdominal maquina','crunch en maquina','crunch en maquina abdominal'],
+  ['crunch en polea','crunch en polea con cuerda','crunch abdominal en polea con cuerda'],
   ['encogimiento aductor','aduccion de cadera en maquina','aductor maquina'],
   ['flexion de muneca mancuerna sentado','flexion de muneca con mancuerna sentado','flexion de muneca de pie con mancuerna'],
   ['extension de muneca mancuerna sentado','extension de muneca con mancuerna sentado','extension de muneca de pie con mancuerna'],

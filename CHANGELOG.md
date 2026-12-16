@@ -1,3 +1,7 @@
+## 3.94 · Respeta el último cambio de ejercicio
+
+- La rotación de core no sustituye una variante elegida explícitamente. Se recuerdan también los cambios en sesiones incompletas y las variantes equivalentes del crunch con polea.
+
 ## 3.93 · Progresión en ejercicios por tiempo
 
 - Las planchas usan los segundos registrados de la misma variante. Subida opcional de 5 s después de repetir el rendimiento; no en descarga ni con molestias.

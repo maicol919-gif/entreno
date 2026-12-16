@@ -4,6 +4,7 @@ import { GOBLET_SQUAT_NAME } from './exerciseNames'
 import { GUIDES } from '../data/guides'
 import { getAnimatedGuide } from '../data/animatedGuides'
 import { amendWorkout,corePattern,durationSlots,sessionOptions,uniqueExerciseVariants,variedCore } from './sessionDesign'
+import { swapPreferences } from './swapMemory'
 import { fullVariant,knownVariantCandidates } from './fullRotation'
 import { wholeWorkout } from './workoutFlow'
 import { DEFAULT_CONFIG,guidedSegments,totalSeconds } from './treadmill'
@@ -269,4 +270,24 @@ it('guarda qué ejercicio se cambió antes de hacer la primera serie', () => {
   const base = {version:1 as const,variant:'B' as const,items:[row(old)],maxMinutes:null,cardioMinutes:10,cardioOptional:true,restSeconds:60,week:1}
   expect(amendWorkout(base,base.items[0].id,chosen,0)?.exerciseSwaps).toEqual([{from:old.id,to:chosen.id}])
   expect(amendWorkout(base,base.items[0].id,null,0)?.exerciseSwaps).toBeUndefined()
+})
+
+
+it('respeta el último cambio explícito de crunch en ambas variantes y tras dos sesiones', () => {
+  const altCable = ex('Crunch en polea')
+  const otherFlexion = ex('Crunch inverso')
+  const all = [...catalog, altCable, otherFlexion]
+  const original = {...plan([row(cable)]), exerciseSwaps:[{from:cable.id,to:machine.id}]}
+  const prefs = swapPreferences([original],all)
+  expect(prefs.mainFor(altCable.id)).toBe(machine.id)
+  const day=[row(rower)]
+  const repeated = [new Set([machine.id]),new Set([machine.id])]
+  const eligible = all.filter(e=>!prefs.choices.has(e.id))
+  for (const alt of ['A','B'] as const) {
+    expect(variedCore(day,day,eligible,alt,repeated,prefs.explicitRank).at(-1)?.exercise_id).toBe(machine.id)
+  }
+  const reverse=swapPreferences([original,{...original,exerciseSwaps:[{from:machine.id,to:altCable.id}]}],all)
+  expect(reverse.mainFor(machine.id)).toBe(altCable.id)
+  expect(variedCore(day,day,all.filter(e=>!reverse.choices.has(e.id)),'A',repeated,reverse.explicitRank).at(-1)?.exercise_id).toBe(altCable.id)
+  expect(variedCore(day,day,eligible.map(e=>e.id===machine.id?{...e,available:false}:e),'B',repeated,prefs.explicitRank).at(-1)?.exercise_id).toBe(otherFlexion.id)
 })
