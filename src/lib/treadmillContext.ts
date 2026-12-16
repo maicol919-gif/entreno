@@ -37,6 +37,17 @@ export function walkingContext({ feel, cap, optional, hold, match, recentHard }:
   return { cap: walkingCap(feel, recoveryOnly, noHard), reason }
 }
 
+/** A deload sets the default for the continuous walk, not a medical restriction. */
+export function personalWalkingContext(input: Parameters<typeof walkingContext>[0], deload: boolean, choice: Level | null) {
+  const recoveryWeek = deload && input.cap === 'suave'
+  const context = walkingContext(recoveryWeek ? {...input, cap: input.optional ? 'media' : 'dura'} : input)
+  const suggested = recoveryWeek ? 'suave' : input.feel === 'frescas' ? 'dura' : input.feel === 'cargadas' ? 'suave' : 'media'
+  const message = recoveryWeek && context.cap !== 'suave'
+    ? 'Descarga: Baja es la recomendación. Puedes elegir otro nivel si te sientes bien.'
+    : null
+  return {...context, effort:capLevel(choice ?? suggested, context.cap), message}
+}
+
 export function runningCap(feel: LegsFeel | null, cap: Level, recentHard: boolean): Level {
   return capLevel(cap, feel === 'cargadas' ? 'suave' : feel === 'normales' || recentHard ? 'media' : 'dura')
 }

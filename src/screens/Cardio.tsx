@@ -42,7 +42,7 @@ import {
   type Segment,
   type SpeechTest,
 } from '../lib/treadmill'
-import { adaptGuidedContext, adaptWalk, intervalNextStep, runningCap, WALK_EFFORT_CUE, WALK_EFFORT_LABEL, walkingContext } from '../lib/treadmillContext'
+import { adaptGuidedContext, adaptWalk, intervalNextStep, personalWalkingContext, runningCap, WALK_EFFORT_CUE, WALK_EFFORT_LABEL, walkingContext } from '../lib/treadmillContext'
 import { beep, useRest } from '../rest'
 import { PERSONAL_DURATION_OPTIONS, personalProtocolFor, recommendedWalkMinutes } from '../lib/personalWalk'
 import { NORWEGIAN_WALK_NAME, WALK_INTERVAL_OPTIONS, availableWalkVariant, isWalkingIntervalProtocol, norwegianWalk, type NorwegianWalk } from '../lib/norwegianWalk'
@@ -193,9 +193,10 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const runCap = runningCap(feel, capEff, warnings.length > 0)
   const recommended: Level | null = feel ? (hardBlocked ? 'suave' : capLevel(levelFor(feel), runCap)) : null
   const level: Level | null = run?.level ?? (levelChoice ? capLevel(levelChoice, runCap) : recommended)
-  const { cap: walkCap, reason: walkLimitReason } = walkingContext({ feel, cap: plan.cap, optional: plan.optional,
-    hold: hold.active, match, recentHard: warnings.length > 0 })
-  const personalEffort = capLevel(personalChoice ?? (feel ? levelFor(feel) : 'media'), walkCap)
+  const walkInputs = { feel, cap: plan.cap, optional: plan.optional, hold: hold.active, match, recentHard: warnings.length > 0 }
+  const { cap: walkCap, reason: walkLimitReason } = walkingContext(walkInputs)
+  const personal = personalWalkingContext(walkInputs, cp.deload, personalChoice)
+  const personalEffort = personal.effort
   const intervalEffort = capLevel(walkChoice ?? 'dura', walkCap)
 
   const reduced = run?.reduced ?? (feel === 'cargadas' && level === 'suave')
@@ -225,7 +226,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const personalSegments = personalProtocolFor(personalMinutes, personalEffort, feel)
   const personalPeak = Math.max(0, ...personalSegments.map(s => s.incline))
   const fitsPersonalDeadline = cardioStartBudget(personalMinutes * 60, now, workoutDeadline, maxMinutes).fits
-  const exceedsPlan = personalMinutes > (remainingPlannedMinutes ?? plannedMinutes ?? Infinity)
+  const timeLeftInPlan = remainingPlannedMinutes ?? plannedMinutes
+  const exceedsPlan = timeLeftInPlan != null && personalMinutes > timeLeftInPlan
   const personalTotal = totalSeconds(personalSegments)
 
   const elapsed = run ? cardioElapsedSeconds(run, now, workoutDeadline) : 0
@@ -693,7 +695,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             <span className="eyebrow">CINTA · CAMINATA SIN CORRER</span>
             <h3>Caminata inclinada · {personalMinutes} min</h3>
             <p className="muted">Piernas {feel}. {WALK_EFFORT_CUE[personalEffort]}</p>
-            {walkLimitReason && <p className="muted">{walkLimitReason.split(' La carga Alta')[0]}</p>}
+            {personal.message && <p className="muted">{personal.message}</p>}
+            {personal.reason && <p className="muted">{personal.reason.split(' La carga Alta')[0]}</p>}
             <h4>Duración · {personalWindow.recommended} min sugeridos</h4>
             <div className="timechips cardio-duration-options" role="group" aria-label="Duración de la caminata">
               {PERSONAL_DURATION_OPTIONS.map(minutes => <button type="button" key={minutes}
@@ -701,7 +704,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
                 onClick={() => { setPersonalMinutes(minutes); setPreviewChanged(false) }}>{minutes} min</button>)}
             </div>
             <h4>Intensidad</h4>
-            <WalkEffortChips value={personalEffort} cap={walkCap} onChange={setPersonalChoice} />
+            <WalkEffortChips value={personalEffort} cap={personal.cap} onChange={setPersonalChoice} />
             <h4>Tu sesión antes de empezar · pendiente máxima {personalPeak} %</h4>
             <ol className="seglist">{personalSegments.map((s,i)=>{
               const start=elapsedPlan
@@ -714,7 +717,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             })}</ol>
             {!fitsPersonalDeadline || previewChanged
               ? <p role="status">No caben {personalMinutes} min en el límite de esta sesión. Elige una duración menor.</p>
-              : exceedsPlan && <p role="status">Supera los {Math.max(0, remainingPlannedMinutes ?? plannedMinutes ?? 0)} min previstos. Puedes iniciar igual.</p>}
+              : exceedsPlan && <p role="status">{timeLeftInPlan === 0 ? 'Ya agotaste el tiempo previsto, pero puedes iniciar esta caminata.' : `Supera los ${timeLeftInPlan} min previstos. Puedes iniciar igual.`}</p>}
             <button type="button" className="primary" onClick={beginPersonalProtocol} disabled={logs===null || !fitsPersonalDeadline}>Iniciar cardio</button>
             <button type="button" className="link" aria-expanded={showAdjustments} onClick={()=>setShowAdjustments(v=>!v)}>Cambiar</button>
             {showAdjustments && <div>

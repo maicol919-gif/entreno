@@ -1,3 +1,8 @@
+## 3.95 · Objetivos claros y caminata en descarga
+
+- El objetivo explica el siguiente paso: subir reps o peso, bajar asistencia, mantener, recuperar reserva o sumar segundos.
+- En la caminata inclinada, la descarga recomienda Baja sin bloquear por sí sola el selector. Conserva los límites por piernas cargadas, molestias, partido, día de pierna e intervalos recientes.
+
 ## 3.94 · Respeta el último cambio de ejercicio
 
 - La rotación de core no sustituye una variante elegida explícitamente. Se recuerdan también los cambios en sesiones incompletas y las variantes equivalentes del crunch con polea.

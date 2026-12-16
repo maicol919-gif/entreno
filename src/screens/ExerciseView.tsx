@@ -8,6 +8,7 @@ import { recoverRestEnd, restRemaining } from '../lib/restClock'
 import { supabase } from '../lib/supabase'
 import { fmtDate, fmtSets, loadPast } from '../lib/history'
 import { baseLoad, type Suggestion } from '../lib/progression'
+import { goalAction } from '../lib/goalAction'
 import { timedProgression } from '../lib/timedProgression'
 import { isRecentLoad, localLoadDate, recentLoad, recentLoadCandidates } from '../lib/recentLoad'
 import type { Prescription } from '../lib/plan'
@@ -474,6 +475,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     : firstWork?.load_kg ?? (sugg?.kind === 'new' && firstWork && !firstWork.done && loadDrafts[firstWork.id] === undefined ? ref?.kg ?? null : null)
   const warmupReps = approach?.reps ?? (warmup >= 2 ? [8, 5] : warmup === 1 ? [6] : [])
   const warmupLoads = approachLoads(warmupReference, exercise, warmupReps.length)
+  const actionGoal = sugg && !timed ? goalAction(sugg, last ?? null, exercise.load_type, rx.rirTarget, formatWeight) : null
+
   async function doReplace(id:string|null,discomfort:boolean){
     if (!setsRef.current || changing || pending || activating || (curl37Active && !discomfort)) return
     setChanging(true);setChangeError('')
@@ -579,6 +582,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <section className={`card sugg exercise-goal-card ${sugg.kind}`}>
           <span className="context-tag">TU PLAN DE TRABAJO</span>
           <h3>Tiempo de hoy</h3>
+          <p><strong>{sugg.kind === 'raise' ? 'Suma 5 s por serie' : sugg.referenceOnly ? 'Vuelve a un tiempo cómodo' : sugg.kind === 'new' ? 'Prueba el tiempo base' : 'Mantén tus segundos de la última vez'}</strong></p>
           <p>{sugg.message}</p>
           <div className="target-chips" aria-label="Segundos objetivo">{sugg.targets.map((t, i) => <span className="target-chip" key={i}><small>S{i + 1}</small><strong>{t.reps} <small>s{sideSeconds != null ? '/lado' : ''}</small></strong></span>)}</div>
         </section>
@@ -588,15 +592,14 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <section className={`card sugg exercise-goal-card ${sugg.kind}`}>
           <span className="context-tag">TU PLAN DE TRABAJO</span>
           <h3>Objetivo de hoy</h3>
+          {actionGoal && <p><strong>{actionGoal.text}</strong></p>}
           {suggestedWeight != null && exercise.load_type !== 'bodyweight' ? <>
             <div className="workout-reference load-preview">
               <strong>{formatWeight(suggestedWeight)}{sugg.referenceOnly ? ' · referencia anterior' : ' · carga sugerida'}</strong>
             </div>
-            {(sugg.kind === 'raise' || sugg.referenceOnly || sugg.showReason) ? <p className="muted exercise-summary">{sugg.message}</p> :
-              sugg.kind === 'repeat' && !flag && !last?.uncomfortable && rx.rirTarget > 0 && last?.sets.some(s=>s.load_kg===suggestedWeight && s.rir===0)
-                ? <p className="muted exercise-summary">Mantén la carga: con ese peso llegaste a RIR 0.</p> : null}
-          </> : <p>{sugg.message}</p>}
-          {sugg.kind !== 'new' && (
+          </> : null}
+          {(sugg.kind === 'raise' || sugg.referenceOnly || sugg.showReason) && <p className="muted exercise-summary">{sugg.message}</p>}
+          {actionGoal?.showTargets && (
             <div className="target-chips" aria-label="Series objetivo">{sugg.targets.map((t, i) => <span className="target-chip" key={i}><small>S{i + 1}</small><strong>{t.reps} <small>reps</small></strong><b>{t.load_kg ?? '–'} <small>kg</small></b></span>)}</div>
           )}
           {sugg.kind === 'raise' && !flag && !last?.uncomfortable && <p className="muted">Si decides subir, ajusta la carga directamente en Registro.</p>}
