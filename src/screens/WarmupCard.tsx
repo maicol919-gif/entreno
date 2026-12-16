@@ -33,7 +33,7 @@ export default function WarmupCard({ plan }: { plan: GeneralWarmupPlan }) {
       setExpanded(open)
       if (!open) setOpenStep(null)
     }}>
-      <summary>Calentamiento · {plan.minutes} min</summary>
+      <summary>{plan.focus === 'leg-mobility' ? 'Calentamiento · Movilidad de pierna' : 'Calentamiento'} · {plan.minutes} min</summary>
       <ul>{plan.steps.map(step => <WarmupStep
         key={step.id}
         step={step}
@@ -43,7 +43,7 @@ export default function WarmupCard({ plan }: { plan: GeneralWarmupPlan }) {
           return current === step.id ? null : current
         })}
       />)}</ul>
-      <p className="muted">Ve despacio y usa un rango cómodo. Omite lo que moleste. Si llegas frío, puedes cambiar el primer tramo por una caminata suave.</p>
+      <p className="muted">{plan.focus === 'leg-mobility' ? 'Muévete despacio y sin dolor. No fuerces el recorrido: la idea es preparar la primera serie, no cansarte.' : 'Ve despacio y usa un rango cómodo. Omite lo que moleste. Si llegas frío, puedes cambiar el primer tramo por una caminata suave.'}</p>
     </details>
   </section>
 }

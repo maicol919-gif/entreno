@@ -1,3 +1,8 @@
+## 3.86 · Movilidad fija en día de pierna
+
+- El calentamiento de pierna incluye movilidad de tobillo y cadera con apoyo en todos los formatos, sin añadir minutos al plan.
+- Las indicaciones incluyen repeticiones por lado; los movimientos siguientes siguen rotando. No cambia la aproximación de fuerza ni el historial.
+
 ## 3.85 · La carga de la cinta responde al día de pierna
 
 - Permite Baja o Media en día de pierna sin otros límites, con velocidad y pendiente acordes.

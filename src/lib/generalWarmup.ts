@@ -7,11 +7,13 @@ export interface GeneralWarmupStep {
 
 export interface GeneralWarmupPlan {
   minutes: 3 | 5
+  focus?: 'leg-mobility'
   steps: GeneralWarmupStep[]
 }
 
 export interface GeneralWarmupInput {
   targetMinutes?: number | null
+  legDay?: boolean
   firstMuscle?: string | null
   routineGroups?: readonly string[] | null
   /** Stable number of previous sessions of this routine; not tied to calendar dates. */
@@ -60,6 +62,11 @@ const pools: Record<Focus, readonly Move[]> = {
   ],
 }
 
+const legMobility: readonly Move[] = [
+  ['ankle-knee-over-foot','Movilidad de tobillo con apoyo','Apoya una mano y adelanta un pie. Lleva la rodilla suavemente hacia los dedos sin levantar el talón. Haz 6–8 repeticiones por lado sin rebotes.'],
+  ['hip-mobility-supported','Movilidad de cadera con apoyo','Apoya una mano y separa los pies a un ancho cómodo. Flexiona un poco una rodilla y lleva la cadera suavemente hacia ese lado. Vuelve al centro y cambia de lado, 5–6 veces por lado. Acorta el recorrido u omite el paso si sientes pinchazo.'],
+]
+
 function muscleFocus(muscle: string | null | undefined): Focus | null {
   const name = muscle?.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() ?? ''
   if (/cuadrice|cuadricep|isquio|femoral|glute|gemelo|pantorrilla|aductor|abductor|tibial|pierna/.test(name)) return 'lower'
@@ -73,12 +80,18 @@ const index = (value: number, size: number) => ((value % size) + size) % size
 /** A short low-effort dynamic warmup is an app default, not a medical prescription or the uniquely optimal sequence.
  * General aerobic activity need not be mandatory (specific-only warmup is a studied option: PMID 25153744).
  */
-export function buildGeneralWarmup({ targetMinutes, firstMuscle, routineGroups, rotationIndex }: GeneralWarmupInput): GeneralWarmupPlan {
+export function buildGeneralWarmup({ targetMinutes, legDay, firstMuscle, routineGroups, rotationIndex }: GeneralWarmupInput): GeneralWarmupPlan {
   const minutes = targetMinutes != null && targetMinutes < 90 ? 3 : 5
   const groups = [...new Set((routineGroups ?? []).map(muscleFocus).filter(focus => focus != null))]
   const focus: Focus = muscleFocus(firstMuscle) ?? (groups.length === 1 ? groups[0] : 'mixed')
   const secondary: Focus = groups.find(group => group !== focus) ?? focus
   const rotation = Number.isSafeInteger(rotationIndex) ? rotationIndex : 0
+  if (legDay || focus === 'lower') {
+    const pool = pools.lower
+    const movements = [...legMobility, ...Array.from({ length: minutes - 2 }, (_, i) =>
+      pool[(index(rotation, pool.length) * 2 + i) % pool.length])]
+    return { minutes, focus: 'leg-mobility', steps: movements.map(([id, label, cue]) => ({ id, label, cue, seconds: 60 })) }
+  }
   const steps = Array.from({ length: minutes }, (_, i) => {
     const pool = pools[i % 2 === 0 || focus === 'mixed' ? focus : secondary]
     const [id, label, cue] = pool[(index(rotation, pool.length)*2 + i) % pool.length]

@@ -15,6 +15,10 @@ describe('guías revisadas', () => {
       for (let rotationIndex = 0; rotationIndex < 7; rotationIndex++) {
         for (const { id, label } of buildGeneralWarmup({ targetMinutes: 120, firstMuscle, rotationIndex }).steps) {
           const g = getWarmupGuide(id, label)
+          if (['ankle-knee-over-foot','hip-mobility-supported'].includes(id)) {
+            expect(g).toBeUndefined() // guía escrita; no reutilizar un vídeo de otro movimiento
+            continue
+          }
           found.add(id)
           expect(g?.description).toBe('Demostración: ' + label)
           expect(existsSync(publicGuide(g!.poster))).toBe(true)

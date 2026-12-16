@@ -725,7 +725,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   function prepare(target: number | null): NonNullable<SavedWorkout['preparation']> {
     return {
       rotationIndex: warmupTurn,
-      general: buildGeneralWarmup({targetMinutes:target, firstMuscle:primerExercise?.muscle_primary, routineGroups, rotationIndex:warmupTurn}),
+      general: buildGeneralWarmup({targetMinutes:target, legDay:day?.name.startsWith('Pierna'), firstMuscle:primerExercise?.muscle_primary, routineGroups, rotationIndex:warmupTurn}),
       approach: primer && primerExercise ? {itemId:primer.id, plan:strengthApproach(primerExercise, baseRx(primer,primerExercise).repMin)} : undefined,
     }
   }

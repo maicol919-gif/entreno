@@ -15,7 +15,19 @@ describe('calentamiento general dinámico', () => {
   it('prepara primero el patrón del primer ejercicio y combina con otro grupo si está presente', () => {
     expect(make('Pecho',45,0,['Espalda','Pecho']).steps.map(s=>s.id)).toEqual(['easy-press','scap-glide','hands-extend'])
     expect(make('Espalda',45,0,['Pecho','Espalda']).steps.map(s=>s.id)).toEqual(['easy-row','elbow-open','easy-curl'])
-    expect(make('Cuádriceps',45,0,['Espalda','Gemelos']).steps.map(s=>s.id)).toEqual(['ankle-rock','scap-glide','calf-rise'])
+  })
+  it('incluye tobillo y cadera en cada calentamiento de pierna, incluso si cambia el primer ejercicio', () => {
+    for (const targetMinutes of [45, 60, 90, 120]) {
+      for (let rotationIndex = 0; rotationIndex < 7; rotationIndex++) {
+        const plan = buildGeneralWarmup({ targetMinutes, legDay: true, firstMuscle: 'Espalda', rotationIndex })
+        expect(plan.focus).toBe('leg-mobility')
+        expect(plan.steps.slice(0, 2).map(s => s.id)).toEqual(['ankle-knee-over-foot', 'hip-mobility-supported'])
+        expect(plan.steps.reduce((sum, step) => sum + step.seconds, 0)).toBe(plan.minutes * 60)
+        expect(plan.steps.slice(0, 2).every(s => /por lado/.test(s.cue))).toBe(true)
+      }
+    }
+    expect(make('Cuádriceps',45,0,['Espalda','Gemelos']).focus).toBe('leg-mobility')
+    expect(make('Pecho',45,0,['Pecho','Cuádriceps']).focus).toBeUndefined()
   })
   it('cubre grupos no clasificados con movimientos generales sin caminar obligatoriamente', () => {
     for (const focus of ['Abdomen','Espalda','Pecho','Glúteos']) {
@@ -34,7 +46,7 @@ describe('calentamiento general dinámico', () => {
           const b = make(focus,target,rotation+1)
           expect(make(focus,target,rotation)).toEqual(a)
           expect(new Set(a.steps.map(s=>s.id)).size).toBe(a.steps.length)
-          expect(a.steps.filter((step,i)=>step.id!==b.steps[i].id).length).toBeGreaterThan(1)
+          expect(a.steps.filter((step,i)=>step.id!==b.steps[i].id).length).toBeGreaterThan(a.focus === 'leg-mobility' ? 0 : 1)
           expect(b.steps.some(step=>!a.steps.some(previous=>previous.id===step.id))).toBe(true)
         }
       }
