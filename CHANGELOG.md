@@ -1,3 +1,8 @@
+## 3.88 · Cierre automático a medianoche
+
+- Cierra la sesión activa al cambiar el día local, sin mover lo registrado. Si la app estaba cerrada o sin conexión, sincroniza al volver.
+- El ciclo conserva su umbral habitual; una sesión libre sin confirmar queda incompleta.
+
 ## 3.87 · Abdomen guiado en dos vueltas
 
 - Core guiado opcional: dos vueltas de flexión, estabilidad y oblicuos; sustituye el bloque habitual, no añade series.

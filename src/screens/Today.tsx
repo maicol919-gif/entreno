@@ -539,6 +539,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   }
 
   async function start() {
+    if (today!==toISODate(new Date())) return
     if (!dayId || rawSession?.status==='in_progress' || starting.current || !readyStrength) return
     starting.current = true
     setStartingSession(true)

@@ -9,7 +9,8 @@ import HistoryTab from './screens/History'
 import SettingsTab from './screens/Settings'
 import Progress from './screens/Progress'
 import ExerciseLibrary from './screens/ExerciseLibrary'
-import { RestBar, RestProvider } from './rest'
+import { RestBar, RestProvider, useRest } from './rest'
+import { useMidnightClose } from './lib/midnightClose'
 import UpdateBanner from './UpdateBanner'
 import PasswordRecovery from './screens/PasswordRecovery'
 
@@ -31,6 +32,13 @@ function TabIcon({ name }: { name: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 }
 
+function MidnightStatus({closed,retry}:{closed:boolean;retry:boolean}) {
+  const {clear} = useRest()
+  useEffect(()=>{if(closed)clear()},[closed,clear])
+  return retry ? <p className="muted" role="status">No se pudo sincronizar el cierre de medianoche. Se volverá a intentar.</p>
+    : closed ? <p className="muted" role="status">Sesión cerrada a medianoche. Lo registrado sigue en el día en que empezaste.</p> : null
+}
+
 export default function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined)
   const [recovering, setRecovering] = useState(false)
@@ -46,6 +54,8 @@ export default function App() {
     })
     return () => data.subscription.unsubscribe()
   }, [])
+
+  const midnight=useMidnightClose(recovering ? null : auth?.user.id ?? null)
 
   if (auth === undefined) return <div className="center"><p>Cargando…</p></div>
   if (!auth) return (
@@ -70,7 +80,8 @@ export default function App() {
           {tab === 'today' ? <div className="notification-slot" ref={setNotificationTarget} />
             : <span className="online-chip"><i /> DATOS AL DÍA</span>}
         </header>
-        {tab === 'today' && <Today notificationTarget={notificationTarget} />}
+        {midnight && <MidnightStatus closed={midnight.closed} retry={midnight.retry} />}
+        {tab === 'today' && (midnight ? <Today key={midnight.date} notificationTarget={notificationTarget} /> : <p role="status">Comprobando la sesión activa…</p>)}
         {tab === 'evolution' && <>
           <div className="subtabs" aria-label="Vistas de evolución">
             <button className={evolutionView === 'progress' ? 'active' : ''} onClick={() => setEvolutionView('progress')}>Progreso</button>
