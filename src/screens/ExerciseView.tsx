@@ -1,6 +1,6 @@
 import { sideChangeSeconds } from '../lib/unilateral'
 import { supersetTurn } from '../lib/supersets'
-import type { StrengthApproach } from '../lib/strengthApproach'
+import { approachLoads, type StrengthApproach } from '../lib/strengthApproach'
 import { useEffect, useRef, useState } from 'react'
 import { useRest } from '../rest'
 import { CURL37_EXERCISE, CURL37_REPS, curl37Eligible, curl37Pause } from '../lib/curl37'
@@ -15,7 +15,7 @@ import { getAnimatedGuide } from '../data/animatedGuides'
 import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
-import { previousSetSummary } from '../lib/exerciseRecord'
+import { previousWorkoutHeadline } from '../lib/exerciseRecord'
 import EquipmentSettings from './EquipmentSettings'
 import { knownVariantCandidates } from '../lib/fullRotation'
 import type { Exercise, PastSession, SetRow } from '../types'
@@ -150,6 +150,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [needRir, setNeedRir] = useState<string | null>(null)
   const setsRef = useRef<SetRow[] | null>(null)
   const [pending, setPending] = useState(0)
+  const [showApproach, setShowApproach] = useState(true)
   const [showGuide, setShowGuide] = useState(false)
   const [action, setAction] = useState<'change'|'discomfort-change'|null>(null)
   useEffect(() => {
@@ -447,17 +448,14 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     for (const row of sets) if (!row.done) patch(row.id,{load_kg:ref.kg},true)
   }
 
-  function useSuggestion() {
-    if (!sugg || !sets) return
-    setLoadDrafts({})
-    sets.forEach((r, i) => {
-      const t = sugg.targets[Math.min(i, sugg.targets.length - 1)]
-      if (!r.done) patch(r.id, { reps: t.reps, load_kg: t.load_kg }, true)
-    })
-  }
   const last = past[0]
   const suggestedWeight = sugg?.targets[0]?.load_kg
   const formatWeight = (kg: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(kg) + ' ' + LOAD_LABEL[exercise.load_type]
+  const firstWork = sets?.find(row => !row.is_warmup)
+  const warmupReference = flag || last?.uncomfortable || discomfortReason ? null
+    : firstWork?.load_kg ?? (sugg?.kind === 'new' && firstWork && !firstWork.done && loadDrafts[firstWork.id] === undefined ? ref?.kg ?? null : null)
+  const warmupReps = approach?.reps ?? (warmup >= 2 ? [8, 5] : warmup === 1 ? [6] : [])
+  const warmupLoads = approachLoads(warmupReference, exercise, warmupReps.length)
   async function doReplace(id:string|null,discomfort:boolean){
     if (!setsRef.current || changing || pending || activating || (curl37Active && !discomfort)) return
     setChanging(true);setChangeError('')
@@ -524,47 +522,39 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
             {changeError&&<p className="err" role="alert">{changeError}</p>}
         </section>
       </div>}
-      <section className="card exercise-context-card history-context">
-        <span className="context-tag">TU REGISTRO ANTERIOR</span>
-        <h3>Última vez{exercise.name===CURL37_EXERCISE?' · series normales':''}</h3>
-        {last ? (
-          <>
-            <p className="muted">{fmtDate(last.date)}</p>
-            <p className="exercise-summary">{previousSetSummary(last.sets, formatWeight, timed)}</p>
-            {last.note && <p className="note">“{last.note}”</p>}
-          </>
-        ) : (
-          <p className="muted">Primera vez con este ejercicio.</p>
-        )}
-      </section>
+      <details className="card exercise-context-card history-context workout-fold">
+        <summary>
+          <span><strong>Última vez{exercise.name===CURL37_EXERCISE?' · series normales':''}</strong>
+          <small>{last ? fmtDate(last.date) + ' · ' + previousWorkoutHeadline(last.sets, formatWeight, timed) : 'Primera vez con este ejercicio'}</small></span>
+          <span className="workout-fold-icon" aria-hidden="true">⌄</span>
+        </summary>
+        {last && <div className="workout-fold-content">
+          <ol className="workout-detail-list">
+            {last.sets.map((row, i) => <li key={i}>
+              <span>Serie {row.set_number ?? i + 1}</span>
+              <strong>{[row.load_kg != null && !timed ? formatWeight(row.load_kg) : null,
+                row.reps != null ? row.reps + (timed ? ' s' : ' reps') : null,
+                row.rir != null && !timed ? 'RIR ' + (row.rir >= 3 ? '3+' : row.rir) : null].filter(Boolean).join(' · ') || 'Sin datos'}</strong>
+            </li>)}
+          </ol>
+          {last.note && <p className="note">“{last.note}”</p>}
+        </div>}
+      </details>
 
-      {approach && !isometricCore(exercise.name) && (
-        <section className="card warmup-context" aria-label="Aproximación">
-          <div className="warmup-heading"><span aria-hidden="true">↗</span><div><span className="context-tag">FUERZA</span><h3>Aproximación</h3></div></div>
-          <p>1. {approach.reps[0]} repeticiones ligeras, lejos del fallo.</p>
-          {approach.reps.length === 2 && <p>Descansa <strong>{approach.betweenSeconds / 60} min</strong>. Luego haz {approach.reps[1]} repeticiones con algo más de carga, sin fatigarte.</p>}
-          <p>Descansa <strong>{approach.beforeWorkSeconds / 60} min</strong> antes de la primera serie de trabajo.</p>
-          <small className="muted">Estas repeticiones no cuentan como series de trabajo.</small>
-        </section>
-      )}
-
-      {!approach && warmup > 0 && !isometricCore(exercise.name) && (
-        <section className="card warmup-context">
-          <div className="warmup-heading"><span aria-hidden="true">↗</span><div><span className="context-tag">PREPARA EL MOVIMIENTO</span><h3>Aproximación</h3></div></div>
-          <p className="warmup-lead">{warmup} serie{warmup === 1 ? '' : 's'} ligera{warmup === 1 ? '' : 's'} antes del trabajo efectivo.</p>
-          <details>
-            <summary>Ver propuesta de cargas</summary>
-            <p>
-            {(() => {
-              const w = sugg?.targets?.[0]?.load_kg
-              const inc = exercise.min_increment_kg || 2.5
-              const r = (f: number) => (w ? String(Math.max(inc, Math.round((w * f) / inc) * inc)) : null)
-              const parts = warmup >= 2 ? [['8', r(0.5)], ['5', r(0.75)]] : [['6', r(0.6)]]
-              return 'Antes de la serie 1: ' + parts.map(([reps, kg]) => '1 × ' + reps + (kg ? ' con ' + kg + ' kg' : ' ligera')).join(' y ') + ', lejos del fallo. No se registran.'
-            })()}
-            </p>
-          </details>
-        </section>
+      {warmupReps.length > 0 && !timed && (
+        <details className="card warmup-context workout-fold" open={showApproach} onToggle={e => setShowApproach(e.currentTarget.open)}>
+          <summary><span><strong>Aproximaciones</strong><small>{warmupReps.length} {warmupReps.length === 1 ? 'serie ligera' : 'series ligeras'}{warmupReference != null ? ' · referencia: ' + formatWeight(warmupReference) : ''}</small></span><span className="workout-fold-icon" aria-hidden="true">⌄</span></summary>
+          <div className="workout-fold-content">
+            <ol className="workout-detail-list">
+              {warmupReps.map((reps, i) => <li key={i}>
+                <span>Serie {i + 1}</span>
+                <strong>{reps} reps · {warmupLoads[i] != null ? formatWeight(warmupLoads[i]) : exercise.load_type === 'bodyweight' ? 'peso corporal' : warmupReference && exercise.load_type === 'plates_per_side_plus_bar' ? 'barra sin discos, si es ligera' : warmupReference != null && exercise.load_type === 'assistance' ? 'más ayuda que en la serie de trabajo' : 'carga ligera, lejos del fallo'}</strong>
+              </li>)}
+            </ol>
+            {approach && <p className="muted">{warmupReps.length > 1 ? 'Descansa ' + approach.betweenSeconds / 60 + ' min entre aproximaciones y ' : 'Descansa '}{approach.beforeWorkSeconds / 60} min antes de empezar las series de trabajo.</p>}
+            <small className="muted">Son orientativas y no se guardan como series de trabajo.</small>
+          </div>
+        </details>
       )}
 
       {sugg && !curl37Active && !isometricCore(exercise.name) && (
@@ -582,7 +572,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {sugg.kind !== 'new' && (
             <div className="target-chips" aria-label="Series objetivo">{sugg.targets.map((t, i) => <span className="target-chip" key={i}><small>S{i + 1}</small><strong>{t.reps} <small>reps</small></strong><b>{t.load_kg ?? '–'} <small>kg</small></b></span>)}</div>
           )}
-          {sugg.kind !== 'new' && !flag && !last?.uncomfortable && <button type="button" className="goal-apply" disabled={!sets?.some(r=>!r.done)} onClick={useSuggestion}>Aplicar</button>}
+          {sugg.kind === 'raise' && !flag && !last?.uncomfortable && <p className="muted">Si decides subir, ajusta la carga directamente en Registro.</p>}
 
           {sugg.kind === 'new' && ref && !flag && <>
             <div className="workout-reference">

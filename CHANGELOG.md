@@ -1,3 +1,9 @@
+## 3.91 · Registro más fácil de leer
+
+- «Última vez» resumido con detalle desplegable; las aproximaciones se pueden contraer.
+- Cargas de aproximación orientativas a partir de la primera serie de trabajo.
+- Se elimina «Aplicar» sin cambiar las series ya registradas ni las cargas editadas.
+
 ## 3.90 · Técnica completa y cardio ajustable
 
 - «Cómo hacerlo» muestra la preparación, todos los pasos y los errores, igual que en la biblioteca.

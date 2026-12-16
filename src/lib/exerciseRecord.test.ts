@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { equipmentKey, previousSetSummary } from './exerciseRecord'
+import { equipmentKey, previousSetSummary, previousWorkoutHeadline } from './exerciseRecord'
 const kg = (n: number) => n + ' kg por mano'
 const set = (reps: number, rir: number | null, load_kg = 20) => ({set_number:1,reps,rir,load_kg})
 it('combines uniform sets, retaining RIR zero instead of treating it as missing',()=>{
@@ -18,4 +18,10 @@ it('stores setup per exercise outside the workout record',()=>{
 it('does not renumber a skipped series or show stray units for empty timed history',()=>{
   expect(previousSetSummary([set(11,0),{...set(9,null,22.5),set_number:3}],kg)).toContain('S3:')
   expect(previousSetSummary([],kg,true)).toBe('')
+})
+
+it('shows a legible history headline without RIR or individual labels', () => {
+  expect(previousWorkoutHeadline([set(12,0),set(10,1),set(12,2)],kg)).toBe('3 series de 10 a 12 reps con 20 kg por mano')
+  expect(previousWorkoutHeadline([set(11,0),set(9,null,22.5)],kg)).toBe('2 series de 9 a 11 reps · cargas en detalle')
+  expect(previousWorkoutHeadline([set(45,null)],kg,true)).toBe('1 serie de 45 s')
 })

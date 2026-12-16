@@ -965,3 +965,12 @@ label { color: #a4b1ad; }
 
 .comparison-insight { display:grid; gap:5px; margin-top:10px; overflow-wrap:anywhere; }
 .comparison-insight small { color:var(--muted); }
+
+.workout-fold > summary { display:flex; justify-content:space-between; align-items:center; gap:.7rem; min-height:44px; cursor:pointer; list-style:none; }
+.workout-fold > summary::-webkit-details-marker { display:none; }
+.workout-fold > summary small { display:block; line-height:1.35; margin-top:.16rem; color:var(--muted); }
+.workout-fold-icon { flex:none; font-size:1.35rem; transform:rotate(-90deg); }
+.workout-fold[open] .workout-fold-icon { transform:none; }
+.workout-fold-content { margin-top:.65rem; }
+.workout-detail-list { list-style:none; margin:0 0 .45rem; padding:0; }
+.workout-detail-list li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.25rem .75rem; padding:.32rem 0; font-size:.9rem; }
