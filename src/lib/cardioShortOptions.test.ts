@@ -7,7 +7,7 @@ import { DEFAULT_CONFIG, guidedSegments, totalSeconds, type Level, type Phase } 
 describe('cardio from 10, 15 and 20 minutes', () => {
   it('chooses a fitting option without discarding the normal default', () => {
     const choices = PERSONAL_DURATION_OPTIONS.map(minutes => ({value:minutes, minutes}))
-    expect([null, 29, 19, 10].map(limit => preferredCardioOption(choices, 30, limit))).toEqual([30,20,15,10])
+    expect([null, 29, 19, 10].map(limit => preferredCardioOption(choices, 30, limit))).toEqual([30,25,15,10])
     expect(guidedMinutes(null, 25, 16)).toBe(16)
   })
 
@@ -35,7 +35,7 @@ describe('cardio from 10, 15 and 20 minutes', () => {
         if (reduced) expect(Math.max(...segments.map(s => s.incline))).toBeLessThanOrEqual(2)
       }
     }
-    expect(personalProtocolFor(10).map(s => s.sec)).toEqual([120,120,240,60,60])
+    expect(personalProtocolFor(10).map(s => s.sec)).toEqual([120,120,120,60,60,60,60])
   })
 
   it('uses a distinct identity for brief intervals and preserves the full 4×4', () => {

@@ -9,7 +9,10 @@ export interface Guide {
   query?: string
 }
 
+import additionalGuides from './supplementalGuides.json'
+
 export const GUIDES: Record<string, Guide> = {
+  ...additionalGuides,
   ...Object.fromEntries(apexForearm.map(ex => [ex.name, ex.guide])),
   "Press inclinado con mancuernas agarre neutro": {
     setup: "Inclina el banco moderadamente y apoya cabeza, espalda y glúteos. Sujeta las mancuernas con las palmas enfrentadas, a ambos lados del pecho.",
@@ -228,7 +231,7 @@ export const GUIDES: Record<string, Guide> = {
     errors: ['Rotar los hombros', 'Flexionar los codos', 'Mover la cabeza hacia delante'],
   },
   'Curl martillo': {
-    setup: 'De pie (sentado costaría ~5-10 % menos peso). Ambos brazos a la vez, mancuernas con agarre neutro (palmas enfrentadas). Codos pegados al cuerpo.',
+    setup: 'De pie con los pies firmes y las rodillas suaves. Sostén una mancuerna en cada mano con las palmas enfrentadas. Empieza con los codos junto al cuerpo y mueve ambos brazos a la vez.',
     steps: ['Sube las mancuernas sin mover los codos.', 'Aprieta arriba.', 'Baja en 2 s hasta extender.'],
     errors: ['Balancear el tronco', 'Adelantar los codos', 'Bajar de golpe'],
   },
@@ -387,13 +390,13 @@ export const GUIDES: Record<string, Guide> = {
     query: "extensión tríceps cuerda polea técnica",
   },
   'Extensión tríceps sobre la cabeza con cuerda': {
-    setup: "De espaldas a la polea (altura media/baja), cuerda detrás de la cabeza, codos apuntando al frente.",
+    setup: "Coloca la polea en posición alta, aproximadamente a la altura de la cabeza y engancha la cuerda. Sujeta sus extremos con agarre neutro, da un paso hacia delante y ponte de espaldas al cable con un pie adelantado. Mantén las manos detrás de la cabeza, los codos flexionados apuntando hacia delante y el abdomen firme.",
     steps: ["Extiende los brazos hacia delante y arriba.","Aprieta el tríceps estirado.","Vuelve hasta notar el estiramiento sin mover los codos."],
     errors: ["Abrir los codos","Arquear la zona lumbar","Rebotar abajo"],
     query: "extensión tríceps sobre la cabeza polea cuerda",
   },
   'Press cerrado Smith': {
-    setup: "Banco plano bajo la barra, manos algo más juntas que los hombros, pies firmes.",
+    setup: "Centra un banco plano bajo la barra guiada y coloca los topes de seguridad para que puedas salir si no terminas la repetición. Ajusta tu posición para que la barra baje a la parte baja del pecho. Agarra la barra aproximadamente al ancho de hombros, con las muñecas rectas, los pies firmes y los glúteos en el banco.",
     steps: ["Baja la barra al pecho bajo, codos cerca del cuerpo.","Empuja hasta casi extender.","Baja en 2 s."],
     errors: ["Manos demasiado juntas (muñecas)","Rebotar en el pecho","Levantar los glúteos"],
     query: "press cerrado Smith tríceps técnica",
@@ -441,13 +444,13 @@ export const GUIDES: Record<string, Guide> = {
     query: "abductor máquina técnica",
   },
   'Aperturas en polea': {
-    setup: "Poleas a la altura de los hombros, un paso adelante, ligera flexión de codos.",
-    steps: ["Junta las manos delante del pecho en arco.","Aprieta el pecho 1 s.","Vuelve hasta notar el estiramiento sin pasar de los hombros."],
-    errors: ["Convertirlo en un press","Bajar demasiado los codos atrás","Impulso del cuerpo"],
-    query: "aperturas en polea técnica",
+    setup: "Usa dos poleas en posición media: coloca ambas a la altura de tus hombros (no arriba ni abajo). Pon un asa individual en cada cable y la misma carga ligera en ambos lados. Ponte en el centro con la espalda hacia las torres, una mano en cada asa y las palmas enfrentadas al empezar a cerrar. Da un paso corto hacia delante, con un pie adelantado, las rodillas suaves y los codos ligeramente doblados.",
+    steps: ["Parte con los brazos abiertos a los lados, sin llevar los codos por detrás del tronco. Mantén los hombros abajo y las muñecas rectas.", "Suelta el aire y junta las manos en arco delante del esternón, como si abrazaras algo. Mantén casi el mismo ángulo de los codos; no empujes las asas.", "Haz una pausa breve y vuelve en dos o tres segundos. Detén la apertura donde notes un estiramiento cómodo en el pecho, no un pinchazo en el hombro."],
+    errors: ["Poner las dos poleas a alturas distintas o usar cargas distintas", "Convertir la apertura en un press doblando y estirando mucho los codos", "Encoger los hombros, arquear la espalda o abrir de más para mover más peso"],
+    query: "aperturas en polea a la altura de los hombros técnica",
   },
   'Pec deck (aperturas)': {
-    setup: "Espalda pegada al respaldo, codos o antebrazos en las almohadillas a la altura del pecho.",
+    setup: "Ajusta el asiento hasta que las asas o almohadillas queden a la altura del pecho y los codos a la altura de los hombros o un poco más abajo. Apoya espalda y pies. Usa las asas como en el vídeo o apoya los antebrazos si tu versión tiene almohadillas. Ajusta el tope inicial hacia delante si al abrir te lleva los brazos por detrás del torso.",
     steps: ["Junta los brazos delante del pecho.","Aprieta 1 s.","Vuelve controlado sin pasar del estiramiento cómodo."],
     errors: ["Encoger los hombros","Rango muy largo atrás","Rebotar"],
     query: "pec deck aperturas técnica",
@@ -465,14 +468,14 @@ export const GUIDES: Record<string, Guide> = {
     query: "elevación lateral mancuernas técnica",
   },
   'Elevación lateral máquina': {
-    setup: "Asiento a la altura que ponga los codos en el eje, almohadillas en la cara externa de los brazos.",
-    steps: ["Abre los brazos hasta los hombros.","Aprieta 1 s.","Vuelve en 2 s."],
+    setup: "Ajusta el asiento hasta que el eje de los brazos de la máquina quede a la altura de tus hombros. Apoya los pies y coloca las almohadillas contra la parte exterior de los brazos, justo por encima de los codos. Mantén los codos un poco flexionados y empieza con poco peso.",
+    steps: ["Eleva los brazos de lado guiando con los codos y sin subir los hombros hacia las orejas. Llega aproximadamente a la altura de los hombros, o antes si no es cómodo.","Aprieta 1 s.","Vuelve en 2 s."],
     errors: ["Encoger el trapecio","Usar impulso","Rango corto"],
     query: "elevación lateral máquina técnica",
   },
   'Press de hombros máquina': {
-    setup: "Ajusta el asiento para que las asas queden a la altura de los hombros. Espalda apoyada, pies firmes en el suelo.",
-    steps: ["Empuja hacia arriba sin bloquear los codos.","Baja en 2 s hasta que las asas queden a la altura de las orejas.","Mantén las costillas abajo y el cuello relajado."],
+    setup: "Ajusta el asiento para que las asas empiecen a la altura de los hombros o ligeramente por encima. Mantén la espalda apoyada y los pies firmes. Usa agarre neutro (palmas enfrentadas) si la máquina lo permite y no te molesta; mantén las muñecas alineadas con los antebrazos.",
+    steps: ["Empuja hacia arriba sin bloquear los codos.","Baja en dos segundos hasta la altura inicial o hasta donde controles el hombro sin molestias.","Mantén las costillas abajo y el cuello relajado."],
     errors: ["Arquear la zona lumbar","Encoger los hombros hacia las orejas","Rebotar abajo"],
     query: "Matrix prensa de hombros máquina técnica",
   },

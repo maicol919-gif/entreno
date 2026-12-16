@@ -176,7 +176,9 @@
   },
   {
     "guideName": "Crunch abdominal máquina",
-    "aliases": ["Crunch abdominal en máquina"],
+    "aliases": [
+      "Crunch abdominal en máquina"
+    ],
     "video": "crunch-abdominal-maquina-v4.mp4",
     "poster": "crunch-abdominal-maquina-v4.webp",
     "description": "Con los pies y la pelvis apoyados, el torso se redondea. Las manos acompañan el arco de las asas y los antebrazos siguen en las almohadillas.",
@@ -216,7 +218,9 @@
   },
   {
     "guideName": "Plancha frontal",
-    "aliases": [],
+    "aliases": [
+      "Plancha"
+    ],
     "video": "plancha-frontal-estable-v2.mp4",
     "poster": "plancha-frontal-estable-v2.webp",
     "description": "Plancha frontal isométrica: los antebrazos y las puntas de los pies siguen apoyados durante todo el bucle, con respiración suave.",
@@ -601,7 +605,9 @@
   },
   {
     "guideName": "Crunch en polea con cuerda",
-    "aliases": [],
+    "aliases": [
+      "Crunch en polea"
+    ],
     "video": "crunch-polea-cuerda-v2.mp4",
     "poster": "crunch-polea-cuerda-v2.webp",
     "description": "Crunch arrodillado de frente a una polea alta, con la cuerda en ambas manos.",
@@ -735,6 +741,272 @@
     "video": "abdominales-bicicleta-v2.mp4",
     "poster": "abdominales-bicicleta-v2.webp",
     "description": "Bicicleta abdominal alterna: una pierna se estira mientras la rodilla contraria se acerca y rota el tronco.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Aperturas en polea",
+    "aliases": [],
+    "video": "aperturas-polea-hombros-v1.mp4",
+    "poster": "aperturas-polea-hombros-v1.webp",
+    "description": "Demostración 3D: aperturas en polea a la altura de los hombros",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Pec deck (aperturas)",
+    "aliases": [],
+    "video": "pec-deck-v1.mp4",
+    "poster": "pec-deck-v1.webp",
+    "description": "Sentado con la espalda apoyada: junta las asas delante del pecho, con los codos ligeramente flexionados, y vuelve con control.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Elevación lateral máquina",
+    "aliases": [],
+    "video": "lateral-raise-machine-v1.mp4",
+    "poster": "lateral-raise-machine-v1.webp",
+    "description": "Eleva los codos contra las almohadillas laterales hasta acercarte a la altura de los hombros, sin encogerlos.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Extensión tríceps sobre la cabeza con cuerda",
+    "aliases": [],
+    "video": "triceps-overhead-rope-v1.mp4",
+    "poster": "triceps-overhead-rope-v1.webp",
+    "description": "De espaldas a la polea, mantén los codos arriba y extiende los antebrazos con la cuerda sobre la cabeza.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Press de hombros máquina",
+    "aliases": [],
+    "video": "shoulder-press-machine-v1.mp4",
+    "poster": "shoulder-press-machine-v1.webp",
+    "description": "Con la espalda apoyada, empuja ambas asas hacia arriba y vuelve a la altura de los hombros con control.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Pec deck inverso",
+    "aliases": [],
+    "video": "reverse-pec-deck-v1.mp4",
+    "poster": "reverse-pec-deck-v1.webp",
+    "description": "Con el pecho apoyado, abre las asas hacia los lados con una ligera flexión de codo y vuelve despacio.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Face pull polea",
+    "aliases": [],
+    "video": "face-pull-cable-v1.mp4",
+    "poster": "face-pull-cable-v1.webp",
+    "description": "Lleva la cuerda hacia la cara y separa los extremos, sin echar el torso atrás.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Remo Hammer máquina",
+    "aliases": [],
+    "video": "hammer-machine-row-v1.mp4",
+    "poster": "hammer-machine-row-v1.webp",
+    "description": "Con el pecho apoyado, lleva las asas hacia las costillas y deja volver los brazos con control.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Press cerrado Smith",
+    "aliases": [],
+    "video": "smith-press-cerrado-3d-v1.mp4",
+    "poster": "smith-press-cerrado-3d-v1.webp",
+    "description": "En banco plano, las manos mantienen un agarre cerrado mientras la barra baja en las guías hacia el pecho. Los pies y los hombros permanecen apoyados.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Coloca el banco de forma que la barra no baje sobre el cuello. Usa los topes de seguridad."
+  },
+  {
+    "guideName": "Gemelo en Smith",
+    "aliases": [],
+    "video": "smith-gemelo-3d-v1.mp4",
+    "poster": "smith-gemelo-3d-v1.webp",
+    "description": "Los talones suben y bajan sin mover el antepié del apoyo. Las rodillas quedan ligeramente flexionadas, sin usar una sentadilla para mover la carga.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "La guía usa una plataforma baja y firme. Si no tienes una estable, empieza desde el suelo."
+  },
+  {
+    "guideName": "Zancada Smith",
+    "aliases": [],
+    "video": "smith-zancada-3d-v1.mp4",
+    "poster": "smith-zancada-3d-v1.webp",
+    "description": "Con un pie delante y el otro detrás, flexiona ambas rodillas para bajar y vuelve empujando con el pie delantero. Los pies no cambian de sitio.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "La barra se apoya en la parte alta de la espalda, no en el cuello."
+  },
+  {
+    "guideName": "Encogimiento Smith",
+    "aliases": [],
+    "video": "smith-encogimiento-3d-v1.mp4",
+    "poster": "smith-encogimiento-3d-v1.webp",
+    "description": "Eleva los hombros sin girarlos, mantén los codos extendidos y baja con control. La barra se desliza en vertical delante de los muslos.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Peso muerto rumano Smith",
+    "aliases": [],
+    "video": "smith-peso-muerto-rumano-3d-v1.mp4",
+    "poster": "smith-peso-muerto-rumano-3d-v1.webp",
+    "description": "Lleva la cadera atrás manteniendo una ligera flexión de rodilla. Deja la barra cerca de las piernas y vuelve extendiendo la cadera.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "No hace falta que la barra toque el suelo."
+  },
+  {
+    "guideName": "Remo inclinado Smith",
+    "aliases": [],
+    "video": "smith-remo-inclinado-3d-v1.mp4",
+    "poster": "smith-remo-inclinado-3d-v1.webp",
+    "description": "Mantén la inclinación del torso y lleva los codos atrás para acercar la barra al abdomen. Baja sin cambiar la postura ni dar un tirón.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Curl de muñeca neutro con mancuernas",
+    "aliases": [],
+    "video": "apex-muneca-neutro-v1.mp4",
+    "poster": "apex-muneca-neutro-v1.webp",
+    "description": "Antebrazos apoyados y muñecas fuera del banco; los pulgares apuntan arriba sin girar las palmas.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Curl inverso con barra Z",
+    "aliases": [],
+    "video": "apex-curl-inverso-z-v1.mp4",
+    "poster": "apex-curl-inverso-z-v1.webp",
+    "description": "De pie, con ambas palmas hacia abajo; la barra Z sube al flexionar los codos, sin doblar las muñecas.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Extensión de muñeca con barra Z",
+    "aliases": [],
+    "video": "apex-muneca-extension-z-v1.mp4",
+    "poster": "apex-muneca-extension-z-v1.webp",
+    "description": "Con los antebrazos apoyados y palmas hacia abajo, suben los nudillos sin levantar los codos.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Flexión de muñeca con barra Z",
+    "aliases": [],
+    "video": "apex-muneca-flexion-z-v1.mp4",
+    "poster": "apex-muneca-flexion-z-v1.webp",
+    "description": "Con los antebrazos apoyados y palmas hacia arriba, la barra Z sube al flexionar las muñecas.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Rotación de antebrazo con mancuerna a una mano",
+    "aliases": [],
+    "video": "apex-antebrazo-rotacion-v1.mp4",
+    "poster": "apex-antebrazo-rotacion-v1.webp",
+    "description": "Un antebrazo descansa en el banco; la palma gira hacia arriba y hacia abajo con la muñeca recta.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Remo con mancuerna",
+    "aliases": [],
+    "video": "remo-mancuerna-apoyo-muslo-v1.mp4",
+    "poster": "remo-mancuerna-apoyo-muslo-v1.webp",
+    "description": "Sin banco: adelanta un pie, inclínate desde la cadera y apoya la mano libre en el muslo delantero. Lleva la mancuerna hacia la cadera sin girar el tronco y baja con control.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Apoyo de la mano libre en el propio muslo; no es el remo con apoyo en banco."
+  },
+  {
+    "guideName": "Elevación de piernas tumbado",
+    "aliases": [],
+    "video": "elevacion-piernas-tumbado-3d-v1.mp4",
+    "poster": "elevacion-piernas-tumbado-3d-v1.webp",
+    "description": "Eleva ambas piernas sin despegar la espalda baja; bájalas solo hasta donde mantengas el control.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Puente de glúteos",
+    "aliases": [],
+    "video": "puente-gluteos-3d-v1.mp4",
+    "poster": "puente-gluteos-3d-v1.webp",
+    "description": "Con los talones apoyados, eleva la pelvis sin arquear la parte baja de la espalda.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Cinta a ritmo cómodo",
+    "aliases": [],
+    "video": "cinta-ritmo-comodo-3d-v1.mp4",
+    "poster": "cinta-ritmo-comodo-3d-v1.webp",
+    "description": "Camina con una zancada natural, sin colgarte del pasamanos.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Marcha rápida en el sitio",
+    "aliases": [],
+    "video": "marcha-rapida-sitio-3d-v1.mp4",
+    "poster": "marcha-rapida-sitio-3d-v1.webp",
+    "description": "Alterna izquierda y derecha sin desplazarte ni saltar.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Sentadilla al aire",
+    "aliases": [],
+    "video": "sentadilla-aire-3d-v1.mp4",
+    "poster": "sentadilla-aire-3d-v1.webp",
+    "description": "Baja flexionando cadera y rodillas, mantén todo el pie apoyado y vuelve a subir con control.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Flexiones inclinadas",
+    "aliases": [],
+    "video": "flexiones-inclinadas-3d-v1.mp4",
+    "poster": "flexiones-inclinadas-3d-v1.webp",
+    "description": "Coloca las manos sobre un apoyo firme. Flexiona los codos sin dejar caer la cadera.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Paseo del granjero",
+    "aliases": [],
+    "video": "paseo-granjero-3d-v1.mp4",
+    "poster": "paseo-granjero-3d-v1.webp",
+    "description": "Camina con una mancuerna en cada mano, con pasos controlados y sin inclinarte.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Dominadas controladas",
+    "aliases": [],
+    "video": "dominadas-controladas-3d-v1.mp4",
+    "poster": "dominadas-controladas-3d-v1.webp",
+    "description": "Sube el pecho hacia la barra sin impulso; baja con control.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Sentadilla goblet sin banco",
+    "aliases": [],
+    "video": "sentadilla-goblet-sin-banco-3d-v1.mp4",
+    "poster": "sentadilla-goblet-sin-banco-3d-v1.webp",
+    "description": "Demostración 3D: sentadilla con una mancuerna vertical al pecho, sin banco.",
     "width": 512,
     "height": 512
   }

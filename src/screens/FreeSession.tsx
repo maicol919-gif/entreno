@@ -2,8 +2,34 @@ import { useEffect, useRef, useState } from 'react'
 import { useData } from '../store'
 import { supabase } from '../lib/supabase'
 import { calendarVariant } from '../lib/workoutFlow'
-import { freePosition, generateFree, GEAR, STYLE, type FreeGear, type FreeStyle } from '../lib/freeWorkout'
+import { freePosition, generateFree, GEAR, STYLE, type FreeGear, type FreeStep, type FreeStyle } from '../lib/freeWorkout'
 import type { SavedWorkout, Session } from '../types'
+import { getAnimatedGuide } from '../data/animatedGuides'
+import { GUIDES } from '../data/guides'
+import GuideAnimation from './GuideAnimation'
+import GuideInstructions from './GuideInstructions'
+
+// Free names are not catalog IDs. Only explicitly checked presets may open a
+// guide; a similar name does not establish that equipment or technique match.
+const guidedPresets = new Set(["Plancha frontal", "Remo con mancuerna", "Puente de glúteos", "Cinta a ritmo cómodo", "Marcha rápida en el sitio", "Sentadilla al aire", "Flexiones inclinadas", "Paseo del granjero", "Dominadas controladas"])
+
+export function freeStationGuide(step: Pick<FreeStep, 'name' | 'kind'>) {
+  if (step.kind !== 'work' || !guidedPresets.has(step.name)) return undefined
+  const written = GUIDES[step.name]
+  const animation = getAnimatedGuide(step.name)
+  return written || animation ? { written, animation } : undefined
+}
+
+function FreeStationGuide({step}: {step: Pick<FreeStep, 'name' | 'kind'>}) {
+  const guide = freeStationGuide(step)
+  if (!guide) return null
+  const clip = guide.animation && <GuideAnimation key={guide.animation.video} guide={guide.animation} />
+  return <details>
+    <summary>Cómo hacerlo: {step.name}</summary>
+    {guide.written ? <GuideInstructions guide={guide.written} details={clip} /> : clip}
+  </details>
+}
+
 
 export function StyleIcon({ style }: { style:FreeStyle }){
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={STYLE[style].icon}/></svg>
@@ -73,6 +99,7 @@ export default function FreeSession({ active, date, week, onBack, onStarted }: {
         <h3>{position?.step.name??'Confirmar sesión'}</h3>
         {position&&<strong className="free-countdown">{Math.floor(position.left/60)}:{String(position.left%60).padStart(2,'0')}</strong>}
         {position&&<p className="muted">Después: {steps[position.index+1]?.name??'Fin de la sesión'}</p>}
+        {position&&<FreeStationGuide key={position.index} step={position.step}/> }
         {error&&<p className="err" role="alert">{error}</p>}
         {position ? <><button className="primary" onClick={pause}>{clock.pause?'Reanudar':'Pausar'}</button><button className="link" disabled={busy} onClick={()=>void finish(false)}>Guardar como incompleta</button></> :
           <><button className="primary" disabled={busy} onClick={()=>void finish(true)}>Marcar completada</button><button className="link" disabled={busy} onClick={()=>void finish(false)}>Guardar como incompleta</button></>}
@@ -93,6 +120,7 @@ export default function FreeSession({ active, date, week, onBack, onStarted }: {
     </section>
     <section className="card"><h3>Plan generado · {minutes} min</h3>
       <p>{steps.length?[...new Set(steps.filter(x=>x.kind==='work').map(x=>x.name))].join(' · '):'Selecciona equipo compatible con este estilo.'}</p>
+      {[...new Map(steps.filter(step=>freeStationGuide(step)).map(step=>[step.name,step])).values()].map(step=><FreeStationGuide key={step.name} step={step}/>)}
     </section>
     {error&&<p className="err" role="alert">{error}</p>}
     <button className="primary" onClick={()=>void start()} disabled={!steps.length||busy}>{busy?'Iniciando…':'Empezar'}</button>

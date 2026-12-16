@@ -101,7 +101,8 @@ describe('bloques y cambios de una sesión',()=>{
     expect(sessionOptions(goblet,[bench,goblet,...others],[row(goblet)])[0]?.id).toBe(bench.id)
     expect(sessionOptions(bench,[bench,{...goblet,avoid_in_plans:true},...others],[row(bench)]).some(e=>e.id===goblet.id)).toBe(false)
     expect(GUIDES[goblet.name].setup).toContain('No necesitas banco')
-    expect(getAnimatedGuide(goblet.name)).toBeUndefined()
+    expect(getAnimatedGuide(goblet.name)?.video).toBe('sentadilla-goblet-sin-banco-3d-v1.mp4')
+    expect(getAnimatedGuide(goblet.name)).not.toBe(getAnimatedGuide(bench.name))
   })
   it('cambia solo hoy y conserva la serie que ya está registrada',()=>{
     const original=plan([row(machine),row(pallof)])

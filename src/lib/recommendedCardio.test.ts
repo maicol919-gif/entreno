@@ -1,36 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { personalProtocolFor, recommendedWalkMinutes } from './personalWalk'
+import { PERSONAL_DURATION_OPTIONS, personalProtocolFor, recommendedWalkMinutes } from './personalWalk'
 import { totalSeconds, capLevel, levelFor } from './treadmill'
-import { adaptWalk, walkingContext } from './treadmillContext'
+import { walkingContext } from './treadmillContext'
+import { cardioStartBudget } from './cardioRun'
 
 describe('recommended treadmill duration',()=>{
-  it('offers any whole minute from 10 to the recommendation, within remaining time',()=>{
-    expect(recommendedWalkMinutes(20, 18, 13)).toEqual({recommended:20,max:18,selected:13})
-    expect(recommendedWalkMinutes(20, 13.9, 17)).toEqual({recommended:20,max:13,selected:13})
-    expect(recommendedWalkMinutes(20, null, 25)).toEqual({recommended:20,max:20,selected:20})
-    expect(recommendedWalkMinutes(undefined, null, null)).toEqual({recommended:30,max:30,selected:30})
-    expect(recommendedWalkMinutes(8, 20, null)).toEqual({recommended:10,max:10,selected:10})
-    expect(recommendedWalkMinutes(20, 9.99, null).selected).toBe(null)
+  it('offers choices from 10 to 45 and retains choices beyond a recommendation or target',()=>{
+    expect(PERSONAL_DURATION_OPTIONS).toEqual([10,15,20,25,30,35,40,45])
+    expect(recommendedWalkMinutes(25, 18, 45)).toEqual({recommended:25,selected:45,suggestedRemaining:18})
+    expect(recommendedWalkMinutes(20, 0, null).selected).toBe(20)
+    expect(recommendedWalkMinutes(undefined, null, null).selected).toBe(30)
+    expect(cardioStartBudget(45*60,0,null,null).fits).toBe(true)
+    expect(cardioStartBudget(45*60,0,25*60_000,null).fits).toBe(false)
   })
-  it('keeps the progressive entry and cooldown at every exact duration',()=>{
-    for(let minutes=10;minutes<=45;minutes++){
+  it('keeps exact time, walking speeds and progressive stages across every duration and effort',()=>{
+    for(const minutes of PERSONAL_DURATION_OPTIONS){
       for(const feel of ['frescas','normales','cargadas'] as const) {
-        const ctx={feel,cap:'dura',optional:false,hold:false,match:'no',recentHard:false} as const
-        const level=capLevel(levelFor(feel),walkingContext(ctx).cap)
-        const segments=adaptWalk(personalProtocolFor(minutes),level,feel,false)
-        expect(totalSeconds(segments)).toBe(minutes*60)
-        expect(segments[0]?.kind).toBe('warm')
-        expect(segments.at(-1)?.kind).toBe('cool')
+        for(const level of ['suave','media','dura'] as const) {
+          const segments=personalProtocolFor(minutes,level,feel)
+          expect(totalSeconds(segments)).toBe(minutes*60)
+          expect(segments[0]?.kind).toBe('warm')
+          expect(segments.at(-1)?.kind).toBe('cool')
+          expect(Math.max(...segments.map(s=>s.speed))).toBeLessThanOrEqual(4)
+          expect(Math.max(...segments.map(s=>s.incline))).toBeLessThanOrEqual(12)
+          if (level!=='suave' && feel!=='cargadas') {
+            const sustained=segments.find(s=>s.label==='Caminata sostenida')!
+            const peak=segments.find(s=>s.label==='Pico de pendiente')!
+            expect(peak.incline).toBeGreaterThan(sustained.incline)
+          }
+        }
       }
     }
     expect(personalProtocolFor(9)).toEqual([])
   })
-  it('suggests Media after legs when fresh, and Baja with heaviness or a match',()=>{
+  it('suggests Media after legs when fresh, and Baja with heaviness, discomfort or match',()=>{
     const fresh={feel:'frescas',cap:'dura',optional:true,hold:false,match:'no',recentHard:false} as const
-    const heavy={...fresh,feel:'cargadas'} as const
-    const match={...fresh,match:'hoy'} as const
-    expect(capLevel(levelFor(fresh.feel),walkingContext(fresh).cap)).toBe('media')
-    expect(capLevel(levelFor(heavy.feel),walkingContext(heavy).cap)).toBe('suave')
-    expect(capLevel(levelFor(match.feel),walkingContext(match).cap)).toBe('suave')
+    const level=capLevel(levelFor(fresh.feel),walkingContext(fresh).cap)
+    expect(level).toBe('media')
+    expect(Math.max(...personalProtocolFor(45,level,'frescas').map(s=>s.incline))).toBe(8)
+    for(const ctx of [{...fresh,feel:'cargadas'},{...fresh,match:'hoy'},{...fresh,hold:true}] as const) {
+      expect(capLevel(levelFor(ctx.feel),walkingContext(ctx).cap)).toBe('suave')
+    }
   })
 })

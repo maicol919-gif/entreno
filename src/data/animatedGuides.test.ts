@@ -10,9 +10,10 @@ describe('guías animadas propias', () => {
     for (const name of ['Remo sentado polea agarre neutro', 'Remo sentado a dos manos en polea baja']) {
       expect(getAnimatedGuide(name)).toBe(row)
     }
-    for (const incompatible of ['Remo Hammer máquina']) {
-      expect(getAnimatedGuide(incompatible)).toBeUndefined()
-    }
+    expect(getAnimatedGuide('Remo Hammer máquina')?.video).toBe('hammer-machine-row-v1.mp4')
+    expect(getAnimatedGuide('Remo Hammer máquina')).not.toBe(row)
+    expect(getAnimatedGuide('Remo con mancuerna')).not.toBe(getAnimatedGuide('Remo a una mano con mancuerna'))
+    expect(getAnimatedGuide('Aperturas en polea')).not.toBe(getAnimatedGuide('Pec deck (aperturas)'))
     expect(getAnimatedGuide('Crunch abdominal máquina')?.video).toBe('crunch-abdominal-maquina-v4.mp4')
     expect(getAnimatedGuide('Crunch abdominal máquina')?.variantNote).toContain('agarres altos')
     expect(getAnimatedGuide('Crunch abdominal en máquina')).toBe(getAnimatedGuide('Crunch abdominal máquina'))

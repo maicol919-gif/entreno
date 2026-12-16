@@ -918,7 +918,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   }
 
   if (openCardio && session && cardio) {
-    return <Cardio plan={cardio} sessionId={session.id} sessionDate={session.date} legCtx={legCtx} week={visibleWeek} maxMinutes={remainingMs == null ? null : Math.floor(remainingMs / 60000)} plannedMinutes={plannedCardio} recordedMinutes={cardioMin} workoutDeadline={workoutDeadline} workoutStarted={Number.isFinite(startedAt) ? startedAt : null} onBack={() => setOpenCardio(false)} />
+    return <Cardio plan={cardio} sessionId={session.id} sessionDate={session.date} legCtx={legCtx} week={visibleWeek} maxMinutes={remainingMs == null ? null : Math.floor(remainingMs / 60000)} remainingPlannedMinutes={targetLeft} plannedMinutes={plannedCardio} recordedMinutes={cardioMin} workoutDeadline={workoutDeadline} workoutStarted={Number.isFinite(startedAt) ? startedAt : null} onBack={() => setOpenCardio(false)} />
   }
 
   if (loading) return <div className="screen"><p>Cargando…</p></div>

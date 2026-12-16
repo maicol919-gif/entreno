@@ -1,3 +1,10 @@
+## 3.90 · Técnica completa y cardio ajustable
+
+- «Cómo hacerlo» muestra la preparación, todos los pasos y los errores, igual que en la biblioteca.
+- Nueva animación 3D de aperturas con dos poleas a la altura de los hombros.
+
+- Cardio de 10 a 45 minutos en pasos de cinco: duración sugerida editable y vista previa de velocidad, inclinación y tiempo de cada tramo.
+
 ## 3.89 · Cardio recomendado y un solo bloque de core
 
 - La caminata recomendada ajusta carga y duración al contexto. Ajusta minuto a minuto desde 10 min; el 4×4 y otras opciones están en Cambiar.

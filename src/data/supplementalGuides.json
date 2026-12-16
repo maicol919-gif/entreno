@@ -1,0 +1,129 @@
+{
+  "Encogimiento Smith": {
+    "setup": "Coloca los topes y ajusta la barra del Smith a una altura que puedas alcanzar sin encorvarte. De pie, sujeta la barra delante del cuerpo, con las palmas hacia ti y los brazos largos.",
+    "steps": [
+      "Eleva los hombros hacia arriba sin doblar los codos ni mover la cabeza.",
+      "Haz una pausa breve y baja con control, sin perder la postura."
+    ],
+    "errors": [
+      "Hacer círculos con los hombros",
+      "Usar un impulso de las piernas o convertirlo en un remo"
+    ]
+  },
+  "Peso muerto rumano Smith": {
+    "setup": "Ajusta los topes y toma la barra a la altura de los muslos. Coloca los pies de modo que la trayectoria guiada permita que la barra pase cerca de las piernas.",
+    "steps": [
+      "Con las rodillas ligeramente flexionadas, lleva la cadera hacia atrás y deja que la barra baje cerca de las piernas.",
+      "Detén el descenso donde conserves el control. Empuja el suelo y vuelve a erguirte sin echar el torso hacia atrás."
+    ],
+    "errors": [
+      "Curvar la espalda para bajar más",
+      "Bajar como en una sentadilla",
+      "Arquearte al terminar"
+    ]
+  },
+  "Remo inclinado Smith": {
+    "setup": "Coloca los topes del Smith. Con los pies firmes y las rodillas ligeramente flexionadas, inclina el torso desde la cadera y toma la barra con ambas manos.",
+    "steps": [
+      "Mantén el ángulo del torso. Flexiona los codos y acerca la barra hacia el abdomen, sin dar un tirón.",
+      "Extiende los brazos con control y vuelve a la altura de partida antes de repetir."
+    ],
+    "errors": [
+      "Levantarte para impulsar el peso",
+      "Encoger los hombros o perder la postura de la espalda"
+    ]
+  },
+  "Cinta a ritmo cómodo": {
+    "setup": "Sube con la cinta detenida y asegúrate de poder alcanzar el botón de parada. Empieza con una velocidad baja e inclinación mínima.",
+    "steps": [
+      "Camina con un paso natural y a un ritmo que te permita conversar con normalidad.",
+      "Reduce la velocidad antes de terminar y espera a que la cinta se detenga para bajar."
+    ],
+    "errors": [
+      "Empezar con la cinta ya rápida",
+      "Seguir a una velocidad que cambie tu forma de caminar"
+    ]
+  },
+  "Dominadas controladas": {
+    "setup": "Usa una barra fija y un apoyo estable para alcanzar el agarre. Toma la barra con las palmas hacia delante en esta demostración.",
+    "steps": [
+      "Sin balancearte, lleva los codos hacia abajo y acerca el pecho a la barra hasta un rango cómodo.",
+      "Desciende despacio hasta la posición que puedas controlar."
+    ],
+    "errors": [
+      "Tomar impulso con las piernas",
+      "Estirar el cuello para pasar la barbilla",
+      "Dejarte caer"
+    ]
+  },
+  "Flexiones inclinadas": {
+    "setup": "Apoya las manos en un banco fijo o una barra inmovilizada. Da un paso atrás hasta alinear cabeza, cadera y talones.",
+    "steps": [
+      "Flexiona los codos y acerca el pecho al apoyo manteniendo el cuerpo alineado.",
+      "Empuja el apoyo para volver arriba sin hundir ni levantar la cadera."
+    ],
+    "errors": [
+      "Usar un apoyo que se deslice",
+      "Dejar caer la zona lumbar",
+      "Abrir los codos completamente hacia los lados"
+    ]
+  },
+  "Marcha rápida en el sitio": {
+    "setup": "Ponte de pie en una superficie firme con espacio para mover los brazos.",
+    "steps": [
+      "Alterna pasos rápidos sin avanzar, dejando que el brazo contrario acompañe cada paso.",
+      "Mantén el impacto suave y una altura de rodilla que puedas controlar."
+    ],
+    "errors": [
+      "Convertir la marcha en saltos",
+      "Forzar la altura de la rodilla"
+    ]
+  },
+  "Paseo del granjero": {
+    "setup": "Usa dos mancuernas de igual peso y despeja un trayecto corto. Coloca una mano en cada peso y levántalos flexionando caderas y rodillas.",
+    "steps": [
+      "Camina con pasos controlados, brazos largos y las mancuernas a los lados, sin elevar los hombros.",
+      "Frena antes de girar. Baja ambas mancuernas con control al terminar."
+    ],
+    "errors": [
+      "Balancear las mancuernas",
+      "Inclinar el tronco hacia un lado",
+      "Girar de golpe"
+    ]
+  },
+  "Puente de glúteos": {
+    "setup": "Túmbate boca arriba en el suelo, con rodillas flexionadas y ambos pies firmes. En esta variante no se usa banco ni carga.",
+    "steps": [
+      "Presiona el suelo y eleva la pelvis contrayendo los glúteos, sin arquear la espalda.",
+      "Mantén un instante y baja despacio hasta el suelo."
+    ],
+    "errors": [
+      "Subir a costa de arquear la zona lumbar",
+      "Separar o juntar las rodillas al subir"
+    ]
+  },
+  "Remo con mancuerna": {
+    "setup": "Usa una sola mancuerna, sin banco. Adelanta el pie del lado que no trabaja. Flexiona un poco ambas rodillas, lleva la cadera atrás e inclina el torso. Apoya la mano libre sobre tu propio muslo delantero, por encima de la rodilla, y deja la mancuerna colgando.",
+    "steps": [
+      "Lleva el codo hacia la cadera sin girar el tronco ni levantar el hombro.",
+      "Baja en dos segundos hasta estirar el brazo sin redondear la espalda. Termina ese lado antes de cambiar."
+    ],
+    "errors": [
+      "Impulsar la mancuerna con la cadera",
+      "Girar el torso para subir más",
+      "Apoyar la mano directamente sobre la rodilla."
+    ]
+  },
+  "Sentadilla al aire": {
+    "setup": "Ponte de pie sin carga, con los pies en una separación cómoda y bien apoyados.",
+    "steps": [
+      "Dobla las rodillas y caderas a la vez. Baja hasta donde mantengas el control y todo el pie apoyado.",
+      "Empuja el suelo para volver arriba; deja que las rodillas sigan la dirección de los pies."
+    ],
+    "errors": [
+      "Levantar los talones para bajar más",
+      "Dejar que las rodillas colapsen hacia dentro",
+      "Rebotar abajo"
+    ]
+  }
+}
