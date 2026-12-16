@@ -8,6 +8,7 @@ import { recoverRestEnd, restRemaining } from '../lib/restClock'
 import { supabase } from '../lib/supabase'
 import { fmtDate, fmtSets, loadPast } from '../lib/history'
 import { baseLoad, type Suggestion } from '../lib/progression'
+import { timedProgression } from '../lib/timedProgression'
 import { isRecentLoad, localLoadDate, recentLoad, recentLoadCandidates } from '../lib/recentLoad'
 import type { Prescription } from '../lib/plan'
 import GuidePanel from './GuidePanel'
@@ -214,11 +215,13 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     void (async () => {
       const p = await loadPast(exercise.id, sessionId).catch(() => [])
       const today = localLoadDate()
-      const comparable = !flag && p[0] && !isRecentLoad(today, p[0].date) && !isometricCore(exercise.name) && !curl37Active
+      const comparable = !flag && p[0] && !isRecentLoad(today, p[0].date) && !timed && !curl37Active
         ? await Promise.all(candidates.map(async source => ({ source, past: await loadPast(source.id, sessionId).catch(() => []) })))
         : []
       if (cancelled) return
-      const s = recentLoad({
+      const s = timed
+        ? timedProgression({ past: p, sets: rx.sets, baseSeconds: rx.repMin, today, discomfort: !!flag, deload: rx.label === 'Descarga' })
+        : recentLoad({
         last: p[0] ?? null,
         sets: rx.sets,
         repMin: rx.repMin,
@@ -257,7 +260,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           pending = (async () => {
             const ins = await supabase
               .from('sets')
-              .insert(s.targets.map((t, i) => ({ session_id: sessionId, exercise_id: exercise.id, set_number: i + 1, reps: t.reps, load_kg: flag || p[0]?.uncomfortable ? null : s.kind === 'raise' && p[0] ? baseLoad(p[0].sets, rx.repMin, exercise.load_type) : t.load_kg })))
+              .insert(s.targets.map((t, i) => ({ session_id: sessionId, exercise_id: exercise.id, set_number: i + 1, reps: t.reps, load_kg: flag || p[0]?.uncomfortable ? null : !timed && s.kind === 'raise' && p[0] ? baseLoad(p[0].sets, rx.repMin, exercise.load_type) : t.load_kg })))
               .select('*')
             return ((ins.data ?? []) as SetRow[]).sort((a, b) => a.set_number - b.set_number)
           })()
@@ -278,7 +281,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     })().catch(()=>{ if(!cancelled) setMethodError('No pude cargar el ejercicio. Revisa la conexión y vuelve a abrirlo.') })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, rx.label, curl37Active, candidateKey, !!flag, practice, practiceRows])
+  }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, rx.label, timed, curl37Active, candidateKey, !!flag, practice, practiceRows])
 
   async function save(row: SetRow) {
     if (practice) return
@@ -516,7 +519,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>
 
       </div>
-      <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{rx.sets} × {rx.repMin}–{rx.repMax}{isometricCore(exercise.name) ? ' s' : ` · RIR ${rx.rirTarget}`}</>}</p>
+      <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{timed ? `${rx.sets} series por tiempo` : `${rx.sets} × ${rx.repMin}–${rx.repMax} · RIR ${rx.rirTarget}`}</>}</p>
       {pending > 0 && <p className="muted">Por sincronizar: {pending} serie(s) pendientes de guardar.</p>}
       {exercise.fixed_note && !/^anota la inclinaci[oó]n del banco/i.test(exercise.fixed_note.trim()) && !timed && <p className="fixed">{exercise.fixed_note}</p>}
       {flag && <p className="muted">Este ejercicio te incomodó antes.</p>}
@@ -572,7 +575,16 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         </details>
       )}
 
-      {sugg && !curl37Active && !isometricCore(exercise.name) && (
+      {sugg && timed && !curl37Active && (
+        <section className={`card sugg exercise-goal-card ${sugg.kind}`}>
+          <span className="context-tag">TU PLAN DE TRABAJO</span>
+          <h3>Tiempo de hoy</h3>
+          <p>{sugg.message}</p>
+          <div className="target-chips" aria-label="Segundos objetivo">{sugg.targets.map((t, i) => <span className="target-chip" key={i}><small>S{i + 1}</small><strong>{t.reps} <small>s{sideSeconds != null ? '/lado' : ''}</small></strong></span>)}</div>
+        </section>
+      )}
+
+      {sugg && !curl37Active && !timed && (
         <section className={`card sugg exercise-goal-card ${sugg.kind}`}>
           <span className="context-tag">TU PLAN DE TRABAJO</span>
           <h3>Objetivo de hoy</h3>

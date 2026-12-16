@@ -1080,7 +1080,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
                 <span>
                   <strong>{ex.name}</strong>
                   <small>
-                    {snapshot?.curl37ExerciseId===ex.id ? '3/7 · 10 miniseries' : <>{rx.sets} × {rx.repMin}-{rx.repMax}{isometricCore(ex.name) ? ' s' : ` · RIR ${rx.rirTarget}`}</>}{coreLabel(ex) ? ` · ${coreLabel(ex)}` : ''}
+                    {snapshot?.curl37ExerciseId===ex.id ? '3/7 · 10 miniseries' : <>{isometricCore(ex.name) ? `${rx.sets} series · tiempo según historial` : `${rx.sets} × ${rx.repMin}-${rx.repMax} · RIR ${rx.rirTarget}`}</>}{coreLabel(ex) ? ` · ${coreLabel(ex)}` : ''}
                     {rx.label ? ` · ${rx.label}` : ''}{livePair?.firstId===item.id ? ' · Superserie A' : livePair?.secondId===item.id ? ' · Superserie B' : ''}
                     {!ex.available ? ' · no disponible' : ''}
                     {flags[ex.id] ? ' · ⚠ te incomodó la última vez' : ''}{deferredSet.has(item.id) ? ' · Pendiente' : ''}

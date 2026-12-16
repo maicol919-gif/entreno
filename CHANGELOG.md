@@ -1,3 +1,8 @@
+## 3.93 · Progresión en ejercicios por tiempo
+
+- Las planchas usan los segundos registrados de la misma variante. Subida opcional de 5 s después de repetir el rendimiento; no en descarga ni con molestias.
+- El tiempo sugerido no cambia las series que ya están guardadas.
+
 ## 3.92 · Nota junto a la molestia
 
 - «Me molestó» conserva abierto el panel al elegir un motivo y permite escribir en la misma «Nota de hoy».
