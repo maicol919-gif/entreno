@@ -1,3 +1,8 @@
+## 3.87 · Abdomen guiado en dos vueltas
+
+- Core guiado opcional: dos vueltas de flexión, estabilidad y oblicuos; sustituye el bloque habitual, no añade series.
+- Respeta los ejercicios excluidos y conserva el historial.
+
 ## 3.86 · Movilidad fija en día de pierna
 
 - El calentamiento de pierna incluye movilidad de tobillo y cadera con apoyo en todos los formatos, sin añadir minutos al plan.

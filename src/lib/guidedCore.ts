@@ -10,8 +10,10 @@ const lateral = /^plancha lateral(?: con rodillas apoyadas)?$/i
 const pallof = /^pallof press (?:de pie|con pausa)$/i
 const bird = /^bird dog(?: en cuadrupedia)?$/i
 
+const floorCrunch = /^crunch(?: en (?:suelo|colchoneta))?$/i
+
 export function guidedPhases(catalog: readonly Exercise[], excluded: ReadonlySet<string>, recent: readonly ReadonlySet<string>[] = []): CorePhase[] {
-  const families=[frontal,lateral,pallof,bird]
+  const families=[frontal,lateral,pallof,bird,floorCrunch]
   const family=(e:Exercise)=>families.findIndex(rule=>rule.test(e.name))
   const blocked = new Set(catalog.filter(e=>excluded.has(e.id)||e.avoid_in_plans||(e.preference??0)<0).map(family).filter(i=>i>=0))
   const available = catalog.filter(e => e.muscle_primary === 'Abdomen' && family(e)>=0 && !blocked.has(family(e)) && availableForWorkout(e))
@@ -23,6 +25,24 @@ export function guidedPhases(catalog: readonly Exercise[], excluded: ReadonlySet
   const side=available.find(e=>lateral.test(e.name))
   const cable=available.find(e=>pallof.test(e.name))
   const balance=available.find(e=>bird.test(e.name))
+  const flexion=available.find(e=>floorCrunch.test(e.name))
+  const stability=[balance,front].filter((e):e is Exercise=>!!e).sort((a,b)=>rank(a)-rank(b))[0]
+  const obliques=[side,cable].filter((e):e is Exercise=>!!e).sort((a,b)=>rank(a)-rank(b))[0]
+  if(flexion && stability && obliques) {
+    const moves: Slot[]=[
+      {id:flexion.id,name:flexion.name,hint:'Eleva un poco los hombros y exhala. Hazlo solo si no molesta la cadera.'},
+      {id:stability.id,name:stability.name,hint:stability===balance?'Alterna lados despacio, sin girar la pelvis.':'Antebrazos apoyados. Respira sin arquear la espalda.'},
+      ...['izquierda','derecha'].map(lado=>({
+        id:obliques.id,name:obliques.name+' · '+lado,
+        hint:obliques===side?'Apoya ese lado y mantén el tronco alineado.':'Polea a ese lado; carga ligera, sin girarte.',
+      })),
+    ]
+    return [...moves,...moves].flatMap((move,i)=>[
+      ...(i===moves.length?[{label:'Vuelta 2',seconds:15}]
+        : i?[{label:move.id===moves[(i-1)%moves.length]?.id?'Cambia de lado':'Cambio',seconds:5}]:[]),
+      {label:'Movimiento',seconds:15,move},
+    ])
+  }
   const groups = [
     front && { ex:front, hints:['Antebrazos apoyados. Respira sin arquear la espalda.'] },
     side && { ex:side, hints:['Apoyo izquierdo. Mantén el tronco alineado.', 'Apoyo derecho. Mantén el tronco alineado.'] },

@@ -23,6 +23,15 @@ describe('guided core',()=>{
     const phases=guidedPhases([front,side,bird,mk('alias','Plancha Peso corporal')],new Set(),[new Set(['alias','s']),new Set(['f'])])
     expect(phases[0]?.move?.id).toBe('b')
   })
+  it('offers two rounds of flexion, stability and obliques without restoring excluded aliases',()=>{
+    const crunch=mk('cr','Crunch'), alias=mk('cr-alias','Crunch en colchoneta')
+    const phases=guidedPhases([crunch,front,side,cable,bird],new Set())
+    expect(phases.flatMap(p=>p.move?[p.move.id]:[])).toEqual(['cr','b','s','s','cr','b','s','s'])
+    expect(phases.find(p=>p.label==='Vuelta 2')?.seconds).toBe(15)
+    expect(phases.reduce((total,p)=>total+p.seconds,0)).toBe(165)
+    expect(guidedPhases([crunch,front,side,cable,bird],new Set(),[new Set(['b','s'])]).flatMap(p=>p.move?[p.move.id]:[])).toEqual(['cr','f','p','p','cr','f','p','p'])
+    expect(guidedPhases([crunch,alias,front,side,bird],new Set([alias.id])).some(p=>p.move?.id===crunch.id)).toBe(false)
+  })
   it('handles phase boundaries and large clock jumps without skipping repetitions in saved data',()=>{
     const phases=guidedPhases([front,side,cable,bird],new Set())
     expect(corePosition(phases,19_998)).toEqual({index:0,seconds:1})
