@@ -28,9 +28,21 @@ const PERSONAL_PROTOCOL: Segment[] = [
 export const PERSONAL_DURATION_OPTIONS = [...CARDIO_SHORT_DURATIONS, 30, 35, 40, 45]
 
 export function personalProtocolFor(minutes: number, reduced = false): Segment[] {
-  const short = shortWalking(minutes)
-  if (short) return short.map(step => reduced ? { ...step, speed: Math.min(step.speed, 4), incline: Math.min(step.incline, 2) } : step)
-  const extraMin = Math.max(0, minutes - 30)
+  if (!Number.isFinite(minutes) || minutes < 10 || minutes > 45) return []
+  const rounded = Math.floor(minutes)
+  const anchor = rounded >= 20 ? 20 : rounded >= 15 ? 15 : 10
+  const short = rounded < 30 ? shortWalking(anchor) : null
+  if (short) {
+    const extra = rounded - anchor
+    // Añade duración gradualmente sin quitar la entrada, la bajada ni el enfriamiento.
+    const extraWork = Math.floor(extra / 2) * 60
+    return short.map((step, i) => ({
+      ...step,
+      sec: step.sec + (i === 2 ? extraWork : i === 3 ? extra * 60 - extraWork : 0),
+      ...(reduced ? { speed: Math.min(step.speed, 4), incline: Math.min(step.incline, 2) } : {}),
+    }))
+  }
+  const extraMin = Math.max(0, rounded - 30)
   const base = reduced
     ? PERSONAL_PROTOCOL.map((segment) => ({ ...segment, speed: Math.min(segment.speed, 5.0), incline: Math.min(segment.incline, 2), label: `${segment.label} · suave` }))
     : PERSONAL_PROTOCOL
@@ -43,3 +55,11 @@ export function personalProtocolFor(minutes: number, reduced = false): Segment[]
   ])
 }
 
+
+/** La duración recomendada es un techo, no una obligación ni una extensión de la sesión. */
+export function recommendedWalkMinutes(planned: number | null | undefined, remaining: number | null, choice: number | null) {
+  const recommended = Number.isFinite(planned) && (planned ?? 0) > 0
+    ? Math.max(10, Math.min(45, Math.floor(planned!))) : 30
+  const max = remaining == null ? recommended : Math.max(0, Math.min(recommended, Math.floor(remaining)))
+  return { recommended, max, selected: max < 10 ? null : Math.min(max, Math.max(10, Math.floor(choice ?? max))) }
+}

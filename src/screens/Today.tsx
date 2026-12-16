@@ -260,6 +260,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [openCardio, setOpenCardio] = useState(false)
   const [coreRun,setCoreRun] = useState<{sessionId:string; phases:CorePhase[]} | null>(null)
   const [coreEligible,setCoreEligible] = useState<string | null>(null)
+  const [coreSelection,setCoreSelection] = useState<{sessionId:string; mode:'manual'|'guided'} | null>(null)
   const [openFree, setOpenFree] = useState(false)
   const [latestFree, setLatestFree] = useState<Session | null>(null)
   const [cardioMin, setCardioMin] = useState(0)
@@ -775,6 +776,11 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const postponed = activeItems.filter(i=>deferredSet.has(i.id) && !completeIds.has(i.id))
   const firstCore = activeItems.find(i=>exById.get(i.exercise_id)?.muscle_primary==='Abdomen')?.id
   function openWorkoutItem(i: RoutineItem) {
+    if (showCoreChoice && coreMode !== 'manual' && exById.get(i.exercise_id)?.muscle_primary === 'Abdomen') {
+      setOpenItem(null)
+      window.requestAnimationFrame(() => document.getElementById('session-core')?.scrollIntoView({block:'start'}))
+      return
+    }
     if (sessionId && deferredSet.has(i.id)) updateDeferred(sessionId, deferred.filter(id=>id!==i.id))
     window.scrollTo({top:0})
     setOpenItem(i)
@@ -826,7 +832,17 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const replaceable = snapshot ? replaceableCore(snapshot,exById,doneCount) : []
   const guided = coreEligible && coreEligible===sessionId && replaceable.length && cardioMin===0
     ? guidedPhases(planCatalog,new Set(Object.keys(flags)),recentCore) : []
-  const canGuide = guided.length>0 && snapshot?.guidedCoreEnabled && session?.status==='in_progress' && readRun()?.sessionId!==sessionId
+  const canChooseCore = replaceable.length > 0 && cardioMin === 0 && session?.status === 'in_progress' && readRun()?.sessionId !== sessionId
+  const canGuide = canChooseCore && guided.length > 0
+  const coreMode = coreSelection?.sessionId === sessionId ? coreSelection?.mode : null
+  // A selected mode is only a preview. Re-checking eligibility must not flash the manual rows.
+  const showCoreChoice = canGuide || (canChooseCore && coreMode === 'guided' && coreEligible !== sessionId)
+  const showManualCore = !showCoreChoice || coreMode === 'manual'
+  function chooseCoreMode(mode: 'manual'|'guided') {
+    if (!sessionId || (mode === 'guided' && !canGuide)) return
+    setCoreSelection({sessionId,mode})
+    setCoreRun(null)
+  }
 
   async function saveGuided():Promise<boolean> {
     if(!canGuide || !session || !snapshot || !coreRun || coreRun.sessionId!==session.id || readRun()?.sessionId===session.id)return false
@@ -881,7 +897,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         warmup={!snapshot?.preparation && openItem.id===activeItems[0]?.id ? 1 : 0}
         approach={snapshot?.preparation?.approach?.itemId === openItem.id ? snapshot.preparation.approach.plan : undefined}
         onBack={() => setOpenItem(null)}
-        nextName={nextEx?.name ?? (!waiting && cardio && cardioMin === 0 ? 'Cardio en cinta' : null)}
+        nextName={showCoreChoice && coreMode !== 'manual' && nextEx?.muscle_primary === 'Abdomen' ? 'Core' : (nextEx?.name ?? (!waiting && cardio && cardioMin === 0 ? 'Cardio en cinta' : null))}
         onNext={() => {
           window.scrollTo({ top: 0 })
           if (nextItem) openWorkoutItem(nextItem)
@@ -1046,7 +1062,21 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
             const rx = rxFor(item, ex)
             const done = doneCount[ex.id] ?? 0
             return (
-              <Fragment key={item.id}>{item.id===firstCore&&<div className="new-core-heading"><h3>Core</h3><span>{timePlan.core} min estimados</span></div>}{item.id===firstCore&&canGuide&&<button className="exrow guided-core-entry" onClick={()=>{setCoreRun({sessionId:session.id,phases:guided});window.scrollTo({top:0})}}><span><strong>Core guiado</strong><small>Con temporizador y música opcional. Sustituye el bloque al guardarlo.</small></span><span className="count">›</span></button>}<button className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => openWorkoutItem(item)}>
+              <Fragment key={item.id}>
+                {item.id === firstCore && <div id="session-core">
+                  <div className="new-core-heading"><h3>Core</h3>{showManualCore && <span>{timePlan.core} min estimados</span>}</div>
+                  {showCoreChoice && <>
+                    {coreMode === null && <p className="muted">Elige cómo hacer el core.</p>}
+                    <div className="row" role="group" aria-label="Modo de core">
+                      <button type="button" className={coreMode === 'manual' ? 'primary' : 'ghost'} aria-pressed={coreMode === 'manual'} onClick={() => chooseCoreMode('manual')}>Core por series</button>
+                      <button type="button" className={coreMode === 'guided' ? 'primary' : 'ghost'} aria-pressed={coreMode === 'guided'} disabled={!canGuide} onClick={() => chooseCoreMode('guided')}>Core guiado</button>
+                    </div>
+                    {coreMode === 'guided' && <button type="button" className="exrow guided-core-entry" disabled={!canGuide} onClick={() => {setCoreRun({sessionId:session.id,phases:guided});window.scrollTo({top:0})}}>
+                      <span><strong>Ver bloque guiado</strong><small>{canGuide ? cardioDurationLabel(guided.reduce((sum, phase) => sum + phase.seconds, 0)) : 'Comprobando disponibilidad…'} · Temporizador y música opcional</small></span><span className="count">›</span>
+                    </button>}
+                  </>}
+                </div>}
+                {(ex.muscle_primary !== 'Abdomen' || showManualCore) && <button className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => openWorkoutItem(item)}>
                 <span>
                   <strong>{ex.name}</strong>
                   <small>
@@ -1057,7 +1087,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
                   </small>
                 </span>
                 <span className="count">{done}/{rx.sets}</span>
-              </button></Fragment>
+              </button>}</Fragment>
             )
           })}
           {cardio && (

@@ -1,3 +1,8 @@
+## 3.89 · Cardio recomendado y un solo bloque de core
+
+- La caminata recomendada ajusta carga y duración al contexto. Ajusta minuto a minuto desde 10 min; el 4×4 y otras opciones están en Cambiar.
+- Elige core por series o guiado. La vista muestra solo el bloque elegido y guarda sin duplicar.
+
 ## 3.88 · Cierre automático a medianoche
 
 - Cierra la sesión activa al cambiar el día local, sin mover lo registrado. Si la app estaba cerrada o sin conexión, sincroniza al volver.
