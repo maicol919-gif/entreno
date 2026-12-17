@@ -15,6 +15,7 @@ const exercises=[
 ['plank','Plancha frontal','Abdomen'],['pallof','Pallof press de pie','Abdomen'],['dead','Dead Bug','Abdomen'],
 ['goblet','Sentadilla goblet sin banco','Cuádriceps'],
 ].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
+if(process.env.QA_ADD_EXERCISE==='1') exercises.push({...exercises[0],id:'twist',name:'Giro ruso con kettlebell',equipment:'Kettlebell',muscle_primary:'Abdomen',rep_min:12,rep_max:12});
 const days=[{id:dayId,weekday:3,name:'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
 const items=exercises.slice(0,6).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
 const curlStand={...exercises[0],id:'curl-stand',name:'Curl martillo de pie',muscle_primary:'Bíceps',equipment:'Mancuernas',load_type:'per_hand'};
@@ -56,7 +57,7 @@ async function main(){
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
-  if(op==='eq') return String(row[k])===val;
+  if(op==='eq') return (k==='workout_plan' ? JSON.stringify(row[k]) : String(row[k]))===val;
   if(op==='neq') return String(row[k])!==val;
   if(op==='lt') return row[k]<val;
   if(op==='not'&&val==='is.null')return row[k]!=null;
@@ -134,6 +135,41 @@ async function main(){
    await button('Empezar sesión').click();
    const plan=p.locator('#training-plan');
    await plan.waitFor();
+   if(process.env.QA_ADD_EXERCISE==='1') {
+     const session=db.sessions.find(s=>s.id!=='old');
+     const before=structuredClone(session.workout_plan.items);
+     const original={id:'existing-set',session_id:session.id,exercise_id:before[0].exercise_id,done:true,is_warmup:false,set_number:1,reps:9,load_kg:35,rir:2};
+     db.sets.push(original);
+     await button('+ Añadir ejercicio').click();
+     const dialog=p.getByRole('dialog',{name:'Añadir ejercicio'});
+     await dialog.getByLabel('Buscar ejercicio').fill('giro rúsó');
+     const picker=dialog.getByRole('combobox');
+     assert.equal(await picker.locator('option').count(),2);
+     await picker.selectOption('twist');
+     assert.equal(await dialog.getByLabel('Series').inputValue(),'3');
+     await button('Añadir a esta sesión').click();
+     await p.getByRole('heading',{name:'Giro ruso con kettlebell',exact:true}).waitFor();
+     for(const i of [1,2,3]){
+       await p.getByLabel('Repeticiones de la serie '+i).fill('12');
+       await p.getByLabel('Carga de la serie '+i).fill('8');
+       await p.locator('.set').filter({has:p.getByLabel('Carga de la serie '+i)}).getByRole('combobox').selectOption('2');
+       await button('Serie hecha').nth(i-1).click();
+       await p.waitForFunction(expected=>document.querySelectorAll('.set.done').length===expected,i);
+     }
+     await button('← Sesión').click();
+     const card=plan.getByRole('button',{name:/Giro ruso con kettlebell.*3\/3/});
+     await card.waitFor();
+     await p.reload();
+     await card.waitFor();
+     assert.deepEqual(session.workout_plan.items.slice(0,-1),before);
+     assert.deepEqual(db.sets.filter(s=>s.exercise_id==='twist').map(s=>[s.reps,s.load_kg,s.rir,s.done]),Array(3).fill([12,8,2,true]));
+     assert.equal(original.load_kg,35);
+     assert.equal(session.status,'in_progress');
+     assert.equal(JSON.stringify(historical),frozenHistory);
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile: add, register 3 sets, reload, preserve prior work and leave session open');
+     return;
+   }
    await plan.getByRole('button',{name:/^Curl martillo sentado/}).waitFor();
    assert.equal(await plan.getByRole('button',{name:/^Curl martillo de pie/}).count(),0);
    const actual=db.sessions.find(s=>s.id!=='old').workout_plan;

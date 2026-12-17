@@ -13,6 +13,11 @@ import additionalGuides from './supplementalGuides.json'
 
 export const GUIDES: Record<string, Guide> = {
   ...additionalGuides,
+  "Giro ruso con kettlebell": {
+    setup: "Siéntate con rodillas flexionadas, pies apoyados y la kettlebell cerca del pecho. Inclínate un poco hacia atrás sin redondear la espalda.",
+    steps: ["Gira el pecho a un lado con control, vuelve al centro y alterna. Mantén los pies apoyados y el peso cerca del cuerpo.", "Registra el peso total de la kettlebell y las repeticiones que hiciste."],
+    errors: ["Balancear la pesa con los brazos", "Forzar el giro o seguir si aparece dolor"],
+  },
   ...Object.fromEntries(apexForearm.map(ex => [ex.name, ex.guide])),
   "Press inclinado con mancuernas agarre neutro": {
     setup: "Inclina el banco moderadamente y apoya cabeza, espalda y glúteos. Sujeta las mancuernas con las palmas enfrentadas, a ambos lados del pecho.",

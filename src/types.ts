@@ -39,6 +39,8 @@ export interface RoutineItem {
   note: string | null
   /** null = ejercicio fijo; A/B/C = opción que rota cada 3 ciclos */
   block: 'A' | 'B' | 'C' | null
+  /** Optional work added only to this saved session. */
+  manuallyAdded?: boolean
 }
 
 export interface Session {

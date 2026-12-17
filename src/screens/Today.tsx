@@ -33,6 +33,7 @@ import { RestBar, RestProvider, useRest } from '../rest'
 import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
 import { totalLoad } from '../lib/progression'
+import { additionalExerciseOptions, addSessionExercise } from '../lib/addSessionExercise'
 import { sessionCoverage } from '../lib/sessionCompletion'
 
 interface CycleSummary {
@@ -233,6 +234,13 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [startingSession, setStartingSession] = useState(false)
   const [startError, setStartError] = useState('')
   const [confirmFinish, setConfirmFinish] = useState(false)
+  const addDialog = useRef<HTMLDialogElement>(null)
+  const adding = useRef(false)
+  const [addBusy, setAddBusy] = useState(false)
+  const [addQuery, setAddQuery] = useState('')
+  const [addId, setAddId] = useState('')
+  const [addSets, setAddSets] = useState('3')
+  const [addError, setAddError] = useState('')
   const [recoveringClose, setRecoveringClose] = useState(false)
   const [closeError, setCloseError] = useState('')
   const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
@@ -684,6 +692,44 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     setAck(session.id)
   }
 
+  async function saveAdditionalExercise() {
+    if (!session || session.status !== 'in_progress' || !snapshot || adding.current) return
+    const exercise = exById.get(addId)
+    if (!exercise) return
+    adding.current=true
+    setAddBusy(true)
+    setAddError('')
+    try {
+      // Read the latest state so refreshes or edits on another device are not lost.
+      const current = await supabase.from('sessions').select('workout_plan').eq('id',session.id)
+        .eq('status','in_progress').maybeSingle()
+      if (current.error || current.data?.workout_plan?.version !== 1) {
+        setAddError('La sesión ya no está disponible para añadir ejercicios.')
+        return
+      }
+      const plan = current.data.workout_plan as SavedWorkout
+      const amended = addSessionExercise(plan,exercise,dayId ?? '',Number(addSets))
+      if (!amended) {
+        setAddError('No se pudo añadir: comprueba las series y que el ejercicio no esté ya en la sesión.')
+        return
+      }
+      const result = await supabase.from('sessions').update({workout_plan:amended})
+        .eq('id',session.id).eq('status','in_progress')
+        .eq('workout_plan', JSON.stringify(plan)).select('id')
+      if (result.error || result.data?.length !== 1) {
+        setAddError('No se guardó. Si cambiaste la sesión en otro dispositivo, vuelve a Hoy e inténtalo otra vez.')
+        return
+      }
+      const added = amended.items.at(-1)!
+      setSession(previous=>previous?.id===session.id ? {...previous,workout_plan:amended} : previous)
+      addDialog.current?.close()
+      setOpenItem(added)
+      window.scrollTo({top:0})
+    } catch {
+      setAddError('No se guardó. Comprueba la conexión e inténtalo otra vez.')
+    } finally { adding.current=false;setAddBusy(false) }
+  }
+
   async function replaceExercise(item: RoutineItem, replacementId: string | null, performed: number): Promise<boolean>{
     if(!session || session.status!=='in_progress')return false
     const data = await supabase.from('sets').select('id',{head:true,count:'exact'}).eq('session_id',session.id).eq('exercise_id',item.exercise_id).eq('done',true)
@@ -785,7 +831,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     return { ...baseRx(item, ex), sets: timePlan.sets[item.id] ?? item.sets }
   }
   const includedItems = snapshot?.special==='smith' ? dayItems.filter(i=>exById.has(i.exercise_id)) : dayItems.filter(i => (timePlan.sets[i.id] ?? 0) > 0)
-  const activeItems = session ? includedItems : orderWorkout(includedItems, exById)
+  const activeItems = session ? [
+    ...includedItems.filter(i=>!i.manuallyAdded || exById.get(i.exercise_id)?.muscle_primary==='Abdomen'),
+  ] : orderWorkout(includedItems, exById)
+  if (session) {
+    const addedStrength=includedItems.filter(i=>i.manuallyAdded && exById.get(i.exercise_id)?.muscle_primary!=='Abdomen')
+    const coreStart=activeItems.findIndex(i=>exById.get(i.exercise_id)?.muscle_primary==='Abdomen')
+    activeItems.splice(coreStart<0 ? activeItems.length : coreStart,0,...addedStrength)
+  }
   const readyStrength = timeItems.some(i => i.group === 'strength' && (timePlan.sets[i.id] ?? 0) > 0)
   const skippedItems = dayItems.filter(i => !extraIds.has(i.id) && (timePlan.sets[i.id] ?? 0) === 0 )
   const totalSets = activeItems.reduce((sum,i) => sum+(timePlan.sets[i.id]??0),0)
@@ -794,7 +847,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const postponed = activeItems.filter(i=>deferredSet.has(i.id) && !completeIds.has(i.id))
   const firstCore = activeItems.find(i=>exById.get(i.exercise_id)?.muscle_primary==='Abdomen')?.id
   function openWorkoutItem(i: RoutineItem) {
-    if (showCoreChoice && coreMode !== 'manual' && exById.get(i.exercise_id)?.muscle_primary === 'Abdomen') {
+    if (!i.manuallyAdded && showCoreChoice && coreMode !== 'manual' && exById.get(i.exercise_id)?.muscle_primary === 'Abdomen') {
       setOpenItem(null)
       window.requestAnimationFrame(() => document.getElementById('session-core')?.scrollIntoView({block:'start'}))
       return
@@ -915,7 +968,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         warmup={!snapshot?.preparation && openItem.id===activeItems[0]?.id ? 1 : 0}
         approach={snapshot?.preparation?.approach?.itemId === openItem.id ? snapshot.preparation.approach.plan : undefined}
         onBack={() => setOpenItem(null)}
-        nextName={showCoreChoice && coreMode !== 'manual' && nextEx?.muscle_primary === 'Abdomen' ? 'Core' : (nextEx?.name ?? (!waiting && cardio && cardioMin === 0 ? 'Cardio en cinta' : null))}
+        nextName={!nextItem?.manuallyAdded && showCoreChoice && coreMode !== 'manual' && nextEx?.muscle_primary === 'Abdomen' ? 'Core' : (nextEx?.name ?? (!waiting && cardio && cardioMin === 0 ? 'Cardio en cinta' : null))}
         onNext={() => {
           window.scrollTo({ top: 0 })
           if (nextItem) openWorkoutItem(nextItem)
@@ -1094,12 +1147,12 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
                     </button>}
                   </>}
                 </div>}
-                {(ex.muscle_primary !== 'Abdomen' || showManualCore) && <button className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => openWorkoutItem(item)}>
+                {(item.manuallyAdded || ex.muscle_primary !== 'Abdomen' || showManualCore) && <button className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => openWorkoutItem(item)}>
                 <span>
                   <strong>{ex.name}</strong>
                   <small>
                     {snapshot?.curl37ExerciseId===ex.id ? '3/7 · 10 miniseries' : <>{isometricCore(ex.name) ? `${rx.sets} series · tiempo según historial` : `${rx.sets} × ${rx.repMin}-${rx.repMax} · RIR ${rx.rirTarget}`}</>}{coreLabel(ex) ? ` · ${coreLabel(ex)}` : ''}
-                    {rx.label ? ` · ${rx.label}` : ''}{livePair?.firstId===item.id ? ' · Superserie A' : livePair?.secondId===item.id ? ' · Superserie B' : ''}
+                    {item.manuallyAdded ? ' · Añadido hoy' : ''}{rx.label ? ` · ${rx.label}` : ''}{livePair?.firstId===item.id ? ' · Superserie A' : livePair?.secondId===item.id ? ' · Superserie B' : ''}
                     {!ex.available ? ' · no disponible' : ''}
                     {flags[ex.id] ? ' · ⚠ te incomodó la última vez' : ''}{deferredSet.has(item.id) ? ' · Pendiente' : ''}
                   </small>
@@ -1108,6 +1161,32 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
               </button>}</Fragment>
             )
           })}
+          {snapshot && !confirmFinish && <>
+            <button type="button" className="ghost" onClick={()=>{
+              setAddQuery('');setAddId('');setAddSets('3');setAddError('')
+              addDialog.current?.showModal()
+            }}>+ Añadir ejercicio</button>
+            <dialog ref={addDialog} className="notification-sheet hoy-controls hoy-add-exercise" aria-labelledby="add-exercise-title"
+              onCancel={event=>{ if (adding.current) event.preventDefault() }}>
+              <div className="notification-heading">
+                <h2 id="add-exercise-title">Añadir ejercicio</h2>
+                <button type="button" className="notification-dismiss" aria-label="Cerrar" disabled={addBusy}
+                  onClick={()=>addDialog.current?.close()}>×</button>
+              </div>
+              <p className="muted">Solo cambia esta sesión. Las series que ya hiciste se conservan.</p>
+              <label>Buscar ejercicio <input type="search" value={addQuery} disabled={addBusy}
+                onChange={event=>{setAddQuery(event.target.value);setAddId('')}} /></label>
+              <label>Ejercicio <select value={addId} disabled={addBusy} onChange={event=>setAddId(event.target.value)}>
+                <option value="">Elige un ejercicio</option>
+                {additionalExerciseOptions(snapshot,exercises,addQuery).map(ex=><option key={ex.id} value={ex.id}>{ex.name}</option>)}
+              </select></label>
+              <label>Series <input type="number" min={1} max={10} step={1} value={addSets} disabled={addBusy}
+                onChange={event=>setAddSets(event.target.value)} /></label>
+              {addError && <p role="alert">{addError}</p>}
+              <button type="button" className="primary" disabled={!addId || addBusy || !/^([1-9]|10)$/.test(addSets)}
+                onClick={()=>void saveAdditionalExercise()}>{addBusy ? 'Guardando…' : 'Añadir a esta sesión'}</button>
+            </dialog>
+          </>}
           {cardio && (
             <button className={`exrow ${cardioMin > 0 ? 'finished' : ''}`} onClick={() => setOpenCardio(true)}>
               <span>
