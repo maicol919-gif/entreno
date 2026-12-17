@@ -1,3 +1,4 @@
+import ManualTreadmill, { ManualTreadmillDetails } from './ManualTreadmill'
 import { useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { reviewCardioTime } from '../lib/savedWorkoutReview'
@@ -8,6 +9,8 @@ const fields = 'id,user_id,session_id,date,kind,machine,minutes,protocol'
 type Edit = { row: HistoryCardioEntry; mode: HistoryCardioMode; minutes: string }
 
 export default function HistoryCardio() {
+  const [recentSessions,setRecentSessions]=useState<HistoryCardioEntry['sessions'][]>([])
+  const [manualSession,setManualSession]=useState('')
   const [open, setOpen] = useState(false)
   const [rows, setRows] = useState<HistoryCardioEntry[]>([])
   const [more, setMore] = useState(true)
@@ -36,6 +39,11 @@ export default function HistoryCardio() {
         .order('sessions(date)', {ascending:false}).order('sessions(started_at)', {ascending:false, nullsFirst:false}).order('session_id').order('created_at').order('id')
         .range(offset, offset + PAGE - 1)
       if (result.error) throw result.error
+      if(offset===0) {
+        const ready=await supabase.from('sessions').select('id,date,started_at').eq('status','done').eq('user_id',user.id)
+          .order('started_at',{ascending:false}).limit(20)
+        if(!ready.error)setRecentSessions((ready.data??[]) as HistoryCardioEntry['sessions'][])
+      }
       const next = (result.data ?? []) as unknown as HistoryCardioEntry[]
       setRows(old => offset ? [...old, ...next] : next)
       setMore(next.length === PAGE)
@@ -106,6 +114,14 @@ export default function HistoryCardio() {
   }}>
     <summary>Cardio de sesiones completadas</summary>
     {open && <>
+      {recentSessions.length>0&&<label>Registrar cinta en una sesión ya cerrada
+        <select value={manualSession} onChange={event=>setManualSession(event.target.value)}>
+          <option value="">Elige una sesión</option>
+          {recentSessions.map(s=><option key={s.id} value={s.id}>{historyCardioDate(s)}</option>)}
+        </select>
+      </label>}
+      {manualSession&&<ManualTreadmill key={manualSession} sessionId={manualSession} onCancel={()=>setManualSession('')}
+        onSaved={()=>{setManualSession('');setMessage('Cinta guardada en la sesión original.');void load(0)}} />}
       {message && <p role="status">{message}</p>}
       {loadError && <p role="alert" className="err">No se pudo cargar el cardio. <button className="link" onClick={()=>void load(rows.length)}>Reintentar</button></p>}
       {loading && <p className="muted" role="status">Cargando cardio…</p>}
@@ -115,6 +131,7 @@ export default function HistoryCardio() {
         {entries.map(row=><div key={row.id} className="history-cardio-record">
           <strong>{historyCardioTitle(row)} · {reviewCardioTime(row.minutes, row.protocol)}</strong>
           {row.machine && <span className="muted"> · {row.machine}</span>}
+          <ManualTreadmillDetails protocol={row.protocol} />
           <button type="button" className="link" disabled={saving} onClick={e=>{
             lastTrigger.current=e.currentTarget
             setEdit({row, mode:'keep', minutes: historyCardioMinutes(row)})

@@ -135,6 +135,38 @@ async function main(){
    await button('Empezar sesión').click();
    const plan=p.locator('#training-plan');
    await plan.waitFor();
+   if(process.env.QA_MANUAL_TREADMILL==='1') {
+     const session=db.sessions.find(s=>s.id!=='old');
+     const savedPlan=JSON.stringify(session.workout_plan);
+     await plan.getByRole('button',{name:/^Cardio en cinta/}).click();
+     await button('Registrar cinta ya realizada').click();
+     await p.getByLabel('Tramos realizados').fill('0-01:30; 4; 0\n1:30-4; 5,5; 2\n4-12; 6; 2');
+     await p.getByLabel('Hubo molestia').check();
+     await p.getByLabel('Observaciones').fill('Observación de prueba.');
+     const save=button('Guardar cinta realizada');
+     await p.getByLabel('Observaciones').press('Tab');
+     await save.tap();
+     try{await plan.getByRole('button',{name:/Cardio en cinta.*12 min/}).waitFor();}catch(e){console.error((await p.locator('body').innerText()).slice(-2500), db.cardio_logs, errors, writes.slice(-4));throw e;}
+     assert.equal(db.cardio_logs.length,1);
+     const log=db.cardio_logs[0];
+     assert.equal(log.minutes,12);
+     assert.equal(log.machine,'Trotadora');
+     assert.equal(log.session_id,session.id);
+     assert.equal(log.date,session.date);
+     assert.equal(log.discomfort,true);
+     assert.equal(log.rpe,undefined);
+     assert.equal(log.speech_test,undefined);
+     assert.equal(log.protocol.elapsed_seconds,720);
+     assert.deepEqual(log.protocol.steps.map(s=>s.speed_kmh),[4,5.5,6]);
+     assert.equal(session.status,'in_progress');
+     assert.equal(JSON.stringify(session.workout_plan),savedPlan);
+     await plan.getByRole('button',{name:/^Cardio en cinta/}).click();
+     await p.getByText('Ver tramos de cinta',{exact:true}).waitFor();
+     assert.equal(db.cardio_logs.length,1);
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile: recorded exact completed treadmill steps without a timer or rewriting the session');
+     return;
+   }
    if(process.env.QA_ADD_EXERCISE==='1') {
      const session=db.sessions.find(s=>s.id!=='old');
      const before=structuredClone(session.workout_plan.items);

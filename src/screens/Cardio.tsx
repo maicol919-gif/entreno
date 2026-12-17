@@ -1,3 +1,4 @@
+import ManualTreadmill, { ManualTreadmillDetails } from './ManualTreadmill'
 import { keepCardioScreenAwake } from '../lib/cardioScreenWake'
 import OtherMachine from './OtherMachine'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -48,6 +49,7 @@ import { PERSONAL_DURATION_OPTIONS, personalProtocolFor, recommendedWalkMinutes 
 import { NORWEGIAN_WALK_NAME, WALK_INTERVAL_OPTIONS, availableWalkVariant, isWalkingIntervalProtocol, norwegianWalk, type NorwegianWalk } from '../lib/norwegianWalk'
 
 interface LogRow extends PastCardio {
+  session_id?:string | null
   id: string
   discomfort_severity: Severity | null
   resolved_at: string | null
@@ -122,6 +124,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const saved = useRef((() => { const r = practice ? null : readRun(); if (!r || r.sessionId !== sessionId) return null; if (!r.saveId) { r.saveId = crypto.randomUUID(); persistRun(r) }; return r })())
   const [logs, setLogs] = useState<LogRow[] | null>(null)
   const [other, setOther] = useState(false)
+  const [manualPast, setManualPast] = useState(false)
   const [another,setAnother] = useState(false)
   const [route, setRoute] = useState<'choose' | 'guided' | 'custom' | 'norwegian'>(() => isWalkingIntervalProtocol(saved.current?.protocolId) ? 'norwegian' : 'custom')
   const [walkVariantChoice, setWalkVariant] = useState<NorwegianWalk>(() => preferredCardioOption(WALK_INTERVAL_OPTIONS, 'intro', maxMinutes))
@@ -157,7 +160,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   useEffect(() => {
     void supabase
       .from('cardio_logs')
-      .select('id,date,kind,minutes,rpe,speech_test,discomfort,protocol,created_at,discomfort_severity,resolved_at')
+      .select('id,session_id,date,kind,minutes,rpe,speech_test,discomfort,protocol,created_at,discomfort_severity,resolved_at')
       .gte('date', toISODate(new Date(Date.now() - 60 * 86400000)))
       .order('date', { ascending: false })
       .order('created_at', { ascending: false })
@@ -456,7 +459,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     window.setTimeout(onBack, 700)
   }
 
-  if (!run && recordedMinutes > 0 && !another) return <div className="screen"><button className="link back" onClick={onBack}>← Sesión</button><section className="card"><h2>Cardio registrado</h2><p>{cardioDurationLabel(recordedMinutes * 60)} · Ya cuenta para tu objetivo.</p>{(maxMinutes == null || maxMinutes>=MIN_CARDIO_MIN) && <button className="link" onClick={()=>setAnother(true)}>Registrar otro</button>}</section></div>
+  if (manualPast && !practice && !run) return <div className="screen"><ManualTreadmill sessionId={sessionId} onCancel={()=>setManualPast(false)} onSaved={onBack} /></div>
+  if (!run && recordedMinutes > 0 && !another) return <div className="screen"><button className="link back" onClick={onBack}>← Sesión</button><section className="card"><h2>Cardio registrado</h2><p>{cardioDurationLabel(recordedMinutes * 60)} · Ya cuenta para tu objetivo.</p>{(logs??[]).filter(l=>l.session_id===sessionId).map(l=><ManualTreadmillDetails key={l.id} protocol={l.protocol} />)}{(maxMinutes == null || maxMinutes>=MIN_CARDIO_MIN) && <button className="link" onClick={()=>setAnother(true)}>Registrar otro</button>}</section></div>
   if (!run && maxMinutes != null && maxMinutes < MIN_CARDIO_MIN) return <div className="screen"><button className="link back" onClick={onBack}>← Sesión</button><h2>Cardio</h2><p>No quedan {MIN_CARDIO_MIN} min para iniciar cardio dentro del límite elegido.</p></div>
 
   // ───────── ejecución guiada ─────────
@@ -678,6 +682,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         <button className="link back" onClick={onBack}>← Sesión</button>
         <span className="eyebrow">CIERRE DE LA SESIÓN</span>
         <h2>Cardio de hoy</h2>
+        {!practice && !run && <button className="link" onClick={()=>setManualPast(true)}>Registrar cinta ya realizada</button>}
         {!feel ? (
           <section className="card">
             <h3>¿Cómo sientes las piernas hoy?</h3>
@@ -737,6 +742,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     <div className="screen">
       <button className="link back" onClick={() => setRoute('choose')}>← Opciones de cardio</button>
       <h2>Cardio en cinta</h2>
+      {!practice && !run && <button className="link" onClick={()=>setManualPast(true)}>Registrar cinta ya realizada</button>}
       {!practice && <button className="link" onClick={() => setOther(true)}>¿Cinta ocupada? Registrar otra máquina (bicicleta, elíptica…)</button>}
 
       {!feel && (
