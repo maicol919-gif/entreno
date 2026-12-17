@@ -17,6 +17,7 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
   const {exercises}=useData()
   const byId=new Map(exercises.map(x=>[x.id,x]))
   const [rows,setRows]=useState<SetRow[]|null>(null)
+  const [planOrder,setPlanOrder]=useState<readonly string[]>([])
   const [cardio,setCardio]=useState<HistoryCardioLog[]>([])
   const [editing,setEditing]=useState<Edit|null>(null)
   const [adding,setAdding]=useState(false)
@@ -32,12 +33,15 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
   const [message,setMessage]=useState('')
   const lock=useRef(false)
   const target=useCallback(async()=>{
-    const r=await supabase.from('sessions').select('id,date,ended_at').eq('id',session.id).eq('date',session.date).eq('status','done').maybeSingle()
+    const r=await supabase.from('sessions').select('id,date,ended_at,workout_plan').eq('id',session.id).eq('date',session.date).eq('status','done').maybeSingle()
     if(r.error || !r.data)throw Error('Esta sesión ya no aparece como completada.')
+    return r.data
   },[session.id,session.date])
   const load=useCallback(async()=>{
     try {
-      await target()
+      const original=await target()
+      const planned=original.workout_plan?.items
+      setPlanOrder(Array.isArray(planned)?planned.flatMap(item=>typeof item?.exercise_id==='string'?[item.exercise_id]:[]):[])
       const [sets,logs]=await Promise.all([
         supabase.from('sets').select('*').eq('session_id',session.id).eq('done',true).order('set_number'),
         supabase.from('cardio_logs').select('id,session_id,date,kind,machine,minutes,protocol').eq('session_id',session.id).order('created_at'),
@@ -89,6 +93,15 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
   }
   const groups=new Map<string,SetRow[]>()
   for(const row of rows??[])groups.set(row.exercise_id,[...(groups.get(row.exercise_id)??[]),row])
+  const ordered=[...groups].filter(([id])=>byId.has(id)).sort(([a],[b])=>{
+    const ia=planOrder.indexOf(a),ib=planOrder.indexOf(b)
+    if(ia===-1 && ib===-1)return byId.get(a)!.name.localeCompare(byId.get(b)!.name,'es')
+    return (ia===-1?Infinity:ia)-(ib===-1?Infinity:ib)
+  })
+  const sections=[
+    {title:'Fuerza', groups:ordered.filter(([id])=>byId.get(id)?.muscle_primary!=='Abdomen')},
+    {title:'Core', groups:ordered.filter(([id])=>byId.get(id)?.muscle_primary==='Abdomen')},
+  ]
   const chosen=byId.get(addId)
   const timed=!!chosen&&isometricCore(chosen.name)
   const search=exerciseSearchText(query)
@@ -101,11 +114,14 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
     {error&&<p role="alert" className="err">{error}</p>}
     {!rows&&!error&&<p role="status">Cargando series…</p>}
     {rows?.length===0&&<p>No hay series completadas.</p>}
-    {[...groups].map(([key,items])=>{
+    {rows&&sections.map(({title,groups})=><section className="card closed-workout-section" key={title} aria-label={title}>
+      <h3>{title}</h3>
+      {!groups.length&&<p className="muted">{title==='Core'?'Sin core registrado.':'Sin fuerza registrada.'}</p>}
+      {groups.map(([key,items])=>{
       const ex=byId.get(key)
       if(!ex)return null
       const time=isometricCore(ex.name)
-      return <details key={key} className="card">
+      return <details key={key} className="closed-workout-exercise">
         <summary>{ex.name} · {items.filter(row=>!row.is_warmup).length} series</summary>
         <ol className="closed-workout-list">{items.map(row=><li key={row.id}>
           <span>{row.is_warmup?'Aproximación':'Serie '+row.set_number}: {row.reps??'—'} {time?'s':'reps'}{row.load_kg!=null&&!time?` · ${viewNumber(row.load_kg)} ${LOAD_LABEL[ex.load_type]}`:''}{row.rir!=null&&!time?` · RIR ${row.rir}`:''}</span>
@@ -119,7 +135,8 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
           </div>}
         </li>)}</ol>
       </details>
-    })}
+      })}
+    </section>)}
     {rows&&!adding&&<button type="button" className="ghost" disabled={saving} onClick={()=>{setEditing(null);setAdding(true);setError('');setMessage('')}}>+ Añadir series hechas</button>}
     {adding&&<section className="card history-cardio-form">
       <h3>Añadir series hechas</h3><p className="muted">Si las series tienen cargas distintas, añádelas por separado.</p>
@@ -134,8 +151,8 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
       <button type="button" className="primary" disabled={saving||!addId} onClick={()=>void addSets()}>Guardar series hechas</button>
       <button type="button" className="link" disabled={saving} onClick={()=>{setAdding(false);setError('')}}>Cancelar</button>
     </section>}
-    {rows&&<section className="card">
-      <h3>Cardio registrado</h3>
+    {rows&&<section className="card closed-workout-section" aria-label="Cardio">
+      <h3>Cardio</h3>
       {cardio.map(log=><div key={log.id}><strong>{historyCardioTitle(log)} · {cardioDurationLabel(recordedCardioSeconds(log))}</strong><ManualTreadmillDetails protocol={log.protocol} /></div>)}
       {!cardio.length&&<p>Sin cardio registrado.</p>}
       {!manual&&!cardio.some(log=>/cinta|trotadora/i.test(log.machine??''))&&<button type="button" className="link" onClick={()=>setManual(true)}>Registrar cinta ya realizada</button>}

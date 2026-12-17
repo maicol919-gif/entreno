@@ -981,3 +981,7 @@ label { color: #a4b1ad; }
 .closed-workout-list { padding-inline-start:1.15rem; }
 .closed-workout-list > li { margin-block:.3rem; }
 .closed-workout-list > li > .link { margin-inline-start:.55rem; min-height:40px; }
+
+.closed-workout-section > h3 { margin:0 0 .45rem; }
+.closed-workout-exercise { padding:.7rem 0; border-top:1px solid var(--line); }
+.closed-workout-exercise > summary { cursor:pointer; font-weight:650; }

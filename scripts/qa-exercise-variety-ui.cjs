@@ -52,6 +52,8 @@ async function main(){
  if(process.env.QA_EDIT_CLOSED==='1'){
    historical.workout_plan.countsForCycle=true;
    Object.assign(db.sets[0],{set_number:1,reps:9,load_kg:35,rir:2});
+   db.sets.push({id:'core-fixture',session_id:'old',exercise_id:'machine',done:true,is_warmup:false,set_number:1,reps:12,load_kg:20,rir:2});
+   db.cardio_logs.push({id:'cardio-fixture',session_id:'old',date:historical.date,kind:'intervalos',machine:'Trotadora',minutes:18,protocol:{elapsed_seconds:1080}});
  }
  const frozenHistory=JSON.stringify(historical);
  const writes=[];let serial=0; const mockStart=baseDate;
@@ -137,7 +139,12 @@ async function main(){
    if(process.env.QA_EDIT_CLOSED==='1'){
      await button('Editar última sesión de Pecho, hombros y tríceps').click();
      await p.getByText('Sesión cerrada',{exact:false}).waitFor();
-     await p.getByText('Press militar Smith · 1 series',{exact:true}).click();
+     await p.getByRole('region',{name:'Core',exact:true}).getByText('Crunch abdominal máquina · 1 series',{exact:true}).waitFor();
+     await p.getByRole('region',{name:'Cardio',exact:true}).getByText('Intervalos · 18 min',{exact:true}).waitFor();
+     const blocks=await p.locator('.closed-workout-section').evaluateAll(nodes=>nodes.map(el=>el.getAttribute('aria-label')));
+     assert.deepEqual(blocks,['Fuerza','Core','Cardio']);
+     assert.equal(await p.getByRole('region',{name:'Fuerza',exact:true}).getByText('Crunch abdominal máquina · 1 series',{exact:true}).count(),0);
+     await p.getByRole('region',{name:'Fuerza',exact:true}).getByText('Press militar Smith · 1 series',{exact:true}).click();
      await button('Editar Press militar Smith, serie 1').click();
      await p.getByLabel('Repeticiones',{exact:true}).fill('10');
      await button('Guardar serie').press('Enter');
