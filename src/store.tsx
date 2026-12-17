@@ -52,13 +52,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (existing) exercises.push(existing as Exercise)
         }
       }
-      const missing = [...missingApexForearm(exercises), ...(exercises.some(e=>e.name===RUSSIAN_TWIST) ? [] : [RUSSIAN_TWIST_SEED])]
+      const missing = missingApexForearm(exercises)
       if (missing.length) {
         const { data: added, error: addError } = await supabase.from('exercises').upsert(missing, {
           onConflict: 'user_id,name', ignoreDuplicates: true,
         }).select('*')
         if (!addError) exercises.push(...(added as Exercise[] ?? []))
         // Optional additions must never prevent an existing account from loading.
+      }
+      if (!exercises.some(e=>e.name===RUSSIAN_TWIST)) {
+        const { data: created } = await supabase.from('exercises').insert({
+          ...RUSSIAN_TWIST_SEED, available:true, muscles_secondary:[],
+        }).select('*').maybeSingle()
+        if (created) exercises.push(created as Exercise)
+        else {
+          const { data: existing } = await supabase.from('exercises').select('*').eq('name',RUSSIAN_TWIST).maybeSingle()
+          if (existing) exercises.push(existing as Exercise)
+        }
       }
       setState({
         exercises,
