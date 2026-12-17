@@ -19,6 +19,16 @@ export const GUIDES: Record<string, Guide> = {
     errors: ["Balancear la pesa con los brazos", "Forzar el giro o seguir si aparece dolor"],
   },
   ...Object.fromEntries(apexForearm.map(ex => [ex.name, ex.guide])),
+  "Rueda abdominal": {
+    setup: "Arrodíllate sobre una colchoneta y coloca la rueda bajo los hombros. Aprieta abdomen y glúteos.",
+    steps: ["Lleva la rueda adelante solo hasta donde puedas mantener el tronco firme.", "Vuelve despacio sin sentarte sobre los talones antes de recuperar la rueda."],
+    errors: ["Arquear la zona lumbar", "Dejarte caer para ganar recorrido"],
+  },
+  "Elevaciones de piernas colgado": {
+    setup: "Agarra una barra fija con las manos aproximadamente al ancho de los hombros. Empieza quieto.",
+    steps: ["Eleva las piernas con control y vuelve despacio sin balancearte.", "Flexiona las rodillas si necesitas acortar la palanca. No fuerces el recorrido."],
+    errors: ["Impulsarte con un balanceo", "Soltar la bajada o seguir con molestias en el hombro"],
+  },
   "Press inclinado con mancuernas agarre neutro": {
     setup: "Inclina el banco moderadamente y apoya cabeza, espalda y glúteos. Sujeta las mancuernas con las palmas enfrentadas, a ambos lados del pecho.",
     steps: ["Empuja sin cambiar el agarre y sin que las mancuernas choquen.", "Baja con control al rango que te sea cómodo."],

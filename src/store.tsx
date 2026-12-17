@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from './lib/supabase'
 import { ensureGoblet, seedIfEmpty } from './lib/seed'
-import { RUSSIAN_TWIST, RUSSIAN_TWIST_SEED } from './lib/addSessionExercise'
+import { EXTRA_CORE_SEEDS } from './lib/addSessionExercise'
 import { missingApexForearm } from './lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from './lib/exerciseNames'
 import type { Exercise, RoutineDay, RoutineItem } from './types'
@@ -60,16 +60,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (!addError) exercises.push(...(added as Exercise[] ?? []))
         // Optional additions must never prevent an existing account from loading.
       }
-      if (!exercises.some(e=>e.name===RUSSIAN_TWIST)) {
+      await Promise.all(EXTRA_CORE_SEEDS.filter(seed=>!exercises.some(e=>e.name===seed.name)).map(async seed=>{
         const { data: created } = await supabase.from('exercises').insert({
-          ...RUSSIAN_TWIST_SEED, available:true, muscles_secondary:[],
+          ...seed, available:true, muscles_secondary:[],
         }).select('*').maybeSingle()
         if (created) exercises.push(created as Exercise)
         else {
-          const { data: existing } = await supabase.from('exercises').select('*').eq('name',RUSSIAN_TWIST).maybeSingle()
+          const { data: existing } = await supabase.from('exercises').select('*').eq('name',seed.name).maybeSingle()
           if (existing) exercises.push(existing as Exercise)
         }
-      }
+      }))
       setState({
         exercises,
         days: d.data as RoutineDay[],
