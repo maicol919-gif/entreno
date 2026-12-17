@@ -49,6 +49,10 @@ async function main(){
   workout_plan:{version:1,variant:'A',items:[],countsForCycle:false,exerciseSwaps:[{from:'press',to:'press-chosen'}]}};
  db.sessions.push(historical);
  db.sets.push({id:'old-set',session_id:'old',exercise_id:'press-chosen',done:true,is_warmup:false});
+ if(process.env.QA_EDIT_CLOSED==='1'){
+   historical.workout_plan.countsForCycle=true;
+   Object.assign(db.sets[0],{set_number:1,reps:9,load_kg:35,rir:2});
+ }
  const frozenHistory=JSON.stringify(historical);
  const writes=[];let serial=0; const mockStart=baseDate;
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
@@ -128,6 +132,37 @@ async function main(){
      assert.equal(writes.length,0);
      assert.deepEqual(errors,[]);
      console.log('PASS mobile library: one frontal plank card, selectable incline, equivalent seated rows grouped, neutral grip searchable, no data writes.');
+     return;
+   }
+   if(process.env.QA_EDIT_CLOSED==='1'){
+     await button('Editar última sesión de Pecho, hombros y tríceps').click();
+     await p.getByText('Sesión cerrada',{exact:false}).waitFor();
+     await p.getByText('Press militar Smith · 1 series',{exact:true}).click();
+     await button('Editar Press militar Smith, serie 1').click();
+     await p.getByLabel('Repeticiones',{exact:true}).fill('10');
+     await button('Guardar serie').press('Enter');
+     await p.getByText('Serie corregida.',{exact:true}).waitFor();
+     assert.equal(db.sets[0].reps,10);
+     assert.equal(db.sets[0].load_kg,35);
+     assert.equal(db.sets[0].rir,2);
+     await button('+ Añadir series hechas').click();
+     await p.getByRole('searchbox').fill('curl martillo sentado');
+     await p.getByRole('combobox').selectOption({label:'Curl martillo sentado'});
+     await p.getByLabel('Series',{exact:true}).fill('2');
+     await p.getByLabel('Repeticiones',{exact:true}).fill('12');
+     await p.getByLabel('Carga (kg por mano)',{exact:true}).fill('7,5');
+     await p.getByLabel('RIR',{exact:true}).fill('3');
+     await button('Guardar series hechas').press('Enter');
+     await p.getByText('Series añadidas al historial.',{exact:true}).waitFor();
+     assert.deepEqual(db.sets.filter(s=>s.exercise_id==='curl-seat').map(s=>[s.session_id,s.reps,s.load_kg,s.rir,s.done]),Array(2).fill(['old',12,7.5,3,true]));
+     assert.equal(JSON.stringify(historical),frozenHistory);
+     assert.equal(db.sessions.length,1);
+     assert.equal(writes.filter(([table])=>table==='sessions').length,0);
+     await p.reload();
+     await button('Editar última sesión de Pecho, hombros y tríceps').click();
+     await p.getByText('Curl martillo sentado · 2 series',{exact:true}).waitFor();
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile: routine icon opens closed workout, edits a set, adds real sets, survives reload and never writes to the session row');
      return;
    }
    await button('Preparar entrenamiento').click();

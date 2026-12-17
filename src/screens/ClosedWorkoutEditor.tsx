@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { useData } from '../store'
+import { closedSeriesValues, type ClosedWorkoutRef } from '../lib/closedWorkout'
+import { exerciseSearchText } from '../lib/addSessionExercise'
+import { historyCardioDate, historyCardioTitle, type HistoryCardioLog } from '../lib/historyCardio'
+import { cardioDurationLabel, recordedCardioSeconds } from '../lib/cardioDuration'
+import { isometricCore } from '../lib/sessionDesign'
+import type { LoadType, SetRow } from '../types'
+import ManualTreadmill, { ManualTreadmillDetails } from './ManualTreadmill'
+
+const LOAD_LABEL:Record<LoadType,string>={total:'kg',per_side:'kg por lado',per_hand:'kg por mano',plates_per_side_plus_bar:'kg de discos por lado',assistance:'kg de ayuda',bodyweight:'kg adicionales'}
+type Edit = {row:SetRow; reps:string; load:string; rir:string}
+const viewNumber=(n:number|null)=>n==null?'':String(n).replace('.',',')
+
+export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:ClosedWorkoutRef;name:string;onBack:()=>void }) {
+  const {exercises}=useData()
+  const byId=new Map(exercises.map(x=>[x.id,x]))
+  const [rows,setRows]=useState<SetRow[]|null>(null)
+  const [cardio,setCardio]=useState<HistoryCardioLog[]>([])
+  const [editing,setEditing]=useState<Edit|null>(null)
+  const [adding,setAdding]=useState(false)
+  const [addId,setAddId]=useState('')
+  const [query,setQuery]=useState('')
+  const [n,setN]=useState('1')
+  const [reps,setReps]=useState('')
+  const [weight,setWeight]=useState('')
+  const [rir,setRir]=useState('')
+  const [manual,setManual]=useState(false)
+  const [saving,setSaving]=useState(false)
+  const [error,setError]=useState('')
+  const [message,setMessage]=useState('')
+  const lock=useRef(false)
+  const target=useCallback(async()=>{
+    const r=await supabase.from('sessions').select('id,date,ended_at').eq('id',session.id).eq('date',session.date).eq('status','done').maybeSingle()
+    if(r.error || !r.data)throw Error('Esta sesión ya no aparece como completada.')
+  },[session.id,session.date])
+  const load=useCallback(async()=>{
+    try {
+      await target()
+      const [sets,logs]=await Promise.all([
+        supabase.from('sets').select('*').eq('session_id',session.id).eq('done',true).order('set_number'),
+        supabase.from('cardio_logs').select('id,session_id,date,kind,machine,minutes,protocol').eq('session_id',session.id).order('created_at'),
+      ])
+      if(sets.error||logs.error)throw Error('No se pudo cargar el entrenamiento.')
+      setRows((sets.data??[]) as SetRow[])
+      setCardio((logs.data??[]) as HistoryCardioLog[])
+    } catch (e) {setError(e instanceof Error?e.message:'No se pudo cargar el entrenamiento.')}
+  },[session.id,target])
+  useEffect(()=>{void load()},[load])
+  async function saveEdit() {
+    if(lock.current || !editing)return
+    const ex=byId.get(editing.row.exercise_id)
+    const values=ex&&closedSeriesValues(editing.reps,editing.load,editing.rir,isometricCore(ex.name))
+    if(!values){setError('Revisa las repeticiones, el peso o el RIR.');return}
+    lock.current=true;setSaving(true);setError('');setMessage('')
+    try{
+      await target()
+      const old=editing.row
+      let q=supabase.from('sets').update(ex && isometricCore(ex.name) ? {reps:values.reps} : values).eq('id',old.id).eq('session_id',session.id).eq('done',true)
+      for(const field of ['reps','load_kg','rir'] as const)q=old[field]===null?q.is(field,null):q.eq(field,old[field])
+      const r=await q.select('*').maybeSingle()
+      if(r.error||!r.data)throw Error('Esta serie cambió o no pudo guardarse. Vuelve a abrir la sesión.')
+      setRows(curr=>curr?.map(row=>row.id===old.id?r.data as SetRow:row)??null)
+      setEditing(null);setMessage('Serie corregida.')
+    }catch(e){setError(e instanceof Error?e.message:'No se pudo guardar.')}
+    finally{lock.current=false;setSaving(false)}
+  }
+  async function addSets() {
+    if(lock.current||!addId)return
+    const ex=byId.get(addId)
+    const values=ex&&closedSeriesValues(reps,weight,rir,isometricCore(ex.name))
+    if(!values || !/^([1-9]|10)$/.test(n)){setError('Revisa las series y las repeticiones.');return}
+    lock.current=true;setSaving(true);setError('');setMessage('')
+    try {
+      await target()
+      const existing=await supabase.from('sets').select('set_number').eq('session_id',session.id).eq('exercise_id',addId).order('set_number',{ascending:false}).limit(1)
+      if(existing.error)throw Error('No se pudieron comprobar las series anteriores.')
+      const offset=Number(existing.data?.[0]?.set_number??0)
+      const r=await supabase.from('sets').insert(Array.from({length:Number(n)},(_,i)=>({
+        id:crypto.randomUUID(),session_id:session.id,exercise_id:addId,set_number:offset+i+1,
+        ...values,done:true,is_warmup:false,
+      }))).select('*')
+      if(r.error||r.data?.length!==Number(n))throw Error('No se confirmó el guardado. Vuelve a abrir la sesión antes de repetir.')
+      setRows(current=>[...(current??[]),...r.data as SetRow[]])
+      setAdding(false);setMessage('Series añadidas al historial.')
+    }catch(e){setError(e instanceof Error?e.message:'No se pudieron añadir las series.')}
+    finally{lock.current=false;setSaving(false)}
+  }
+  const groups=new Map<string,SetRow[]>()
+  for(const row of rows??[])groups.set(row.exercise_id,[...(groups.get(row.exercise_id)??[]),row])
+  const chosen=byId.get(addId)
+  const timed=!!chosen&&isometricCore(chosen.name)
+  const search=exerciseSearchText(query)
+  return <div className="screen">
+    <button className="link back" type="button" disabled={saving} onClick={onBack}>← Hoy</button>
+    <h2>{name}</h2>
+    <p>{historyCardioDate(session)} · Sesión cerrada</p>
+    <p className="muted">Corrige lo que hiciste sin reabrir el entreno ni cambiar la fecha o el cierre.</p>
+    {message&&<p role="status">{message}</p>}
+    {error&&<p role="alert" className="err">{error}</p>}
+    {!rows&&!error&&<p role="status">Cargando series…</p>}
+    {rows?.length===0&&<p>No hay series completadas.</p>}
+    {[...groups].map(([key,items])=>{
+      const ex=byId.get(key)
+      if(!ex)return null
+      const time=isometricCore(ex.name)
+      return <details key={key} className="card">
+        <summary>{ex.name} · {items.filter(row=>!row.is_warmup).length} series</summary>
+        <ol className="closed-workout-list">{items.map(row=><li key={row.id}>
+          <span>{row.is_warmup?'Aproximación':'Serie '+row.set_number}: {row.reps??'—'} {time?'s':'reps'}{row.load_kg!=null&&!time?` · ${viewNumber(row.load_kg)} ${LOAD_LABEL[ex.load_type]}`:''}{row.rir!=null&&!time?` · RIR ${row.rir}`:''}</span>
+          <button type="button" className="link" disabled={saving} aria-label={`Editar ${ex.name}, serie ${row.set_number}`} onClick={()=>{setAdding(false);setError('');setEditing({row,reps:viewNumber(row.reps),load:viewNumber(row.load_kg),rir:viewNumber(row.rir)})}}>Editar</button>
+          {editing?.row.id===row.id&&<div className="history-cardio-form">
+            <label>{time?'Segundos':'Repeticiones'}<input inputMode="numeric" disabled={saving} value={editing.reps} onChange={e=>setEditing({...editing,reps:e.target.value})} /></label>
+            {!time&&<><label>Carga ({LOAD_LABEL[ex.load_type]})<input inputMode="decimal" disabled={saving} value={editing.load} onChange={e=>setEditing({...editing,load:e.target.value})} /></label>
+            <label>RIR<input inputMode="numeric" disabled={saving} value={editing.rir} onChange={e=>setEditing({...editing,rir:e.target.value})} /></label></>}
+            <button type="button" className="primary" disabled={saving} onClick={()=>void saveEdit()}>Guardar serie</button>
+            <button type="button" className="link" disabled={saving} onClick={()=>{setEditing(null);setError('')}}>Cancelar</button>
+          </div>}
+        </li>)}</ol>
+      </details>
+    })}
+    {rows&&!adding&&<button type="button" className="ghost" disabled={saving} onClick={()=>{setEditing(null);setAdding(true);setError('');setMessage('')}}>+ Añadir series hechas</button>}
+    {adding&&<section className="card history-cardio-form">
+      <h3>Añadir series hechas</h3><p className="muted">Si las series tienen cargas distintas, añádelas por separado.</p>
+      <label>Buscar ejercicio<input type="search" value={query} disabled={saving} onChange={e=>{setQuery(e.target.value);setAddId('')}} /></label>
+      <label>Ejercicio<select value={addId} disabled={saving} onChange={e=>setAddId(e.target.value)}>
+        <option value="">Elige un ejercicio</option>{exercises.filter(ex=>exerciseSearchText(ex.name).includes(search)).map(ex=><option key={ex.id} value={ex.id}>{ex.name}</option>)}
+      </select></label>
+      <label>Series<input inputMode="numeric" value={n} disabled={saving} onChange={e=>setN(e.target.value)} /></label>
+      <label>{timed?'Segundos':'Repeticiones'}<input inputMode="numeric" value={reps} disabled={saving} onChange={e=>setReps(e.target.value)} /></label>
+      {!timed&&<><label>Carga{chosen?` (${LOAD_LABEL[chosen.load_type]})`:''}<input inputMode="decimal" value={weight} disabled={saving} onChange={e=>setWeight(e.target.value)} /></label>
+      <label>RIR<input inputMode="numeric" value={rir} disabled={saving} onChange={e=>setRir(e.target.value)} /></label></>}
+      <button type="button" className="primary" disabled={saving||!addId} onClick={()=>void addSets()}>Guardar series hechas</button>
+      <button type="button" className="link" disabled={saving} onClick={()=>{setAdding(false);setError('')}}>Cancelar</button>
+    </section>}
+    {rows&&<section className="card">
+      <h3>Cardio registrado</h3>
+      {cardio.map(log=><div key={log.id}><strong>{historyCardioTitle(log)} · {cardioDurationLabel(recordedCardioSeconds(log))}</strong><ManualTreadmillDetails protocol={log.protocol} /></div>)}
+      {!cardio.length&&<p>Sin cardio registrado.</p>}
+      {!manual&&!cardio.some(log=>/cinta|trotadora/i.test(log.machine??''))&&<button type="button" className="link" onClick={()=>setManual(true)}>Registrar cinta ya realizada</button>}
+    </section>}
+    {manual&&<ManualTreadmill sessionId={session.id} onCancel={()=>setManual(false)} onSaved={()=>{setManual(false);setMessage('Cinta guardada.');void load()}} />}
+  </div>
+}

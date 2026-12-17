@@ -7,11 +7,12 @@ const ROUTINE_ICONS: Record<number, { label: string; path: string; head?: [numbe
   5: { label: 'Torso', path: 'M8 3 3 6l-2 5 5 2 2-3v11h8V10l2 3 5-2-2-5-5-3c0 3-8 3-8 0ZM9 10h6m-5 4h4m-3 3h2' },
 }
 
-export default function RoutineCycle({ cycle, order, counts = {}, names, free }: {
+export default function RoutineCycle({ cycle, order, counts = {}, names, free, onOpen }: {
   cycle: number
   order: number[]
   counts?: Readonly<Record<number, number>>
   names: Record<number, string>
+  onOpen?: (day:number)=>void
   free?: {style:FreeStyle; minutes:number; date:string}
 }) {
   return <section className="card routine-cycle" aria-labelledby="routine-cycle-title">
@@ -24,8 +25,7 @@ export default function RoutineCycle({ cycle, order, counts = {}, names, free }:
         const name = names[value] ?? (value ? 'Rutina ' + value : 'Espacio pendiente')
         const count = counts[value] ?? 0
         const label = count > 1 ? name + ' · ' + count + ' veces en este ciclo' : name
-        return <li key={i} aria-label={label} title={label} className={value ? 'filled' : ''}>
-          {icon ? <>
+        const content=icon ? <>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
               <path d={icon.path} />
@@ -33,7 +33,9 @@ export default function RoutineCycle({ cycle, order, counts = {}, names, free }:
             </svg>
             <small aria-hidden="true">{icon.label}</small>
             {count > 1 && <span className="routine-repeat" aria-hidden="true">×{count}</span>}
-          </> : <span aria-hidden="true">·</span>}
+          </> : <span aria-hidden="true">·</span>
+        return <li key={i} aria-label={label} title={label} className={value ? 'filled' : ''}>
+          {icon && onOpen ? <button type="button" className="routine-cycle-open" aria-label={'Editar última sesión de '+name} onClick={()=>onOpen(value)}>{content}</button> : content}
         </li>
       })}
     </ol>

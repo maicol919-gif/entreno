@@ -1,3 +1,5 @@
+import ClosedWorkoutEditor from './ClosedWorkoutEditor'
+import { compareClosedWorkout, latestClosedWorkoutByDay, type ClosedWorkoutRef } from '../lib/closedWorkout'
 import { applySwapPreferences, swapPreferences } from '../lib/swapMemory'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -223,6 +225,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [completed, setCompleted] = useState(0)
   /** número de día -> series hechas ese día en el ciclo actual */
   const [cycleOrder, setCycleOrder] = useState<number[]>([])
+  const [latestClosedByDay,setLatestClosedByDay]=useState<ReadonlyMap<string,ClosedWorkoutRef>>(new Map())
+  const [closedEditor,setClosedEditor]=useState<ClosedWorkoutRef|null>(null)
   const [lastRoutineDates, setLastRoutineDates] = useState<ReadonlyMap<string, string> | null>(null)
   const [cycleCounts, setCycleCounts] = useState<Record<number, number>>({})
   const [completedCounts, setCompletedCounts] = useState<Record<number, number>>({})
@@ -335,6 +339,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     }
     if (!doneError && doneRows) {
       setLastRoutineDates(latestRoutineDates(doneRows, today))
+      setLatestClosedByDay(latestClosedWorkoutByDay(doneRows,today))
       setRecentCore(doneRows.filter(r => r.date <= today && r.id !== cur?.id).slice(-2).reverse().map(r =>
         new Set([...r.sets.filter(set => !set.is_warmup).map(set => set.exercise_id), ...((r.workout_plan as SavedWorkout | null)?.guidedCore?.moves ?? [])])
       ))
@@ -990,6 +995,9 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     )
   }
 
+  if (closedEditor) return <ClosedWorkoutEditor key={closedEditor.id} session={closedEditor}
+    name={days.find(day=>day.id===closedEditor.day_id)?.name ?? 'Entrenamiento'} onBack={()=>{setClosedEditor(null);void refresh()}} />
+
   if (openCardio && session && cardio) {
     return <Cardio plan={cardio} sessionId={session.id} sessionDate={session.date} legCtx={legCtx} week={visibleWeek} maxMinutes={remainingMs == null ? null : Math.floor(remainingMs / 60000)} remainingPlannedMinutes={targetLeft} plannedMinutes={plannedCardio} recordedMinutes={cardioMin} workoutDeadline={workoutDeadline} workoutStarted={Number.isFinite(startedAt) ? startedAt : null} onBack={() => setOpenCardio(false)} />
   }
@@ -997,6 +1005,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   if (loading) return <div className="screen"><p>Cargando…</p></div>
 
   const showSummary = !!summary && !!session && ack !== session.id
+  const latestClosed=[...latestClosedByDay.values()].sort((a,b)=>compareClosedWorkout(b,a))[0]
+  function showClosedWorkout(id:string | null | undefined) {
+    const row=id?latestClosedByDay.get(id):undefined
+    if(!row)return
+    setClosedEditor(row)
+    window.scrollTo({top:0})
+  }
+
 
   return (
     <div className="screen">
@@ -1020,7 +1036,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       </section>
 
       <RoutineCycle cycle={showSummary ? week : Math.max(1, currentCycleNumber + (settings.week_offset ?? 0))}
-        order={showSummary ? completedOrder : cycleOrder} counts={showSummary ? completedCounts : cycleCounts} names={routineNames} free={latestFree?.workout_plan?.freeStyle ? {style:latestFree.workout_plan.freeStyle,minutes:Math.round((latestFree.workout_plan.freeEndedElapsed??0)/60),date:latestFree.date} : undefined} />
+        order={showSummary ? completedOrder : cycleOrder} counts={showSummary ? completedCounts : cycleCounts} names={routineNames} onOpen={number=>{
+          const day=days.find(d=>d.weekday===number && d.is_active!==false) ?? days.find(d=>d.weekday===number)
+          showClosedWorkout(day?.id)
+        }} free={latestFree?.workout_plan?.freeStyle ? {style:latestFree.workout_plan.freeStyle,minutes:Math.round((latestFree.workout_plan.freeEndedElapsed??0)/60),date:latestFree.date} : undefined} />
+
+      {latestClosed && <button className="link" type="button" onClick={()=>showClosedWorkout(latestClosed.day_id)}>
+        Editar último entreno · {days.find(d=>d.id===latestClosed.day_id)?.name ?? 'Ver sesión'}
+      </button>}
 
       <dialog ref={controls} className="notification-sheet hoy-controls" aria-labelledby="hoy-panel-title"
         onCancel={(event) => { if (starting.current) event.preventDefault() }}>

@@ -976,3 +976,8 @@ label { color: #a4b1ad; }
 .workout-fold-content { margin-top:.65rem; }
 .workout-detail-list { list-style:none; margin:0 0 .45rem; padding:0; }
 .workout-detail-list li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.25rem .75rem; padding:.32rem 0; font-size:.9rem; }
+.routine-cycle-open { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:transparent; color:inherit; border:0; width:100%; min-height:58px; padding:4px 2px; }
+.routine-cycle-open:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.closed-workout-list { padding-inline-start:1.15rem; }
+.closed-workout-list > li { margin-block:.3rem; }
+.closed-workout-list > li > .link { margin-inline-start:.55rem; min-height:40px; }
