@@ -100,6 +100,7 @@ interface Props {
   /** reemplazos sugeridos (mismo músculo, disponibles) */
   getAlternatives: (discomfort: boolean, performed: number) => Exercise[]
   onReplace: (exerciseId: string | null, performed: number) => Promise<boolean>
+  allowRemoveFromSession?: boolean
 }
 
 
@@ -114,7 +115,7 @@ function ExerciseNoteField({value,onChange,onBlur,forDiscomfort=false}:{
   </>
 }
 
-export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started, practice = false, practiceRows, superset, onWorkingCount }: Props) {
+export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, allowRemoveFromSession=false, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started, practice = false, practiceRows, superset, onWorkingCount }: Props) {
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [mode, setMode] = useState<'normal'|'3/7'>('normal')
   const [activating,setActivating] = useState(false)
@@ -165,6 +166,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [pending, setPending] = useState(0)
   const [showApproach, setShowApproach] = useState(true)
   const [showGuide, setShowGuide] = useState(false)
+  const [confirmRemove,setConfirmRemove]=useState(false)
   const [action, setAction] = useState<'change'|'discomfort-change'|null>(null)
   useEffect(() => {
     if (!action) return
@@ -481,11 +483,13 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     if (!setsRef.current || changing || pending || activating || (curl37Active && !discomfort)) return
     setChanging(true);setChangeError('')
     try {
-      const n=setsRef.current.filter(x=>x.done).length
+      const n=setsRef.current.filter(x=>x.done && !x.is_warmup).length
       if(discomfort && !await saveExerciseNote({uncomfortable:true,discomfort_reason:discomfortReason ?? 'otra'})) { setChangeError('No se pudo guardar la molestia. Inténtalo otra vez.'); return }
-      if(!await onReplace(id,n))setChangeError('No se pudo cambiar. Comprueba que las series estén guardadas.')
+      if(!await onReplace(id,n))setChangeError(id===null?'No se pudo quitar. Comprueba que las series estén guardadas.':'No se pudo cambiar. Comprueba que las series estén guardadas.')
     }finally{setChanging(false)}
   }
+  const finishedWorkingCount = sets?.filter(row=>row.done && !row.is_warmup).length ?? 0
+  const canRemoveFromSession = allowRemoveFromSession && !curl37Active && !!sets && finishedWorkingCount < rx.sets
   const allDone = !!sets && sets.length > 0 && sets.every((r) => r.done)
   const replacementOptions = sets && (action === 'change' || action === 'discomfort-change')
     ? getAlternatives(action === 'discomfort-change', sets.filter(r => r.done).length)
@@ -527,7 +531,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       {exercise.fixed_note && !/^anota la inclinaci[oó]n del banco/i.test(exercise.fixed_note.trim()) && !timed && <p className="fixed">{exercise.fixed_note}</p>}
       {flag && <p className="muted">Este ejercicio te incomodó antes.</p>}
       {showGuide && <GuidePanel key={exercise.id} exercise={exercise}/>}
-      {changeError && !action && <p className="err" role="alert">{changeError}</p>}
+      {changeError && !action && !confirmRemove && <p className="err" role="alert">{changeError}</p>}
       {action && <div className="exercise-sheet-backdrop" onClick={()=>{if(!changing) setAction(null)}}>
         <section className="card exercise-action-sheet" role="dialog" aria-modal="true" aria-label="Cambiar ejercicio" onClick={e=>e.stopPropagation()}>
           <button type="button" className="exercise-icon sheet-close" onClick={()=>setAction(null)} disabled={changing} aria-label="Cerrar">×</button>
@@ -663,6 +667,18 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           )}
         </div>}
         {!curl37Active && !activating && sets?.length !== undefined && !sets.some(r=>r.done) && <button type="button" className="link workout-secondary" onClick={()=>{setChangeError('');setPreview(null);setChosenAlt(null);setAction('change')}}>Cambiar</button>}
+        {canRemoveFromSession && (!confirmRemove
+          ? <button type="button" className="link workout-secondary" disabled={changing || !!pending || activating}
+              onClick={()=>{setChangeError('');setConfirmRemove(true)}}>
+              {finishedWorkingCount ? 'Quitar series pendientes' : 'Quitar del entreno'}
+            </button>
+          : <div className="card" role="group" aria-label="Confirmar quitar del entreno">
+              <p>{finishedWorkingCount ? 'Solo se quitan las series pendientes. Las que ya hiciste quedan guardadas.' : 'Se quita de esta sesión, no de la biblioteca ni de otras rutinas.'}</p>
+              <button type="button" className="primary" disabled={changing || !!pending || activating}
+                onClick={()=>void doReplace(null,false)}>{changing?'Guardando…':'Sí, quitar'}</button>
+              <button type="button" className="link" disabled={changing} onClick={()=>{setChangeError('');setConfirmRemove(false)}}>Cancelar</button>
+              {changeError && <p className="err" role="alert">{changeError}</p>}
+            </div>)}
         {!curl37Active && !activating && onDefer && canDefer(sets != null,sets?.filter(r=>r.done).length ?? 0,true) && <button type="button" className="link workout-secondary" onClick={onDefer}>◷ Más tarde</button>}
       </section>
 

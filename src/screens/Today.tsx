@@ -732,7 +732,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
   async function replaceExercise(item: RoutineItem, replacementId: string | null, performed: number): Promise<boolean>{
     if(!session || session.status!=='in_progress')return false
-    const data = await supabase.from('sets').select('id',{head:true,count:'exact'}).eq('session_id',session.id).eq('exercise_id',item.exercise_id).eq('done',true)
+    const data = await supabase.from('sets').select('id',{head:true,count:'exact'}).eq('session_id',session.id).eq('exercise_id',item.exercise_id).eq('done',true).eq('is_warmup',false)
     if(data.error || data.count!==performed)return false
     const base= snapshot ?? {version:1 as const,variant,items:activeItems.map(i=>{const rx=rxFor(i,exById.get(i.exercise_id)!);return {...i,sets:rx.sets,rep_min:rx.repMin,rep_max:rx.repMax,rir_target:rx.rirTarget}}),maxMinutes:budget,cardioMinutes:plannedCardio,cardioOptional:cardio?.optional??true,restSeconds:settings.rest_seconds,week}
     const alt=replacementId ? exById.get(replacementId) : null
@@ -748,7 +748,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     if(!amended)return false
     if(exById.get(item.exercise_id)?.muscle_primary==='Abdomen') amended.guidedCoreEnabled=false
     if(!replacementId) amended.skipped=(base.skipped??0)+1
-    const result=await supabase.from('sessions').update({workout_plan:amended}).eq('id',session.id).eq('status','in_progress').select('id')
+    const update = supabase.from('sessions').update({workout_plan:amended}).eq('id',session.id).eq('status','in_progress')
+    const result=await (snapshot ? update.eq('workout_plan',JSON.stringify(snapshot)) : update.is('workout_plan',null)).select('id')
     if(result.error||!result.data?.length)return false
     setSession({...session,workout_plan:amended});setOpenItem(null)
     return true
@@ -983,6 +984,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
           if (performed > 0) recorded.add(ex.id)
           return sessionOptions(ex, snapshot?.special==='smith' ? exercises.filter(isSmithEquipment) : regularExercises, activeItems, discomfort, [...recorded], false, swaps.alternativesFor(ex.id), true)
         }}
+        allowRemoveFromSession={session.status==='in_progress'}
         onReplace={(id,performed)=>replaceExercise(openItem,id,performed)}
       />
     )

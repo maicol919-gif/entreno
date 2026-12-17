@@ -167,6 +167,34 @@ async function main(){
      assert.equal(session.status,'in_progress');
      assert.equal(JSON.stringify(historical),frozenHistory);
      assert.deepEqual(errors,[]);
+     if(process.env.QA_REMOVE_EXERCISE==='1') {
+       const target=before.find(x=>x.exercise_id==='curl-seat');
+       const label=/^Curl martillo sentado/;
+       await plan.getByRole('button',{name:label}).click();
+       await button('Quitar del entreno').click();
+       await button('Cancelar').click();
+       assert(session.workout_plan.items.some(x=>x.id===target.id));
+       await button('Quitar del entreno').click();
+       await button('Sí, quitar').click();
+       await plan.waitFor();
+       assert(!session.workout_plan.items.some(x=>x.id===target.id));
+       assert.equal(await plan.getByRole('button',{name:label}).count(),0);
+       await p.reload();
+       await card.waitFor();
+       assert.equal(await plan.getByRole('button',{name:label}).count(),0);
+       const originalLabel=exercises.find(e=>e.id===original.exercise_id).name;
+       await plan.getByRole('button',{name:new RegExp('^'+originalLabel)}).click();
+       await button('Quitar series pendientes').click();
+       await button('Sí, quitar').click();
+       await plan.waitFor();
+       assert.equal(session.workout_plan.items.find(x=>x.id===before[0].id).sets,1);
+       assert.equal(original.done,true);
+       assert.equal(original.load_kg,35);
+       assert.equal(writes.filter(([table])=>table==='session_exercise_notes').length,0);
+       assert.equal(session.status,'in_progress');
+       assert.deepEqual(errors,[]);
+       console.log('PASS mobile: cancel, omit one unperformed exercise and retain completed series in a partial one');
+     }
      console.log('PASS mobile: add, register 3 sets, reload, preserve prior work and leave session open');
      return;
    }
