@@ -911,7 +911,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     ? guidedPhases(planCatalog,new Set(Object.keys(flags)),recentCore) : []
   const canChooseCore = replaceable.length > 0 && cardioMin === 0 && session?.status === 'in_progress' && readRun()?.sessionId !== sessionId
   const canGuide = canChooseCore && guided.length > 0
-  const coreMode = coreSelection?.sessionId === sessionId ? coreSelection?.mode : null
+  const coreMode = coreSelection?.sessionId === sessionId ? (coreSelection?.mode ?? 'manual') : 'manual'
   // A selected mode is only a preview. Re-checking eligibility must not flash the manual rows.
   const showCoreChoice = canGuide || (canChooseCore && coreMode === 'guided' && coreEligible !== sessionId)
   const showManualCore = !showCoreChoice || coreMode === 'manual'
@@ -1162,11 +1162,10 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
                 {item.id === firstCore && <div id="session-core">
                   <div className="new-core-heading"><h3>Core</h3>{showManualCore && <span>{timePlan.core} min estimados</span>}</div>
                   {showCoreChoice && <>
-                    {coreMode === null && <p className="muted">Elige cómo hacer el core.</p>}
-                    <div className="row" role="group" aria-label="Modo de core">
-                      <button type="button" className={coreMode === 'manual' ? 'primary' : 'ghost'} aria-pressed={coreMode === 'manual'} onClick={() => chooseCoreMode('manual')}>Core por series</button>
-                      <button type="button" className={coreMode === 'guided' ? 'primary' : 'ghost'} aria-pressed={coreMode === 'guided'} disabled={!canGuide} onClick={() => chooseCoreMode('guided')}>Core guiado</button>
-                    </div>
+                    <button type="button" className="ghost" disabled={coreMode === 'manual' && !canGuide}
+                      onClick={() => chooseCoreMode(coreMode === 'guided' ? 'manual' : 'guided')}>
+                      {coreMode === 'guided' ? 'Volver a las series' : 'Cambiar a core guiado'}
+                    </button>
                     {coreMode === 'guided' && <button type="button" className="exrow guided-core-entry" disabled={!canGuide} onClick={() => {setCoreRun({sessionId:session.id,phases:guided});window.scrollTo({top:0})}}>
                       <span><strong>Ver bloque guiado</strong><small>{canGuide ? cardioDurationLabel(guided.reduce((sum, phase) => sum + phase.seconds, 0)) : 'Comprobando disponibilidad…'} · Temporizador y música opcional</small></span><span className="count">›</span>
                     </button>}
