@@ -39,7 +39,7 @@ async function loadAllSets(): Promise<Row[]> {
   return out
 }
 
-export default function Progress() {
+export default function Progress({ onRadar }: { onRadar: () => void }) {
   const { exercises, days } = useData()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -95,7 +95,7 @@ export default function Progress() {
 
   return (
     <div className="screen">
-      <h2>Progreso</h2>
+      <h2>Progreso</h2><button className="ghost" type="button" onClick={onRadar}>Radar personal</button>
       {rows === null && <p>Cargando…</p>}
 
       {rows && (

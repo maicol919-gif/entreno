@@ -8,6 +8,8 @@ import Today from './screens/Today'
 import HistoryTab from './screens/History'
 import SettingsTab from './screens/Settings'
 import Progress from './screens/Progress'
+import PhysicalRadar from './screens/PhysicalRadar'
+import { parseRadar, reminderDue, radarDateAfter } from './lib/physicalRadar'
 import ExerciseLibrary from './screens/ExerciseLibrary'
 import { RestBar, RestProvider, useRest } from './rest'
 import { useMidnightClose } from './lib/midnightClose'
@@ -15,7 +17,7 @@ import UpdateBanner from './UpdateBanner'
 import PasswordRecovery from './screens/PasswordRecovery'
 
 type Tab = 'today' | 'evolution' | 'settings'
-type EvolutionView = 'progress' | 'history' | 'library'
+type EvolutionView = 'progress' | 'history' | 'library' | 'radar'
 
 const TABS: [Tab, string, string][] = [
   ['today', 'Hoy', 'home'],
@@ -66,6 +68,12 @@ export default function App() {
   )
   if (recovering) return <PasswordRecovery onDone={() => setRecovering(false)} />
 
+  let showRadarReminder = false
+  if (tab === 'today') {
+    try { showRadarReminder = reminderDue(parseRadar(localStorage.getItem('entreno.physical-radar.v1:' + auth.user.id)).remind, radarDateAfter(new Date(), 0)) }
+    catch { /* Do not interrupt a workout if browser storage is unavailable. */ }
+  }
+
   return (
     <DataProvider>
       <RestProvider>
@@ -81,6 +89,7 @@ export default function App() {
             : <span className="online-chip"><i /> DATOS AL DÍA</span>}
         </header>
         {midnight && <MidnightStatus closed={midnight.closed} retry={midnight.retry} />}
+        {showRadarReminder && <div className="screen"><button className="ghost" type="button" onClick={() => {setEvolutionView('radar'); setTab('evolution')}}>Revisar marcas del radar</button></div>}
         {tab === 'today' && (midnight ? <Today key={midnight.date} notificationTarget={notificationTarget} /> : <p role="status">Comprobando la sesión activa…</p>)}
         {tab === 'evolution' && <>
           <div className="subtabs" aria-label="Vistas de evolución">
@@ -88,7 +97,7 @@ export default function App() {
             <button className={evolutionView === 'history' ? 'active' : ''} onClick={() => setEvolutionView('history')}>Historial</button>
             <button className={evolutionView === 'library' ? 'active' : ''} onClick={() => setEvolutionView('library')}>Ejercicios</button>
           </div>
-          {evolutionView === 'progress' ? <Progress /> : evolutionView === 'history' ? <HistoryTab /> : <ExerciseLibrary />}
+          {evolutionView === 'progress' ? <Progress onRadar={() => setEvolutionView('radar')} /> : evolutionView === 'radar' ? <PhysicalRadar key={auth.user.id} account={auth.user.id} onExit={() => setEvolutionView('progress')} /> : evolutionView === 'history' ? <HistoryTab /> : <ExerciseLibrary />}
         </>}
         {tab === 'settings' && <SettingsTab />}
       </main>
