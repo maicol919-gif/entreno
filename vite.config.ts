@@ -11,7 +11,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 export default defineConfig({
   define: {
-    __VERSION__: JSON.stringify(pkg.version.split('.').slice(0, 2).join('.')),
+    __VERSION__: JSON.stringify(pkg.version.replace(/\.0$/,'')),
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')),
   },
@@ -24,7 +24,7 @@ export default defineConfig({
         this.emitFile({
           type: 'asset',
           fileName: 'version.json',
-          source: JSON.stringify({ version: pkg.version.split('.').slice(0, 2).join('.'), build: BUILD_ID }),
+          source: JSON.stringify({ version: pkg.version.replace(/\.0$/,''), build: BUILD_ID }),
         })
       },
     },
