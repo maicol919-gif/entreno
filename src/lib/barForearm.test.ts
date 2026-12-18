@@ -14,7 +14,8 @@ describe('variantes de antebrazo con barra en polea', () => {
     for(const x of BAR_FOREARM) {
       expect(GUIDES[x.name]?.setup).toBe(x.setup)
       expect(sideChangeSeconds(x.name)).toBeNull()
-      expect(getAnimatedGuide(x.name)).toBeUndefined()
+      const files = ['flexion-muneca-barra-polea-alta-v1.mp4','extension-muneca-barra-polea-baja-v1.mp4']
+      expect(getAnimatedGuide(x.name)?.video).toBe(files[BAR_FOREARM.indexOf(x)])
     }
   })
 })

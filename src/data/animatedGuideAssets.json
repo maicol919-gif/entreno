@@ -1048,5 +1048,25 @@
     "poster": "plancha-lateral-por-lado-v1.webp",
     "width": 576,
     "height": 378
+  },
+  {
+    "guideName": "Flexión de muñeca con barra en polea de pie",
+    "description": "Con la polea arriba y los codos quietos, realiza solo un giro corto de muñeca y vuelve despacio.",
+    "variantNote": "Esquema 3D de pie y con barra bilateral; el cable baja desde la polea alta.",
+    "aliases": [],
+    "video": "flexion-muneca-barra-polea-alta-v1.mp4",
+    "poster": "flexion-muneca-barra-polea-alta-v1.webp",
+    "width": 576,
+    "height": 378
+  },
+  {
+    "guideName": "Extensión de muñeca con barra en polea de pie",
+    "description": "Con la polea baja y las palmas hacia abajo, eleva los nudillos sin mover los codos y baja despacio.",
+    "variantNote": "Esquema 3D de pie y con barra bilateral.",
+    "aliases": [],
+    "video": "extension-muneca-barra-polea-baja-v1.mp4",
+    "poster": "extension-muneca-barra-polea-baja-v1.webp",
+    "width": 576,
+    "height": 378
   }
 ]
