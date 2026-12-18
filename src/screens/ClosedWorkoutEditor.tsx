@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
-import { closedSeriesValues, type ClosedWorkoutRef } from '../lib/closedWorkout'
+import { closedSeriesValues, closedTimedSeriesLabels, type ClosedWorkoutRef } from '../lib/closedWorkout'
 import { exerciseSearchText } from '../lib/addSessionExercise'
 import { historyCardioDate, historyCardioTitle, type HistoryCardioLog } from '../lib/historyCardio'
 import { cardioDurationLabel, recordedCardioSeconds } from '../lib/cardioDuration'
@@ -124,10 +124,10 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
       return <details key={key} className="closed-workout-exercise">
         <summary>{ex.name} · {items.filter(row=>!row.is_warmup).length} series</summary>
         <ol className="closed-workout-list">{items.map(row=><li key={row.id}>
-          <span>{row.is_warmup?'Aproximación':'Serie '+row.set_number}: {row.reps??'—'} {time?'s':'reps'}{row.load_kg!=null&&!time?` · ${viewNumber(row.load_kg)} ${LOAD_LABEL[ex.load_type]}`:''}{row.rir!=null&&!time?` · RIR ${row.rir}`:''}</span>
+          <span>{row.is_warmup?'Aproximación':'Serie '+row.set_number}: {row.reps??'—'} {time?closedTimedSeriesLabels(ex.name).unit:'reps'}{row.load_kg!=null&&!time?` · ${viewNumber(row.load_kg)} ${LOAD_LABEL[ex.load_type]}`:''}{row.rir!=null&&!time?` · RIR ${row.rir}`:''}</span>
           <button type="button" className="link" disabled={saving} aria-label={`Editar ${ex.name}, serie ${row.set_number}`} onClick={()=>{setAdding(false);setError('');setEditing({row,reps:viewNumber(row.reps),load:viewNumber(row.load_kg),rir:viewNumber(row.rir)})}}>Editar</button>
           {editing?.row.id===row.id&&<div className="history-cardio-form">
-            <label>{time?'Segundos':'Repeticiones'}<input inputMode="numeric" disabled={saving} value={editing.reps} onChange={e=>setEditing({...editing,reps:e.target.value})} /></label>
+            <label>{time?closedTimedSeriesLabels(ex.name).input:'Repeticiones'}<input inputMode="numeric" disabled={saving} value={editing.reps} onChange={e=>setEditing({...editing,reps:e.target.value})} /></label>
             {!time&&<><label>Carga ({LOAD_LABEL[ex.load_type]})<input inputMode="decimal" disabled={saving} value={editing.load} onChange={e=>setEditing({...editing,load:e.target.value})} /></label>
             <label>RIR<input inputMode="numeric" disabled={saving} value={editing.rir} onChange={e=>setEditing({...editing,rir:e.target.value})} /></label></>}
             <button type="button" className="primary" disabled={saving} onClick={()=>void saveEdit()}>Guardar serie</button>
@@ -145,7 +145,7 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
         <option value="">Elige un ejercicio</option>{exercises.filter(ex=>exerciseSearchText(ex.name).includes(search)).map(ex=><option key={ex.id} value={ex.id}>{ex.name}</option>)}
       </select></label>
       <label>Series<input inputMode="numeric" value={n} disabled={saving} onChange={e=>setN(e.target.value)} /></label>
-      <label>{timed?'Segundos':'Repeticiones'}<input inputMode="numeric" value={reps} disabled={saving} onChange={e=>setReps(e.target.value)} /></label>
+      <label>{timed?closedTimedSeriesLabels(chosen?.name).input:'Repeticiones'}<input inputMode="numeric" value={reps} disabled={saving} onChange={e=>setReps(e.target.value)} /></label>
       {!timed&&<><label>Carga{chosen?` (${LOAD_LABEL[chosen.load_type]})`:''}<input inputMode="decimal" value={weight} disabled={saving} onChange={e=>setWeight(e.target.value)} /></label>
       <label>RIR<input inputMode="numeric" value={rir} disabled={saving} onChange={e=>setRir(e.target.value)} /></label></>}
       <button type="button" className="primary" disabled={saving||!addId} onClick={()=>void addSets()}>Guardar series hechas</button>

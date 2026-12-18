@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import { closedSeriesValues, latestClosedWorkoutByDay } from './closedWorkout'
+import { closedSeriesValues, closedTimedSeriesLabels, latestClosedWorkoutByDay } from './closedWorkout'
 const row=(id:string,date:string,time:string,day_id:string|null='pull')=>({id,date,day_id,started_at:date+'T'+time+'Z',ended_at:null})
 describe('editing a closed session',()=>{
  it('selects latest matching routine across days, not the earliest or future',()=>{
@@ -11,4 +11,9 @@ describe('editing a closed session',()=>{
   expect(closedSeriesValues('50','','',true)).toEqual({reps:50,load_kg:null,rir:null})
   for(const [r,w,rir] of [['-1','8','2'],['2,5','8','2'],['12','NaN','2'],['12','8','7']])expect(closedSeriesValues(r,w,rir,false)).toBeNull()
  })
+})
+
+it('keeps elapsed time per side separate from front plank', () => {
+  expect(closedTimedSeriesLabels('Plancha lateral')).toEqual({input:'Segundos por lado', unit:'s por lado'})
+  expect(closedTimedSeriesLabels('Plancha')).toEqual({input:'Segundos', unit:'s'})
 })

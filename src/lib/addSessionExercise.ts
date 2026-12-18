@@ -7,7 +7,10 @@ export const RUSSIAN_TWIST_SEED = {
   load_type: 'total', min_increment_kg: 2, rep_min: 12, rep_max: 12, rest_seconds: 45,
 } as const
 
+export const SIDE_PLANK = 'Plancha lateral'
+
 export const EXTRA_CORE_SEEDS = [
+  { ...RUSSIAN_TWIST_SEED, name:SIDE_PLANK, equipment:'Peso corporal y colchoneta', load_type:'bodyweight', min_increment_kg:1, rep_min:20, rep_max:30 },
   RUSSIAN_TWIST_SEED,
   { ...RUSSIAN_TWIST_SEED, name:'Rueda abdominal', equipment:'Rueda abdominal y colchoneta', load_type:'bodyweight', min_increment_kg:1 },
   { ...RUSSIAN_TWIST_SEED, name:'Elevaciones de piernas colgado', equipment:'Barra de dominadas', load_type:'bodyweight', min_increment_kg:1 },

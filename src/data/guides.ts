@@ -1,3 +1,4 @@
+import { SIDE_PLANK } from '../lib/addSessionExercise'
 import { apexForearm } from '../lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from '../lib/exerciseNames'
 
@@ -19,6 +20,11 @@ export const GUIDES: Record<string, Guide> = {
     errors: ["Balancear la pesa con los brazos", "Forzar el giro o seguir si aparece dolor"],
   },
   ...Object.fromEntries(apexForearm.map(ex => [ex.name, ex.guide])),
+  [SIDE_PLANK]: {
+    setup: "De lado, antebrazo en el suelo y codo debajo del hombro. Junta los pies o escalónalos para ganar estabilidad.",
+    steps: ["Eleva la cadera hasta alinear hombro, cadera y tobillo. Respira con normalidad.", "Mantén el mismo tiempo en el otro lado. Registra segundos por lado; los dos lados cuentan como una serie."],
+    errors: ["Dejar caer o rotar la cadera", "Cargar el hombro fuera de la línea del codo o continuar si molesta"],
+  },
   "Rueda abdominal": {
     setup: "Arrodíllate sobre una colchoneta y coloca la rueda bajo los hombros. Aprieta abdomen y glúteos.",
     steps: ["Lleva la rueda adelante solo hasta donde puedas mantener el tronco firme.", "Vuelve despacio sin sentarte sobre los talones antes de recuperar la rueda."],
