@@ -1,5 +1,7 @@
 import ManualTreadmill, { ManualTreadmillDetails } from './ManualTreadmill'
 import { keepCardioScreenAwake } from '../lib/cardioScreenWake'
+import TreadmillAdjustmentForm from './TreadmillAdjustmentForm'
+import { activeTreadmillAdjustment, recordedTreadmillSteps, type TreadmillAdjustment } from '../lib/liveTreadmill'
 import OtherMachine from './OtherMachine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -150,6 +152,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const [err, setErr] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState(false)
+  const [adjustSegment, setAdjustSegment] = useState<number | null>(null)
   const [flash, setFlash] = useState<{ key: number; kind: Segment['kind'] } | null>(null)
   const lastIndex = useRef(-1)
   const savingRef = useRef(false)
@@ -398,6 +401,22 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     setPhase('plan')
   }
 
+  function showRunningOptions() {
+    setPreviewLimit(maxMinutes); setPreviewChanged(false); setRoute('guided')
+  }
+
+  function registerAdjustment(segment: number, values: Pick<TreadmillAdjustment, 'speed' | 'incline'>) {
+    if (!run || run.endedAt != null || phase !== 'plan') return 'Este cardio ya terminó.'
+    const at = Date.now(), elapsedNow = cardioElapsedSeconds(run, at, workoutDeadline)
+    if (locate(segs, elapsedNow)?.index !== segment || (workoutDeadline != null && at >= workoutDeadline))
+      return 'El tramo cambió. Abre el ajuste del tramo actual.'
+    const previous = run.treadmillAdjustments ?? []
+    if (previous.length >= 100) return 'Ya llegaste al máximo de ajustes de esta sesión.'
+    const next = { ...run, treadmillAdjustments: [...previous, { segment, at: elapsedNow, ...values }] }
+    setNow(at); setRun(next); persistRun(next); setAdjustSegment(null)
+    return null
+  }
+
   const workedSec = Math.min(total, elapsed)
   const completed = run != null && (finished || workedSec >= total)
 
@@ -412,12 +431,14 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     savingRef.current = true
     setSaving(true)
     setErr(null)
+    const actualSteps = recordedTreadmillSteps(segs, run.treadmillAdjustments ?? [], workedSec)
+    const adjustedPlan = (run.treadmillAdjustments ?? []).some(a => a.at < workedSec && (a.speed !== segs[a.segment]?.speed || a.incline !== segs[a.segment]?.incline))
     const protocol = run.mode === 'custom'
       ? {
           type: 'protocolo_personalizado',
           ...(run.protocolId ? {protocol_id: run.protocolId} : {}),
           ...(run.walkEffort ? {walk_effort:run.walkEffort} : {}),
-          ...(run.walkVariant ? {walk_variant:run.walkVariant, walk_complete:completed} : {}),
+          ...(run.walkVariant ? {walk_variant:run.walkVariant, walk_complete:completed && !adjustedPlan} : {}),
           title: run.protocolTitle ?? 'Protocolo personalizado',
           steps: (run.customSegments ?? []).map((s) => ({ label: s.label, minutes: s.sec / 60, speed_kmh: s.speed, incline_pct: s.incline })),
         }
@@ -426,12 +447,12 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         : run.level === 'media'
           ? { mediumSpeed: run.cfg.mediumSpeed, phase: run.phase }
           : { phase: run.phase }
-    if (run.mode !== 'custom' && (!completed || run.minutes != null)) {
-      Object.assign(protocol, { short: !completed || (run.minutes != null && (run.reducedFromPlan ?? true)), ...(run.minutes != null ? { minutes: run.minutes } : {}) })
+    if (run.mode !== 'custom' && (!completed || adjustedPlan || run.minutes != null)) {
+      Object.assign(protocol, { short: !completed || adjustedPlan || (run.minutes != null && (run.reducedFromPlan ?? true)), ...(run.minutes != null ? { minutes: run.minutes } : {}) })
     }
     const saveId = run.saveId ?? crypto.randomUUID()
     if (!run.saveId) { run.saveId=saveId; persistRun(run) }
-    Object.assign(protocol, {save_id:saveId, elapsed_seconds:workedSec})
+    Object.assign(protocol, {save_id:saveId, elapsed_seconds:workedSec, ...(actualSteps.length ? { actual_steps: actualSteps } : {})})
     const { error } = await supabase.from('cardio_logs').insert({
       id:saveId, session_id: run.sessionId,
       date: run.sessionDate ?? sessionDate,
@@ -466,6 +487,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   // ───────── ejecución guiada ─────────
   if (run && phase === 'plan' && pos) {
     const seg = segs[pos.index]
+    const adjustment = activeTreadmillAdjustment(run.treadmillAdjustments ?? [], pos.index, elapsed)
+    const shown = adjustment ?? seg
     const remaining = Math.max(0, total - elapsed)
     let acc = 0
     const starts = segs.map((s) => {
@@ -502,15 +525,19 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           <div className="runpanels">
             <div>
               <small>INCLINACIÓN</small>
-              <strong>{seg.incline}<span>%</span></strong>
+              <strong>{shown.incline}<span>%</span></strong>
             </div>
             <div>
               <small>VELOCIDAD</small>
-              <strong>{seg.speed.toFixed(1)}<span>km/h</span></strong>
+              <strong>{shown.speed.toLocaleString('es-ES', { maximumFractionDigits: 2 })}<span>km/h</span></strong>
             </div>
           </div>
           <p className="runleft">{fmt(pos.left)}</p>
           <small>Tiempo de este tramo</small>
+          <p className="muted">{adjustment ? 'Valores anotados por ti' : 'Valores sugeridos'}</p>
+          {adjustSegment === pos.index ? <TreadmillAdjustmentForm key={pos.index} speed={shown.speed} incline={shown.incline}
+            onSave={values => registerAdjustment(pos.index, values)} onCancel={()=>setAdjustSegment(null)} />
+            : <button type="button" className="ghost" onClick={()=>setAdjustSegment(pos.index)}>Ajustar tramo</button>}
           {run.walkEffort && <p className="muted">{seg.kind === 'fast' ? WALK_EFFORT_CUE[run.walkEffort] : 'Camina a un ritmo que te deje hablar con comodidad.'}
             {run.walkEffort === 'dura' && seg.kind === 'fast' && isWalkingIntervalProtocol(run.protocolId) ? ' Si tras 2 min aún es fácil, sube un punto la inclinación sin cambiar la velocidad. Si no controlas la marcha, baja.' : ''}
           </p>}
@@ -560,6 +587,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
       <div className="screen">
         <h2>{completed ? 'Cardio completo' : 'Cardio parcial'} · {run.mode === 'custom' ? run.protocolTitle : LEVEL_LABEL[run.level]}</h2>
         <p className="muted">Tiempo: {fmt(workedSec)}</p>
+        <ManualTreadmillDetails protocol={{ actual_steps: recordedTreadmillSteps(segs, run.treadmillAdjustments ?? [], workedSec) }} />
 
         <section className="card">
           <h3>{run.walkVariant === 'full' ? '¿Cómo se sintieron los tramos fuertes?' : '¿Cómo se sintió el cardio?'}</h3>
@@ -606,9 +634,9 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
       <span className="eyebrow">ALTERNATIVAS</span>
       <h2>Cambiar de cardio</h2>
       <section className="card cardio-route-list">
-        <button className="cardio-route" onClick={() => { setPreviewLimit(maxMinutes); setPreviewChanged(false); setRoute('guided') }}>
+        <button className="cardio-route" onClick={showRunningOptions}>
           <span className="route-icon recommended">↗</span>
-          <span><strong>Resistencia para fútbol</strong><small>Caminata suave o bloques de carrera para fútbol. La vista previa muestra el ritmo.</small></span>
+          <span><strong>Correr en cinta</strong><small>Bloques de carrera o caminata según tus piernas, tu recuperación y si hay partido cerca.</small></span>
           <b aria-hidden="true">›</b>
         </button>
         <button className="cardio-route" onClick={() => { setPreviewLimit(null); setWalkVariant(preferredCardioOption(WALK_INTERVAL_OPTIONS, 'intro', maxMinutes)); setPreviewChanged(false); setRoute('norwegian') }}>
@@ -682,6 +710,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         <button className="link back" onClick={onBack}>← Sesión</button>
         <span className="eyebrow">CIERRE DE LA SESIÓN</span>
         <h2>Cardio de hoy</h2>
+        <button type="button" className="ghost" onClick={showRunningOptions}>Correr en cinta</button>
         {!practice && !run && <button className="link" onClick={()=>setManualPast(true)}>Registrar cinta ya realizada</button>}
         {!feel ? (
           <section className="card">
@@ -741,7 +770,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   return (
     <div className="screen">
       <button className="link back" onClick={() => setRoute('choose')}>← Opciones de cardio</button>
-      <h2>Cardio en cinta</h2>
+      <h2>Correr en cinta</h2>
       {!practice && !run && <button className="link" onClick={()=>setManualPast(true)}>Registrar cinta ya realizada</button>}
       {!practice && <button className="link" onClick={() => setOther(true)}>¿Cinta ocupada? Registrar otra máquina (bicicleta, elíptica…)</button>}
 

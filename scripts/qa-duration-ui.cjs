@@ -103,6 +103,40 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(process.env.QA_LIVE_TREADMILL==='1'){
+     await button('Preparar entrenamiento').click();
+     await button('Empezar sesión').click();
+     await p.getByRole('button',{name:/Cardio en cinta/}).click();
+     await button('Correr en cinta').click();
+     await p.getByRole('heading',{name:'Correr en cinta',exact:true}).waitFor();
+     await p.getByRole('button',{name:/Normales/i}).click();
+     await button('Empezar cardio').click();
+     await p.clock.fastForward(5000);
+     await button('Pausar').click();
+     await button('Ajustar tramo').click();
+     await p.getByRole('textbox',{name:'Velocidad real (km/h)'}).fill('4,7');
+     await p.getByRole('textbox',{name:'Inclinación real (%)'}).fill('6');
+     await button('Guardar ajuste desde ahora').click();
+     await p.getByText('Valores anotados por ti',{exact:true}).waitFor();
+     await p.clock.fastForward(15000);
+     await button('Reanudar').click();
+     await p.clock.fastForward(8000);
+     await button('Terminar antes').click();
+     await button('Guardar cardio').click();
+     await p.getByText('Guardado',{exact:false}).first().waitFor();
+     assert.equal(db.cardio_logs.length,1);
+     const log = db.cardio_logs[0].protocol;
+     assert.equal(log.short,true);
+     assert.equal(log.actual_steps.length,2);
+     assert.equal(log.actual_steps[0].speed_kmh,null);
+     assert.equal(log.actual_steps[1].speed_kmh,4.7);
+     assert.equal(log.actual_steps[1].incline_pct,6);
+     assert(log.elapsed_seconds>=12 && log.elapsed_seconds<20,'pause is not counted');
+     assert.equal(log.actual_steps[1].end_seconds,log.elapsed_seconds);
+     assert.deepEqual(errors,[]);
+     console.log('PASS mobile: running shortcut, decimal adjustment, pause exclusion and actual history payload');
+     return;
+   }
    if(qaComparison){
      const machine='["pecho matrix (darko)","asiento 4"]', different='["pecho matrix (synergym)","asiento 4"]';
      function seed(id,date,reps){
@@ -411,7 +445,7 @@ async function main(){
    await button('← Sesión').click();
    assert.match(await trial.locator('button.choice').first().innerText(),/1\//);
    await trial.getByRole('button',{name:'Cardio',exact:true}).click();
-   await p.getByRole('button',{name:/Resistencia para fútbol/}).click();
+   await p.getByRole('button',{name:/Correr en cinta/}).click();
    await p.getByRole('button',{name:/Cargadas/i}).click();
    const previewSeconds=async()=> (await p.locator('ol.seglist .dur').allTextContents()).map(s=>s.split(':').reduce((n,x)=>n*60+Number(x),0)).reduce((a,b)=>a+b,0);
    for (const duration of [10,15,20]) {
@@ -462,7 +496,7 @@ async function main(){
    await button('Terminar antes').click();
    await button('Volver a la prueba').click();
    await trial.getByRole('button',{name:'Cardio',exact:true}).click();
-   await p.getByRole('button',{name:/Resistencia para fútbol/}).click();
+   await p.getByRole('button',{name:/Correr en cinta/}).click();
    await p.getByRole('button',{name:/Cargadas/i}).click();
    await button('Empezar cardio').click();
    await button('Saltar tramo').click();
@@ -507,7 +541,7 @@ async function main(){
    await button('← Sesión').click();
    await p.clock.fastForward(123*60000);
    await p.getByRole('button',{name:/Cardio en cinta/}).click();
-   await p.getByRole('button',{name:/Resistencia para fútbol/}).click();
+   await p.getByRole('button',{name:/Correr en cinta/}).click();
    await p.getByRole('button',{name:/Cargadas/i}).click();
    const toSeconds=s=>s.split(':').reduce((n,x)=>n*60+Number(x),0);
    const preview=(await p.locator('ol.seglist .dur').allTextContents()).map(toSeconds).reduce((a,b)=>a+b,0);

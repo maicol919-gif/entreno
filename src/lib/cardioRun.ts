@@ -1,11 +1,14 @@
 import type { IntervalConfig, Level, LegsFeel, MatchSoon, Phase, Segment, SpeechTest } from './treadmill'
 
+import type { TreadmillAdjustment } from './liveTreadmill'
+
 const KEY = 'entreno.cardio.run'
 /** Un cardio en curso se considera abandonado pasadas 12 h. */
 const MAX_AGE_MS = 12 * 3600 * 1000
 
 export interface Run {
   start: number
+  treadmillAdjustments?: TreadmillAdjustment[]
   saveId?: string
   mode?: 'guided' | 'custom'
   protocolId?: string

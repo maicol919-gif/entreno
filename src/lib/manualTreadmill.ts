@@ -32,9 +32,10 @@ export function formatTreadmillTimestamp(seconds:number) {
   return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`
 }
 export function readManualTreadmill(protocol: unknown): RealTreadmillStep[] {
-  if(!protocol || typeof protocol!=='object' || !('type' in protocol) || protocol.type!=='cinta_real'
-    || !('steps' in protocol) || !Array.isArray(protocol.steps))return []
-  return protocol.steps.filter((step): step is RealTreadmillStep=>step && Number.isSafeInteger(step.start_seconds) && Number.isSafeInteger(step.end_seconds)
+  if(!protocol || typeof protocol!=='object')return []
+  const rows = 'actual_steps' in protocol && Array.isArray(protocol.actual_steps) ? protocol.actual_steps
+    : 'type' in protocol && protocol.type==='cinta_real' && 'steps' in protocol && Array.isArray(protocol.steps) ? protocol.steps : []
+  return rows.filter((step): step is RealTreadmillStep=>step && Number.isSafeInteger(step.start_seconds) && Number.isSafeInteger(step.end_seconds)
     && step.end_seconds>step.start_seconds && (step.speed_kmh===null || Number.isFinite(step.speed_kmh))
     && (step.incline_pct===null || Number.isFinite(step.incline_pct)))
 }
