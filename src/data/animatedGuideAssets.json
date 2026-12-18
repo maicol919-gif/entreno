@@ -1068,5 +1068,15 @@
     "poster": "extension-muneca-barra-polea-baja-v1.webp",
     "width": 576,
     "height": 378
+  },
+  {
+    "guideName": "Flexión de muñeca con barra detrás del cuerpo en polea baja",
+    "description": "De espaldas a una polea baja, mantén los brazos largos. Flexiona las muñecas en un recorrido corto detrás de los muslos y regresa despacio.",
+    "variantNote": "Barra bilateral detrás del cuerpo. El tronco y los codos permanecen quietos.",
+    "aliases": [],
+    "video": "flexion-muneca-barra-por-detras-v1.mp4",
+    "poster": "flexion-muneca-barra-por-detras-v1.webp",
+    "width": 576,
+    "height": 378
   }
 ]
