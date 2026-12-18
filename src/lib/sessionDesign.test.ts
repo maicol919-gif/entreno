@@ -3,7 +3,7 @@ import type {Exercise,RoutineItem,SavedWorkout} from '../types'
 import { GOBLET_SQUAT_NAME } from './exerciseNames'
 import { GUIDES } from '../data/guides'
 import { getAnimatedGuide } from '../data/animatedGuides'
-import { amendWorkout,corePattern,durationSlots,sessionOptions,uniqueExerciseVariants,variedCore } from './sessionDesign'
+import { amendWorkout,completedCoreHistory,corePattern,durationSlots,sessionOptions,uniqueExerciseVariants,variedCore } from './sessionDesign'
 import { swapPreferences } from './swapMemory'
 import { fullVariant,knownVariantCandidates } from './fullRotation'
 import { wholeWorkout } from './workoutFlow'
@@ -16,11 +16,11 @@ const plan=(items:RoutineItem[]):SavedWorkout=>({version:1,variant:'A',items,max
 const crunch=ex('Crunch'), machine=ex('Crunch abdominal máquina'), cable=ex('Crunch en polea con cuerda'), pallof=ex('Pallof press de pie'), plank=ex('Plancha frontal'), dead=ex('Dead bug (toques de talón)'), rower=ex('Remo','Espalda')
 const catalog=[crunch,machine,cable,pallof,plank,dead,rower]
 describe('bloques y cambios de una sesión',()=>{
-  it('no repite flexión y añade resistir el giro y estabilidad sin dead bug',()=>{
+  it('no rellena con Pallof ni dead bug en los planes automáticos',()=>{
     const active=[row(crunch),row(machine),row(dead),row(rower)]
     const next=variedCore(active,active,catalog,'A')
-    expect(next.map(i=>i.exercise_id)).toEqual([rower.id,plank.id,pallof.id,machine.id])
-    expect(next.map(x=>corePattern(catalog.find(e=>e.id===x.exercise_id)!))).toEqual([null,'stability','antirotation','flexion'])
+    expect(next.map(i=>i.exercise_id)).toEqual([rower.id,plank.id,machine.id])
+    expect(next.map(x=>corePattern(catalog.find(e=>e.id===x.exercise_id)!))).toEqual([null,'stability','flexion'])
   })
   it('no sugiere variantes excluidas ni elementos ya incluidos',()=>{
     const limited=catalog.map(e=>e.id===cable.id?{...e,avoid_in_plans:true}:e)
@@ -71,7 +71,7 @@ describe('bloques y cambios de una sesión',()=>{
     const last = [new Set([machine.id]), new Set([pallof.id])]
     const day = [row(rower)]
     const rotated = variedCore(day, day, [...catalog, bike], 'A', last)
-    expect(rotated.map(i=>i.exercise_id)).toEqual([rower.id,plank.id,pallof.id,cable.id])
+    expect(rotated.map(i=>i.exercise_id)).toEqual([rower.id,plank.id,cable.id])
     expect(variedCore(day, day, [rower,plank,crunch,bike,dead], 'A').map(i=>i.exercise_id)).toEqual([rower.id,plank.id])
   })
   it('no repite un tercer bloque de core ni considera una plancha renombrada una variante', () => {
@@ -290,4 +290,32 @@ it('respeta el último cambio explícito de crunch en ambas variantes y tras dos
   expect(reverse.mainFor(machine.id)).toBe(altCable.id)
   expect(variedCore(day,day,all.filter(e=>!reverse.choices.has(e.id)),'A',repeated,reverse.explicitRank).at(-1)?.exercise_id).toBe(altCable.id)
   expect(variedCore(day,day,eligible.map(e=>e.id===machine.id?{...e,available:false}:e),'B',repeated,prefs.explicitRank).at(-1)?.exercise_id).toBe(otherFlexion.id)
+})
+
+describe('rotación de core basada en series realizadas', () => {
+  const wheel = ex('Rueda abdominal'), twist = ex('Giro ruso con kettlebell'), raise = ex('Elevaciones de piernas colgado')
+  const side = ex('Plancha lateral'), pause = ex('Pallof press con pausa'), alias = ex('Plancha')
+  const coreCatalog = [...catalog, wheel, twist, raise, side, pause, alias]
+  const day = [row(rower)]
+  it('incluye rueda, giro y elevaciones cuando liberan los patrones repetidos', () => {
+    const history = [new Set([plank.id,machine.id,cable.id,side.id]),new Set([alias.id,machine.id,cable.id,side.id]),new Set([plank.id,machine.id,cable.id,side.id])]
+    const selected = variedCore(day,day,coreCatalog,'A',history).map(i=>i.exercise_id)
+    expect(selected).toEqual([rower.id,wheel.id,twist.id,raise.id])
+  })
+  it('no autoelige Pallof, ni repite por cuarta vez aunque falte alternativa', () => {
+    const history = [new Set([plank.id,machine.id,pallof.id]),new Set([alias.id,machine.id,pause.id]),new Set([plank.id,machine.id,pallof.id])]
+    const selected = variedCore(day,day,[rower,plank,alias,machine,pallof,pause],'B',history).map(i=>i.exercise_id)
+    expect(selected).toEqual([rower.id])
+    expect(variedCore(day,day,[rower,pallof,pause],'B').map(i=>i.exercise_id)).toEqual([rower.id])
+    expect(variedCore(day,day,[rower,pallof,pause],'B',[],new Map([[pallof.id,1]])).map(i=>i.exercise_id)).toContain(pallof.id)
+  })
+  it('no cuenta calentamientos o sesiones sin core; sí cuenta guiado guardado y series añadidas', () => {
+    const histories = completedCoreHistory([
+      {id:'a',sets:[{exercise_id:rower.id,is_warmup:false},{exercise_id:plank.id,is_warmup:true}],workout_plan:null},
+      {id:'b',sets:[],workout_plan:{guidedCore:{moves:[side.id,side.id]}}},
+      {id:'c',sets:[{exercise_id:wheel.id,is_warmup:false},{exercise_id:wheel.id,is_warmup:false}],workout_plan:{items:[row(machine)]}},
+      {id:'d',sets:[{exercise_id:twist.id,is_warmup:false}],workout_plan:null},
+    ], coreCatalog)
+    expect(histories.map(ids=>[...ids])).toEqual([[side.id],[wheel.id],[twist.id]])
+  })
 })

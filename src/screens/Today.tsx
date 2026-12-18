@@ -25,7 +25,7 @@ import GuidedCore from './GuidedCore'
 import { guidedPhases, ordinaryItems, replaceableCore, type CorePhase } from '../lib/guidedCore'
 import { SMITH_DAY, isSmithEquipment, sessionDayKey, smithCatalogMissing, smithItems, smithOnlyNames, smithPreview, smithReady, smithSessionId } from '../lib/smithWorkout'
 import { STYLE } from '../lib/freeWorkout'
-import { amendWorkout, coreLabel, durationSlots, isometricCore, sessionOptions, variedCore } from '../lib/sessionDesign'
+import { amendWorkout, completedCoreHistory, coreLabel, durationSlots, isometricCore, sessionOptions, variedCore } from '../lib/sessionDesign'
 import { cardioPhase, levelMinutes, type LegContext } from '../lib/treadmill'
 import { suggestDuration, WORKOUT_DURATION_OPTIONS, type RecentDuration } from '../lib/suggestedDuration'
 import { buildGeneralWarmup } from '../lib/generalWarmup'
@@ -318,6 +318,15 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       .not('day_id', 'is', null)
       .order('date', { ascending: true })
       .order('started_at', { ascending: true })
+    const coreHistoryResult = await supabase.from('sessions')
+      .select('id,workout_plan,sets(exercise_id,is_warmup)')
+      .eq('status','done').eq('sets.done',true).lte('date',today)
+      .order('date',{ascending:false}).order('started_at',{ascending:false}).order('id',{ascending:false}).limit(75)
+    if (!coreHistoryResult.error && coreHistoryResult.data) {
+      setRecentCore(completedCoreHistory(coreHistoryResult.data, exercises))
+    } else if (!doneError && doneRows) {
+      setRecentCore(completedCoreHistory([...doneRows].filter(r=>r.date<=today).reverse(),exercises))
+    }
     // Explicit changes remain choices even if the workout was incomplete.
     // Read them separately from cycle counting and from the joined set query.
     const extraSwapRows: Array<{id:string;date:string;started_at:string|null;workout_plan:unknown}> = []
@@ -340,9 +349,6 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     if (!doneError && doneRows) {
       setLastRoutineDates(latestRoutineDates(doneRows, today))
       setLatestClosedByDay(latestClosedWorkoutByDay(doneRows,today))
-      setRecentCore(doneRows.filter(r => r.date <= today && r.id !== cur?.id).slice(-2).reverse().map(r =>
-        new Set([...r.sets.filter(set => !set.is_warmup).map(set => set.exercise_id), ...((r.workout_plan as SavedWorkout | null)?.guidedCore?.moves ?? [])])
-      ))
       const counts: Record<string,number> = {}
       for (const row of doneRows) if (row.day_id && row.date <= today) counts[row.day_id]=(counts[row.day_id] ?? 0)+1
       setCompletedByRoutine(counts)
@@ -445,7 +451,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       setLastSoreness(list.find((x) => x.soreness != null)?.soreness ?? null)
     }
     setLoading(false)
-  }, [today, days])
+  }, [today, days, exercises])
 
   useEffect(() => {
     void refresh()

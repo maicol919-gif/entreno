@@ -13,14 +13,33 @@ export const excludedFromWorkout = (ex: Exercise) => !!ex.avoid_in_plans || /\bd
 export const availableForWorkout = (ex: Exercise) => ex.available && !excludedFromWorkout(ex)
 export function corePattern(ex: Exercise): CorePattern | null {
   if (ex.muscle_primary !== 'Abdomen') return null
-  return /pallof|antirrotaci[oó]n/i.test(ex.name) ? 'antirotation' : /plancha|dead[\s_-]*bug|bird[\s_-]+dog/i.test(ex.name) ? 'stability' : /crunch|bicicleta/i.test(ex.name) ? 'flexion' : null
+  return /pallof|antirrotaci[oó]n|giro ruso/i.test(ex.name) ? 'antirotation' : /plancha|dead[\s_-]*bug|bird[\s_-]+dog|rueda abdominal/i.test(ex.name) ? 'stability' : /crunch|bicicleta|elevaci[oó]n(?:es)? de piernas colgad[oa]/i.test(ex.name) ? 'flexion' : null
 }
 export function coreLabel(ex: Exercise) {
+  if (/giro ruso/i.test(ex.name) && ex.muscle_primary === 'Abdomen') return 'Giro controlado'
+  if (/plancha lateral/i.test(ex.name) && ex.muscle_primary === 'Abdomen') return 'Estabilidad lateral'
   const p = corePattern(ex); return p ? ({ flexion:'Flexión', antirotation:'Resistir el giro', stability:'Estabilidad' })[p] : undefined
 }
 // These stay in the catalog/history and can be chosen deliberately, but are not core filler.
-const automaticCore = (ex: Exercise) => !/^(?:crunch(?: en suelo)?|abdominales estilo bicicleta)$/i.test(ex.name)
+const automaticCore = (ex: Exercise) => !/^(?:crunch(?: en suelo)?|abdominales estilo bicicleta|plancha.*inclinada)$/i.test(ex.name)
 const preferenceRank = (ex: Exercise) => ex.preference ?? 0
+const defaultPallof = (ex: Exercise) => /^pallof press(?: (?:de pie|con pausa))?$/i.test(ex.name.trim())
+const coreStabilityChoice = (ex: Exercise) => isometricCore(ex.name) || /rueda abdominal/i.test(ex.name)
+
+type ClosedCoreWorkout = {
+  id: string
+  workout_plan: unknown
+  sets: readonly { exercise_id: string; is_warmup: boolean | null }[]
+}
+
+// Input newest first, with only completed sets. Ignore sessions without actual core work.
+export function completedCoreHistory(rows: readonly ClosedCoreWorkout[], catalog: readonly Exercise[], excludedId?: string) {
+  const ids = new Set(catalog.filter(e => e.muscle_primary === 'Abdomen').map(e => e.id))
+  return rows.filter(r => r.id !== excludedId).map(r => new Set([
+    ...r.sets.filter(s => !s.is_warmup).map(s => s.exercise_id),
+    ...((r.workout_plan as SavedWorkout | null)?.guidedCore?.moves ?? []),
+  ].filter(id => ids.has(id)))).filter(s => s.size > 0).slice(0, 3)
+}
 
 // Count labels that describe effectively the same movement as one choice.
 const coreMovement = (e: Exercise) => {
@@ -36,7 +55,9 @@ export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog
   const recentMoves = recent.map(ids => new Set([...ids].flatMap(id => {
     const e = byId.get(id)
     return e && corePattern(e) ? [coreMovement(e)] : []
-  })))
+  }))).filter(ids => ids.size > 0).slice(0, 3)
+  const reachedLimit = (ex: Exercise) => recentMoves.length === 3 && recentMoves.every(m => m.has(coreMovement(ex)))
+  const repeatedTwice = (ex: Exercise) => Number(recentMoves.length >= 2 && recentMoves.slice(0, 2).every(m => m.has(coreMovement(ex))))
   const recency = (ex: Exercise) => recentMoves.reduce((rank, moves, i) => rank + (moves.has(coreMovement(ex)) ? recentMoves.length - i : 0), 0)
   const base = (eligible[0] ?? rows[0])
   if (!base) return []
@@ -46,7 +67,7 @@ export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog
   })
   const order: Record<CorePattern,string[]> = {
     flexion: variant === 'A' ? ['Crunch abdominal máquina','Crunch en polea con cuerda'] : ['Crunch en polea con cuerda','Crunch abdominal máquina'],
-    antirotation: variant === 'A' ? ['Pallof press de pie','Pallof press con pausa'] : ['Pallof press con pausa','Pallof press de pie'],
+    antirotation: ['Giro ruso con kettlebell','Plancha lateral'],
     stability: variant === 'A' ? ['Plancha frontal','Plancha frontal inclinada','Plancha'] : ['Plancha frontal inclinada','Plancha frontal','Plancha'],
   }
   const patterns = ['stability','antirotation','flexion'] as const
@@ -59,8 +80,11 @@ export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog
       const index = order[p].indexOf(name)
       return index < 0 ? order[p].length : index
     }
-    const list = available.filter(x => corePattern(x) === p && automaticCore(x) && (p !== 'stability' || isometricCore(x.name)))
-      .sort((a,b) => (explicitRank.get(b.id)??0)-(explicitRank.get(a.id)??0) || preferenceRank(b)-preferenceRank(a) || recency(a)-recency(b) || rank(a.name)-rank(b.name) || a.name.localeCompare(b.name, 'es'))
+    const already = new Set([...preferred.values()].map(coreMovement))
+    const list = available.filter(x => (corePattern(x) === p || (p === 'antirotation' && /^plancha lateral\b/i.test(x.name)))
+      && (automaticCore(x) || explicitRank.has(x.id)) && (!defaultPallof(x) || explicitRank.has(x.id))
+      && (p !== 'stability' || coreStabilityChoice(x)) && !reachedLimit(x) && !already.has(coreMovement(x)))
+      .sort((a,b) => (explicitRank.get(b.id)??0)-(explicitRank.get(a.id)??0) || repeatedTwice(a)-repeatedTwice(b) || preferenceRank(b)-preferenceRank(a) || recency(a)-recency(b) || rank(a.name)-rank(b.name) || a.name.localeCompare(b.name, 'es'))
     candidates.set(p,list)
     if (list[0]) preferred.set(p,list[0])
   }
@@ -68,7 +92,7 @@ export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog
   const selected = new Set([...preferred.values()].map(coreMovement))
   // Compare what was done, including shorter sessions with only part of the block.
   // Keep all other preferences and favor changing the machine crunch when possible.
-  if (last?.size && prior && last.size === prior.size && [...last].every(k => prior.has(k) && selected.has(k))) {
+  if (last?.size && prior && selected.size && [...selected].every(k => last.has(k) && prior.has(k))) {
     for (const p of ['flexion','antirotation','stability'] as const) {
       const current = preferred.get(p)
       if (!current || explicitRank.has(current.id) || !last.has(coreMovement(current))) continue
@@ -109,7 +133,7 @@ export function sessionOptions(ex: Exercise, all: Exercise[], items: RoutineItem
     if (!remembered.includes(e.id) && /pallof/i.test(ex.name) && /pallof/i.test(e.name)) return false
     if (ex.muscle_primary !== 'Abdomen') return true
     const p = corePattern(e)
-    return !!p && !occupiedPatterns.has(p) && (p !== 'stability' || isometricCore(e.name))
+    return !!p && !occupiedPatterns.has(p) && (p !== 'stability' || coreStabilityChoice(e))
   })
   const samePatternPriority = (e: Exercise) => Number(!!originalPattern && corePattern(e) === originalPattern)
   const directVariant = (e: Exercise) => (!discomfort && (
