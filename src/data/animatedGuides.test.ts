@@ -150,6 +150,17 @@ describe('guías animadas propias', () => {
     expect(getAnimatedGuide('Pallof press con pausa')?.variantNote).toContain('Pausa')
   })
 
+  it.each([
+    ['Giro ruso con kettlebell', 'giro-ruso-kettlebell-v1'],
+    ['Rueda abdominal', 'rueda-abdominal-rodillas-v1'],
+    ['Elevaciones de piernas colgado', 'elevaciones-piernas-colgado-v1'],
+  ])('muestra la animación propia del core para %s', (name, stem) => {
+    const guide = getAnimatedGuide(name)
+    expect(guide?.video).toBe(stem + '.mp4')
+    expect(guide?.poster).toBe(stem + '.webp')
+    expect(guide?.description).toBeTruthy()
+  })
+
   it('tiene archivos distintos para cada vídeo con su póster y guía escrita propios', () => {
     expect(ANIMATED_GUIDES.length).toBeGreaterThanOrEqual(23)
     expect(new Set(ANIMATED_GUIDES.map(g => g.video)).size).toBe(ANIMATED_GUIDES.length)

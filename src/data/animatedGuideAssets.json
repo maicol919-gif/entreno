@@ -1009,5 +1009,34 @@
     "description": "Demostración 3D: sentadilla con una mancuerna vertical al pecho, sin banco.",
     "width": 512,
     "height": 512
+  },
+  {
+    "guideName": "Giro ruso con kettlebell",
+    "description": "Con pies apoyados, gira el pecho a ambos lados con la kettlebell pegada al cuerpo.",
+    "aliases": [],
+    "video": "giro-ruso-kettlebell-v1.mp4",
+    "poster": "giro-ruso-kettlebell-v1.webp",
+    "width": 576,
+    "height": 378
+  },
+  {
+    "guideName": "Rueda abdominal",
+    "description": "Desde las rodillas, rueda con el tronco firme y regresa sin arquear la espalda.",
+    "variantNote": "Variante desde rodillas.",
+    "aliases": [],
+    "video": "rueda-abdominal-rodillas-v1.mp4",
+    "poster": "rueda-abdominal-rodillas-v1.webp",
+    "width": 576,
+    "height": 378
+  },
+  {
+    "guideName": "Elevaciones de piernas colgado",
+    "description": "Con las manos fijas en la barra, sube ambas piernas y baja sin balancearte.",
+    "variantNote": "La guía muestra piernas extendidas, sin impulso.",
+    "aliases": [],
+    "video": "elevaciones-piernas-colgado-v1.mp4",
+    "poster": "elevaciones-piernas-colgado-v1.webp",
+    "width": 576,
+    "height": 378
   }
 ]
