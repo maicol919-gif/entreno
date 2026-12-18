@@ -1038,5 +1038,15 @@
     "poster": "elevaciones-piernas-colgado-v1.webp",
     "width": 576,
     "height": 378
+  },
+  {
+    "guideName": "Plancha lateral",
+    "description": "Apoya el antebrazo con el codo debajo del hombro. Eleva la cadera y mantén la posición sin girar.",
+    "variantNote": "El vídeo muestra cómo colocarte y sostener la postura, no una serie de subidas y bajadas. Repite al otro lado.",
+    "aliases": [],
+    "video": "plancha-lateral-por-lado-v1.mp4",
+    "poster": "plancha-lateral-por-lado-v1.webp",
+    "width": 576,
+    "height": 378
   }
 ]

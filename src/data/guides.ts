@@ -1,4 +1,5 @@
 import { SIDE_PLANK } from '../lib/addSessionExercise'
+import { BAR_FOREARM } from '../lib/barForearm'
 import { apexForearm } from '../lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from '../lib/exerciseNames'
 
@@ -19,6 +20,7 @@ export const GUIDES: Record<string, Guide> = {
     steps: ["Gira el pecho a un lado con control, vuelve al centro y alterna. Mantén los pies apoyados y el peso cerca del cuerpo.", "Registra el peso total de la kettlebell y las repeticiones que hiciste."],
     errors: ["Balancear la pesa con los brazos", "Forzar el giro o seguir si aparece dolor"],
   },
+  ...Object.fromEntries(BAR_FOREARM.map(({name,...guide}) => [name, guide])),
   ...Object.fromEntries(apexForearm.map(ex => [ex.name, ex.guide])),
   [SIDE_PLANK]: {
     setup: "De lado, antebrazo en el suelo y codo debajo del hombro. Junta los pies o escalónalos para ganar estabilidad.",

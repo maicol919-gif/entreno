@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { supabase } from './lib/supabase'
 import { ensureGoblet, seedIfEmpty } from './lib/seed'
 import { EXTRA_CORE_SEEDS } from './lib/addSessionExercise'
+import { missingBarForearm } from './lib/barForearm'
 import { missingApexForearm } from './lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from './lib/exerciseNames'
 import type { Exercise, RoutineDay, RoutineItem } from './types'
@@ -52,7 +53,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (existing) exercises.push(existing as Exercise)
         }
       }
-      const missing = missingApexForearm(exercises)
+      const missing = [...missingApexForearm(exercises), ...missingBarForearm(exercises)]
       if (missing.length) {
         const { data: added, error: addError } = await supabase.from('exercises').upsert(missing, {
           onConflict: 'user_id,name', ignoreDuplicates: true,
