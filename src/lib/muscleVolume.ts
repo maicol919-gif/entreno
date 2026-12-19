@@ -4,6 +4,13 @@ export const WEEKLY_MUSCLE_GOAL = 12
 export const MUSCLES = ['Pecho','Espalda','Hombros','Trapecio','Bíceps','Tríceps','Antebrazo','Cuádriceps','Isquiotibiales','Glúteos','Aductores','Gemelos','Abdomen'] as const
 const knownGroups = new Set<string>(MUSCLES)
 
+/** Today is a local YYYY-MM-DD. Subtract calendar dates, not hours from the current instant. */
+export function muscleVolumePeriodStart(today: string, days: 7 | 30 | 90) {
+  const civilDate = new Date(today + 'T00:00:00Z')
+  civilDate.setUTCDate(civilDate.getUTCDate() - (days - 1))
+  return civilDate.toISOString().slice(0, 10)
+}
+
 type Contribution = {direct:number;indirect:number}
 export function muscleVolume(rows:readonly {exercise_id:string; series?:number}[],catalog:ReadonlyMap<string,Exercise>) {
   const muscles = new Map<string,Map<string,Contribution>>()

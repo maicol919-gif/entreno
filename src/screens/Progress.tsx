@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useData } from '../store'
 import { compareFirstSeries } from '../lib/comparableProgress'
 import { totalLoad } from '../lib/progression'
-import { equivalentPerWeek, muscleVolume, MUSCLES, WEEKLY_MUSCLE_GOAL } from '../lib/muscleVolume'
+import { equivalentPerWeek, muscleVolume, muscleVolumePeriodStart, MUSCLES, WEEKLY_MUSCLE_GOAL } from '../lib/muscleVolume'
 import { remainingMuscleVolume, selectedVolumeSession, type VolumeSession } from '../lib/plannedMuscleVolume'
 import { reviewMuscleVolume } from '../lib/muscleVolumeTrends'
 import { toISODate } from '../lib/plan'
@@ -79,7 +79,7 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
   ) : null, [selected, exById])
   const runningTitle = selected?.plan.special === 'smith' ? 'Solo Smith' : days.find(d => d.id === selected?.session.day_id)?.name ?? 'Rutina elegida'
   const dateOf = (r: Row) => (Array.isArray(r.sessions) ? r.sessions[0].date : r.sessions.date)
-  const cutoff = toISODate(new Date(Date.now() - (period - 1) * 86400000))
+  const cutoff = muscleVolumePeriodStart(today, period)
   const visibleRows = useMemo(() => (rows ?? []).filter((r) => dateOf(r) >= cutoff && dateOf(r) <= today), [rows, cutoff, today])
   const trainingDays = new Set(visibleRows.map(dateOf)).size
   const doneSets = visibleRows.length
