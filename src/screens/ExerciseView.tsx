@@ -1,3 +1,5 @@
+import DiscomfortDetails from './DiscomfortDetails'
+import { causeNames, discomfortLevels, discomfortReview, discomfortSides, emptyDiscomfort, encodeDiscomfort, hasDiscomfortDetail, readDiscomfort, type Discomfort } from '../lib/discomfort'
 import { sideChangeSeconds } from '../lib/unilateral'
 import { supersetTurn } from '../lib/supersets'
 import { approachLoads, type StrengthApproach } from '../lib/strengthApproach'
@@ -109,13 +111,13 @@ interface Props {
 }
 
 
-function ExerciseNoteField({value,onChange,onBlur,forDiscomfort=false}:{
-  value:string;onChange:(value:string)=>void;onBlur:()=>void;forDiscomfort?:boolean
+function ExerciseNoteField({value,onChange,onBlur,disabled}:{
+  value:string;onChange:(value:string)=>void;onBlur:()=>void;disabled:boolean
 }) {
   return <>
-    <label htmlFor="exercise-today-note">{forDiscomfort ? '¿Qué sentiste y en qué momento?' : 'Nota de hoy'}</label>
-    <textarea id="exercise-today-note" rows={2}
-      placeholder={forDiscomfort ? 'Ej.: tirón en el hombro al bajar en la segunda serie.' : 'Sensaciones o algo que quieras recordar…'}
+    <label htmlFor="exercise-today-note">Nota de hoy</label>
+    <textarea id="exercise-today-note" rows={2} disabled={disabled}
+      placeholder="Sensaciones o algo que quieras recordar…"
       value={value} onChange={e=>onChange(e.target.value)} onBlur={onBlur} />
   </>
 }
@@ -144,6 +146,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [note, setNote] = useState('')
   const [rating, setRating] = useState<number | null>(null)
   const [discomfortReason, setDiscomfortReason] = useState<string | null>(null)
+  const [discomfortDraft, setDiscomfortDraft] = useState(emptyDiscomfort)
   const [feedbackSaving, setFeedbackSaving] = useState(false)
   const [feedbackError, setFeedbackError] = useState('')
   const timed = isometricCore(exercise.name)
@@ -287,7 +290,9 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       setsRef.current = rows
       setSets(rows)
       setRating(noteData?.rating ?? null)
-      setDiscomfortReason(noteData?.uncomfortable ? noteData.discomfort_reason ?? 'otra' : null)
+      const loadedReason = noteData?.uncomfortable ? noteData.discomfort_reason ?? 'otra' : null
+      setDiscomfortReason(loadedReason)
+      setDiscomfortDraft(readDiscomfort(loadedReason))
       setNote(noteData?.note ?? '')
       setNoteType(noteData?.note_type ?? 'otra')
       setNoteTypeAvailable(canClassifyNotes)
@@ -424,11 +429,12 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
   async function saveExerciseNote(extra: Record<string, unknown> = {}) {
     if (practice) return true
-    const base = { session_id: sessionId, exercise_id: exercise.id, note, ...extra }
+    const feedbackOnly = 'uncomfortable' in extra || 'rating' in extra
+    const base = { session_id: sessionId, exercise_id: exercise.id, ...(!feedbackOnly && { note }), ...extra }
     try {
-      const payload = noteTypeAvailable ? { ...base, note_type: noteType } : base
+      const payload = !feedbackOnly && noteTypeAvailable ? { ...base, note_type: noteType } : base
       const { error } = await supabase.from('session_exercise_notes').upsert(payload as never)
-      if (error?.code === '42703' && noteTypeAvailable) {
+      if (error?.code === '42703' && !feedbackOnly && noteTypeAvailable) {
         setNoteTypeAvailable(false)
         return !(await supabase.from('session_exercise_notes').upsert(base as never)).error
       }
@@ -447,11 +453,17 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     const ok = await saveExerciseNote(data)
     if (ok) {
       if (kind === 'rating') setRating(value as number | null)
-      else setDiscomfortReason(value as string | null)
+      else {
+        setDiscomfortReason(value as string | null)
+        setDiscomfortDraft(readDiscomfort(value as string | null))
+        if (value != null) setFeedbackPanel(null)
+      }
       if (kind === 'rating') setFeedbackPanel(null)
     } else setFeedbackError('No se pudo guardar. Inténtalo otra vez.')
     setFeedbackSaving(false)
   }
+
+  const changeDiscomfort = (key: keyof Discomfort, value: string) => setDiscomfortDraft(d => ({...d, [key]: value}))
 
   // puntuación media de este ejercicio y, si es nuevo, referencia de un ejercicio parecido
   useEffect(() => {
@@ -489,6 +501,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const hasPendingWork = !!sets?.some(row => !row.done && !row.is_warmup)
   const canUseReference = !!(ref && sets && referenceLoadChanges(sets, ref.kg).length)
   const last = past[0]
+  const previousDiscomfort = flag?.reason ?? last?.discomfort_reason ?? null
   const suggestedWeight = sugg?.targets[0]?.load_kg
   const formatWeight = (kg: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(kg) + ' ' + LOAD_LABEL[exercise.load_type]
   const firstWork = sets?.find(row => !row.is_warmup)
@@ -548,7 +561,12 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{timed ? `${rx.sets} series por tiempo` : `${rx.sets} × ${rx.repMin}–${rx.repMax} · RIR ${rx.rirTarget}`}</>}</p>
       {pending > 0 && <p className="muted">Por sincronizar: {pending} serie(s) pendientes de guardar.</p>}
       {exercise.fixed_note && !/^anota la inclinaci[oó]n del banco/i.test(exercise.fixed_note.trim()) && !timed && <p className="fixed">{exercise.fixed_note}</p>}
-      {flag && <p className="muted">Este ejercicio te incomodó antes.</p>}
+      {(flag || last?.uncomfortable) && <section className="card" aria-label="Molestia anterior">
+        <h3>Te molestó la última vez</h3>
+        <DiscomfortDetails reason={previousDiscomfort}/>
+        <p className="muted">{discomfortReview(readDiscomfort(previousDiscomfort))}</p>
+        {!practice && !curl37Active && <button type="button" className="link" disabled={!sets || changing} onClick={()=>{setChosenAlt(null);setPreview(null);setChangeError('');setAction('change')}}>Ver alternativas para hoy</button>}
+      </section>}
       {showGuide && <GuidePanel key={exercise.id} exercise={exercise}/>}
       {changeError && !action && !confirmRemove && <p className="err" role="alert">{changeError}</p>}
       {action && <div className="exercise-sheet-backdrop" onClick={()=>{if(!changing) setAction(null)}}>
@@ -713,14 +731,27 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {rating != null && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('rating',null)}>Quitar valoración</button>}
         </div>}
         {feedbackPanel === 'discomfort' && <div className="exercise-feedback-detail">
-          <p>¿Qué te molestó?</p>
-          <div className="exercise-feedback-choices">{[['posicion','Posición'],['agarre','Agarre'],['equipo','Equipo'],['otra','Otro']].map(([value,label])=><button type="button" key={value} aria-pressed={discomfortReason===value} disabled={feedbackSaving} onClick={()=>void saveFeedback('discomfort',value)}>{label}</button>)}</div>
-          <div className="exercise-note-card">
-            <ExerciseNoteField value={note} onChange={setNote} onBlur={persistNote} forDiscomfort />
-            <small className="muted">{practice ? 'Las notas de prueba no se guardan.' : 'Es la misma Nota de hoy. Se guarda al salir del campo.'}</small>
+          <p>Registra lo que notaste. Completa solo lo que sepas.</p>
+          <div className="exercise-note-card discomfort-fields">
+            <label htmlFor="discomfort-area">¿Dónde?</label>
+            <input id="discomfort-area" value={discomfortDraft.area} maxLength={70} placeholder="Ej.: hombro" onChange={e=>changeDiscomfort('area',e.target.value)} />
+            <label htmlFor="discomfort-side">Lado</label>
+            <select id="discomfort-side" value={discomfortDraft.side} onChange={e=>changeDiscomfort('side',e.target.value)}><option value="">Sin indicar</option>{discomfortSides.map(side=><option key={side}>{side}</option>)}</select>
+            <label htmlFor="discomfort-sensation">¿Qué sentiste?</label>
+            <input id="discomfort-sensation" value={discomfortDraft.sensation} maxLength={110} placeholder="Ej.: pinchazo" onChange={e=>changeDiscomfort('sensation',e.target.value)} />
+            <label htmlFor="discomfort-moment">¿En qué momento?</label>
+            <input id="discomfort-moment" value={discomfortDraft.moment} maxLength={110} placeholder="Ej.: al bajar en la segunda serie" onChange={e=>changeDiscomfort('moment',e.target.value)} />
+            <label htmlFor="discomfort-level">Intensidad</label>
+            <select id="discomfort-level" value={discomfortDraft.level} onChange={e=>changeDiscomfort('level',e.target.value)}><option value="">Sin indicar</option>{discomfortLevels.map(level=><option key={level}>{level}</option>)}</select>
+            <label htmlFor="discomfort-cause">¿Con qué lo relacionas?</label>
+            <select id="discomfort-cause" value={discomfortDraft.cause} onChange={e=>changeDiscomfort('cause',e.target.value)}><option value="">No lo sé</option>{Object.entries(causeNames).map(([v,n])=><option value={v} key={v}>{n}</option>)}</select>
+            <label htmlFor="discomfort-adjustment">Ajuste para la próxima vez (opcional)</label>
+            <input id="discomfort-adjustment" value={discomfortDraft.adjustment} maxLength={180} placeholder="Ej.: revisar la altura del asiento" onChange={e=>changeDiscomfort('adjustment',e.target.value)} />
           </div>
+          {practice && <small className="muted">Las molestias de prueba no se guardan.</small>}
+          <button type="button" className="primary" disabled={feedbackSaving || !hasDiscomfortDetail(discomfortDraft)} onClick={()=>void saveFeedback('discomfort',encodeDiscomfort(discomfortDraft))}>{feedbackSaving ? 'Guardando…' : 'Guardar molestia'}</button>
           {discomfortReason && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('discomfort',null)}>Quitar marca</button>}
-          {!practice && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>{setChosenAlt(null);setPreview(null);setChangeError('');setFeedbackPanel(null);setAction('discomfort-change')}}>Ver alternativas</button>}
+          {!practice && <button type="button" className="link" disabled={feedbackSaving || (hasDiscomfortDetail(discomfortDraft) && encodeDiscomfort(discomfortDraft) !== encodeDiscomfort(readDiscomfort(discomfortReason)))} onClick={()=>{setChosenAlt(null);setPreview(null);setChangeError('');setFeedbackPanel(null);setAction('discomfort-change')}}>Ver alternativas</button>}
         </div>}
         {feedbackError && <p className="err" role="alert">{feedbackError}</p>}
       </section>
@@ -734,7 +765,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         {allDone && postponed ? 'Continuar ›' : nextName ? 'Siguiente: ' + nextName + ' →' : 'Volver a la sesión ✓'}
       </button>}
       {feedbackPanel !== 'discomfort' && <section className="card exercise-note-card exercise-today-note">
-        <ExerciseNoteField value={note} onChange={setNote} onBlur={persistNote} />
+        <ExerciseNoteField value={note} onChange={setNote} onBlur={persistNote} disabled={!sets} />
       </section>}
 
       {past.length > 1 && (

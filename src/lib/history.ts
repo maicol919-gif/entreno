@@ -23,12 +23,12 @@ export async function loadPast(exerciseId: string, excludeSessionId?: string, in
   if (excludeSessionId) q = q.neq('session_id', excludeSessionId)
   const [{ data, error }] = await Promise.all([q])
   if (error) throw error
-  const typedNotes = await supabase.from('session_exercise_notes').select('session_id,note,note_type,uncomfortable').eq('exercise_id', exerciseId)
+  const typedNotes = await supabase.from('session_exercise_notes').select('session_id,note,note_type,uncomfortable,discomfort_reason').eq('exercise_id', exerciseId)
   const notesData = typedNotes.error?.code === '42703'
-    ? (await supabase.from('session_exercise_notes').select('session_id,note,uncomfortable').eq('exercise_id', exerciseId)).data
+    ? (await supabase.from('session_exercise_notes').select('session_id,note,uncomfortable,discomfort_reason').eq('exercise_id', exerciseId)).data
     : typedNotes.data
-  const noteBy = new Map<string, { note: string; note_type?: string; uncomfortable?: boolean }>()
-  for (const n of notesData ?? []) noteBy.set(String(n.session_id), { note: String(n.note ?? ''), note_type: 'note_type' in n ? (n.note_type as string | null) ?? undefined : undefined, uncomfortable: n.uncomfortable === true })
+  const noteBy = new Map<string, { note: string; note_type?: string; uncomfortable?: boolean; discomfort_reason?: string | null }>()
+  for (const n of notesData ?? []) noteBy.set(String(n.session_id), { note: String(n.note ?? ''), note_type: 'note_type' in n ? (n.note_type as string | null) ?? undefined : undefined, uncomfortable: n.uncomfortable === true, discomfort_reason: n.discomfort_reason })
   const by = new Map<string, PastSession>()
   for (const r of data as unknown as Row[]) {
     const session = Array.isArray(r.sessions) ? r.sessions[0] : r.sessions
@@ -38,7 +38,7 @@ export async function loadPast(exerciseId: string, excludeSessionId?: string, in
     let s = by.get(r.session_id)
     if (!s) {
       const previousNote = noteBy.get(r.session_id)
-      s = { method, session_id: r.session_id, date, sets: [], note: previousNote?.note ?? '', note_type: previousNote?.note_type, uncomfortable: previousNote?.uncomfortable }
+      s = { method, session_id: r.session_id, date, sets: [], note: previousNote?.note ?? '', note_type: previousNote?.note_type, uncomfortable: previousNote?.uncomfortable, discomfort_reason: previousNote?.discomfort_reason }
       by.set(r.session_id, s)
     }
     s.sets.push({ reps: r.reps, load_kg: r.load_kg, rir: r.rir, set_number: r.set_number })
@@ -57,4 +57,17 @@ export function fmtSets(sets: PastSession['sets']): string {
   return sets
     .map((s) => `${s.reps ?? '–'}×${s.load_kg ?? '–'}${s.rir != null ? ` (RIR ${s.rir >= 3 ? '3+' : s.rir})` : ''}`)
     .join(' · ')
+}
+
+
+export async function loadDiscomfortHistory(exerciseId: string): Promise<{ id: string; date: string; reason: string | null }[]> {
+  const { data, error } = await supabase.from('session_exercise_notes')
+    .select('session_id,discomfort_reason,sessions!inner(date,status)')
+    .eq('exercise_id', exerciseId).eq('uncomfortable', true).neq('sessions.status', 'in_progress')
+  if (error) throw error
+  return ((data ?? []) as unknown as {session_id: string; discomfort_reason: string | null; sessions: {date: string} | {date: string}[]}[])
+    .flatMap(row => {
+      const session = Array.isArray(row.sessions) ? row.sessions[0] : row.sessions
+      return session ? [{ id: row.session_id, date: session.date, reason: row.discomfort_reason }] : []
+    }).sort((a,b) => b.date.localeCompare(a.date))
 }

@@ -109,6 +109,7 @@ export interface PastSet {
 
 export interface PastSession {
   uncomfortable?: boolean
+  discomfort_reason?: string | null
   method?: "3/7"
   session_id: string
   date: string
