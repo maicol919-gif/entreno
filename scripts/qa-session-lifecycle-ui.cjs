@@ -140,7 +140,7 @@ async function main(){
    await p.getByRole('button',{name:/Más tarde/}).tap();
    await p.getByRole('heading',{name:exercises.find(ex=>ex.id==='rear').name,exact:true}).waitFor();
    await button('← Sesión').tap();
-   await p.getByText('Pendiente',{exact:false}).first().waitFor();
+   await p.getByRole('button',{name:new RegExp(activeEx.name+'.*Pendiente','s')}).waitFor();
    holdRead=true;
    await open();await waitFor(()=>readSeen);
    if(phase==='ack-first'){serverRelease();await waitFor(()=>db.sets.find(x=>x.id==='s1').load_kg===47.5);await p.waitForTimeout(150);}
