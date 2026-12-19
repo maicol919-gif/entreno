@@ -22,6 +22,16 @@ describe('guías animadas propias', () => {
     expect(getAnimatedGuide('Jalón al pecho')).not.toBe(row)
   })
 
+  it('muestra la versión de face pull con el anclaje alineado con la cara', () => {
+    expect(GUIDES['Face pull polea'].setup).toContain('altura de la cara')
+    expect(getAnimatedGuide('Face pull polea')).toMatchObject({
+      video: 'face-pull-cable-v2.mp4',
+      poster: 'face-pull-cable-v2.webp',
+      width: 512,
+      height: 512,
+    })
+  })
+
   it('solo muestra las variantes de equipo, postura y agarre que realmente representa', () => {
     for (const incompatible of ['Hip thrust Smith', 'Jalón máquina unilateral', 'Elevación gemelo sentado']) {
       expect(getAnimatedGuide(incompatible), incompatible).toBeUndefined()

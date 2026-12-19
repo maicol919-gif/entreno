@@ -104,11 +104,15 @@ if seat:
  box('Chest pad' if rear else 'Back pad',(0,-.153,.88),(.32,.105,.46),rubber)
 else:
  pulleyY=-.88 if variant=='triceps-overhead-rope' else .97
- pulleyZ=1.77 if variant=='triceps-overhead-rope' else 1.54
+ pulleyZ=1.77 if variant=='triceps-overhead-rope' else head.z  # Face pull: align the axle with nose/ears.
  box('Cable housing',(0,pulleyY,1.055),(.25,.20,2.09),steel)
  for z in (.24,.315,.390,.465,.54,.615):
   box('Weight plate',(0,pulleyY+.111,z),(.157,.029,.062),edge,.007)
- anchor=Vector((0,pulleyY,pulleyZ))
+ # Mount the face-pull sheave outside the tower, towards the exerciser.
+ # Otherwise the tower hides the pulley and the visible cable starts lower.
+ if variant=='face-pull-cable':
+  box('Pulley carriage',(0,pulleyY-.15,pulleyZ),(.155,.15,.152),edge)
+ anchor=Vector((0,pulleyY-.24 if variant=='face-pull-cable' else pulleyY,pulleyZ))
  staticrod('Pulley',anchor+Vector((-.048,0,0)),anchor+Vector((.048,0,0)),.066,ring)
  cable=rod('Cable',cablemat)
  for x in (-.39,.39):box('Cable base',(x,pulleyY,.062),(.76,.39,.12),steel)
@@ -165,10 +169,11 @@ def pose(p):
    t=radians(-128+169*p)
    wr=el+V(.011,.264*sin(t),.264*cos(t))
   else:
-   el=sh+V(.038+.245*p,.273-.255*p,.038+.045*p)
-   if p>0:el=sh+(el-sh).normalized()*.29
-   t=radians(4+73*p)
-   wr=el+V(.018,.263*cos(t),.263*sin(t))
+   # Face pull: keep limb lengths fixed. The hands approach either side
+   # of the face at ear height; they do not finish wide above the head.
+   el=sh+V(.038+.245*p,.273-.255*p,.038+.102*p).normalized()*.29
+   fore=V(.018-.239*p,.26236-.211*p,.01835+.122*p).normalized()*.263
+   wr=el+fore
   wrists.append(wr)
   if not seat: link.hide_render=True
   hand.location=wr
