@@ -52,11 +52,16 @@ const coreMovement = (e: Exercise) => {
 export function variedCore(rows: RoutineItem[], eligible: RoutineItem[], catalog: Exercise[], variant: 'A' | 'B', recent: readonly ReadonlySet<string>[] = [], explicitRank: ReadonlyMap<string,number> = new Map()) {
   const available = catalog.filter(availableForWorkout)
   const byId = new Map(catalog.map(x => [x.id,x]))
-  const recentMoves = recent.map(ids => new Set([...ids].flatMap(id => {
+  const recentExercises = recent.map(ids => [...ids].flatMap(id => {
     const e = byId.get(id)
-    return e && corePattern(e) ? [coreMovement(e)] : []
-  }))).filter(ids => ids.size > 0).slice(0, 3)
-  const reachedLimit = (ex: Exercise) => recentMoves.length === 3 && recentMoves.every(m => m.has(coreMovement(ex)))
+    return e && corePattern(e) ? [e] : []
+  })).filter(exercises => exercises.length > 0).slice(0, 3)
+  const recentMoves = recentExercises.map(exercises => new Set(exercises.map(coreMovement)))
+  // Use the catalogue's existing same-slot families only for the hard cap.
+  // An alias or equipment swap can still be chosen manually, but cannot
+  // disguise a fourth automatic proposal of the same movement.
+  const recentSlots = recentExercises.map(exercises => new Set(exercises.map(nearDuplicateKey)))
+  const reachedLimit = (ex: Exercise) => recentSlots.length === 3 && recentSlots.every(m => m.has(nearDuplicateKey(ex)))
   const repeatedTwice = (ex: Exercise) => Number(recentMoves.length >= 2 && recentMoves.slice(0, 2).every(m => m.has(coreMovement(ex))))
   const recency = (ex: Exercise) => recentMoves.reduce((rank, moves, i) => rank + (moves.has(coreMovement(ex)) ? recentMoves.length - i : 0), 0)
   const base = (eligible[0] ?? rows[0])

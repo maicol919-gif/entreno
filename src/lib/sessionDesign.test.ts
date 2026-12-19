@@ -4,6 +4,7 @@ import { GOBLET_SQUAT_NAME } from './exerciseNames'
 import { GUIDES } from '../data/guides'
 import { getAnimatedGuide } from '../data/animatedGuides'
 import { amendWorkout,completedCoreHistory,corePattern,durationSlots,sessionOptions,uniqueExerciseVariants,variedCore } from './sessionDesign'
+import { additionalExerciseOptions } from './addSessionExercise'
 import { swapPreferences } from './swapMemory'
 import { fullVariant,knownVariantCandidates } from './fullRotation'
 import { wholeWorkout } from './workoutFlow'
@@ -308,6 +309,23 @@ describe('rotación de core basada en series realizadas', () => {
     expect(selected).toEqual([rower.id])
     expect(variedCore(day,day,[rower,pallof,pause],'B').map(i=>i.exercise_id)).toEqual([rower.id])
     expect(variedCore(day,day,[rower,pallof,pause],'B',[],new Map([[pallof.id,1]])).map(i=>i.exercise_id)).toContain(pallof.id)
+  })
+  it('cuenta los alias de crunch en máquina y la polea de la misma familia para que no salgan por cuarta vez',()=>{
+    const aliasMachine={...ex('Crunch en máquina abdominal'),preference:5}
+    const all=[rower,machine,aliasMachine,cable,raise]
+    const history=[new Set([machine.id]),new Set([cable.id]),new Set([aliasMachine.id])]
+    const decision=new Map([[machine.id,1]])
+    expect(variedCore(day,day,all,'A',history,decision).map(i=>i.exercise_id)).toEqual([rower.id,raise.id])
+    expect(variedCore(day,day,all,'A',history.slice(0,2),decision).map(i=>i.exercise_id)).toContain(machine.id)
+    expect(variedCore(day,day,all,'B',history,decision).map(i=>i.exercise_id)).toEqual([rower.id,raise.id])
+  })
+  it('omite una familia agotada sin bloquear que el usuario elija el crunch en máquina',()=>{
+    const machineAlias=ex('Crunch en máquina')
+    const all=[rower,machine,machineAlias,cable]
+    const history=[new Set([machine.id]),new Set([machine.id]),new Set([machine.id])]
+    const items=variedCore(day,day,all,'A',history)
+    expect(items.map(i=>i.exercise_id)).toEqual([rower.id])
+    expect(additionalExerciseOptions(plan(items),all,'crunch máquina').map(e=>e.id)).toEqual([machine.id,machineAlias.id])
   })
   it('no cuenta calentamientos o sesiones sin core; sí cuenta guiado guardado y series añadidas', () => {
     const histories = completedCoreHistory([
