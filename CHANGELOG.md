@@ -1,3 +1,7 @@
+## 4.0.25
+
+- Calentamiento de hombros predefinido según la rutina y el primer ejercicio. Alterna al repetir y se conserva al retomar una sesión, sin añadir un menú de opciones.
+
 ## 3.95 · Objetivos claros y caminata en descarga
 
 - El objetivo explica el siguiente paso: subir reps o peso, bajar asistencia, mantener, recuperar reserva o sumar segundos.
