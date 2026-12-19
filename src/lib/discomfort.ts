@@ -1,4 +1,5 @@
 export const causeNames: Record<string, string> = { posicion: 'Posición', agarre: 'Agarre', equipo: 'Equipo', otra: 'Otro' }
+export const discomfortMoments = ['Al bajar', 'Al subir', 'Al sostener', 'Entre series'] as const
 export const discomfortSides = ['Izquierda', 'Derecha', 'Ambos lados'] as const
 export const discomfortLevels = ['Leve', 'Moderada', 'Fuerte'] as const
 export type Discomfort = { cause: string; area: string; side: string; sensation: string; moment: string; level: string; adjustment: string }

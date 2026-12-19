@@ -1,3 +1,7 @@
+## 4.0.28
+
+- «Me molestó» se registra junto a las series con zona y momento rápido. El lado, la sensación, la intensidad y el ajuste quedan en detalles opcionales. Se conservan las molestias ya guardadas.
+
 ## 4.0.27
 
 - «Me molestó» registra zona, lado, sensación, momento, intensidad y un ajuste opcional por separado de la nota general. Disponible en Historial y como recordatorio al volver al ejercicio.

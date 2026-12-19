@@ -80,6 +80,7 @@ async function main(){
    await feedback.getByRole('button',{name:/Valorar/}).click();
    await button('4 estrellas').click();
    await feedback.getByRole('button',{name:/Me molestó/}).click();
+   await p.getByText('Añadir detalles (opcional)',{exact:true}).click();
    await p.getByLabel('¿Con qué lo relacionas?').selectOption({label:'Posición'});
    await button('Guardar molestia').click();
    await feedback.getByRole('button',{name:/4\/5/}).waitFor();

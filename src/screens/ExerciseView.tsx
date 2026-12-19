@@ -1,5 +1,5 @@
 import DiscomfortDetails from './DiscomfortDetails'
-import { causeNames, discomfortLevels, discomfortReview, discomfortSides, emptyDiscomfort, encodeDiscomfort, hasDiscomfortDetail, readDiscomfort, type Discomfort } from '../lib/discomfort'
+import { causeNames, discomfortLevels, discomfortMoments, discomfortReview, discomfortSides, emptyDiscomfort, encodeDiscomfort, hasDiscomfortDetail, readDiscomfort, type Discomfort } from '../lib/discomfort'
 import { sideChangeSeconds } from '../lib/unilateral'
 import { supersetTurn } from '../lib/supersets'
 import { approachLoads, type StrengthApproach } from '../lib/strengthApproach'
@@ -552,7 +552,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
   return (
     <div className="screen">
-      <button className="link back" onClick={onBack}>← Sesión</button>
+      <button className="link back" disabled={feedbackSaving} onClick={onBack}>← Sesión</button>
       {remainingMinutes != null && <span className="workout-time-left">{durationIsTarget ? (remainingMinutes > 0 ? `${remainingMinutes} min hasta el objetivo` : 'Tiempo objetivo alcanzado') : `${remainingMinutes} min restantes`}</span>}
       <div className="exercise-title-actions"><h2>{exercise.name}</h2>
         <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>
@@ -705,6 +705,47 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
             <button className="link" onClick={() => removeSet(sets[sets.length - 1])}>Quitar última</button>
           )}
         </div>}
+      <section className="exercise-feedback-inline" aria-label="Tu opinión del ejercicio">
+        <div className="exercise-feedback-buttons">
+          <button type="button" disabled={!sets || feedbackSaving} aria-expanded={feedbackPanel==='rating'} onClick={()=>{setFeedbackError('');setFeedbackPanel(feedbackPanel==='rating'?null:'rating')}}>{rating == null ? '☆ Valorar' : `★ ${rating}/5`}</button>
+          <button type="button" disabled={!sets || feedbackSaving} aria-expanded={feedbackPanel==='discomfort'} onClick={()=>{setFeedbackError('');setFeedbackPanel(feedbackPanel==='discomfort'?null:'discomfort')}}>{discomfortReason ? '⚑ Molestia anotada' : '⚐ Me molestó'}</button>
+        </div>
+        {feedbackPanel === 'rating' && <div className="exercise-feedback-detail">
+          <div className="exercise-stars" role="group" aria-label="Valorar ejercicio">{[1,2,3,4,5].map(n=><button type="button" key={n} aria-label={n===1?'1 estrella':n+' estrellas'} aria-pressed={rating===n} disabled={feedbackSaving} onClick={()=>void saveFeedback('rating',n)}>{rating!=null && n<=rating?'★':'☆'}</button>)}</div>
+          {rating != null && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('rating',null)}>Quitar valoración</button>}
+        </div>}
+        {feedbackPanel === 'discomfort' && <div className="exercise-feedback-detail">
+          <div className="exercise-note-card discomfort-fields">
+            <label htmlFor="discomfort-area">¿Dónde?</label>
+            <input id="discomfort-area" value={discomfortDraft.area} maxLength={70} placeholder="Ej.: hombro izquierdo" onChange={e=>changeDiscomfort('area',e.target.value)} />
+            <label htmlFor="discomfort-moment">¿En qué momento?</label>
+            <div className="discomfort-moments" role="group" aria-label="Momentos rápidos">
+              {discomfortMoments.map(moment=><button type="button" key={moment} aria-pressed={discomfortDraft.moment===moment} onClick={()=>changeDiscomfort('moment',discomfortDraft.moment===moment?'':moment)}>{moment}</button>)}
+            </div>
+            <input id="discomfort-moment" value={discomfortDraft.moment} maxLength={110} placeholder="O escribe otro momento" onChange={e=>changeDiscomfort('moment',e.target.value)} />
+            <details className="discomfort-optional">
+              <summary>Añadir detalles (opcional)</summary>
+              <div>
+                <label htmlFor="discomfort-side">Lado</label>
+                <select id="discomfort-side" value={discomfortDraft.side} onChange={e=>changeDiscomfort('side',e.target.value)}><option value="">Sin indicar</option>{discomfortSides.map(side=><option key={side}>{side}</option>)}</select>
+                <label htmlFor="discomfort-sensation">¿Qué sentiste?</label>
+                <input id="discomfort-sensation" value={discomfortDraft.sensation} maxLength={110} placeholder="Ej.: pinchazo" onChange={e=>changeDiscomfort('sensation',e.target.value)} />
+                <label htmlFor="discomfort-level">Intensidad</label>
+                <select id="discomfort-level" value={discomfortDraft.level} onChange={e=>changeDiscomfort('level',e.target.value)}><option value="">Sin indicar</option>{discomfortLevels.map(level=><option key={level}>{level}</option>)}</select>
+                <label htmlFor="discomfort-cause">¿Con qué lo relacionas?</label>
+                <select id="discomfort-cause" value={discomfortDraft.cause} onChange={e=>changeDiscomfort('cause',e.target.value)}><option value="">No lo sé</option>{Object.entries(causeNames).map(([v,n])=><option value={v} key={v}>{n}</option>)}</select>
+                <label htmlFor="discomfort-adjustment">Ajuste para la próxima vez (opcional)</label>
+                <input id="discomfort-adjustment" value={discomfortDraft.adjustment} maxLength={180} placeholder="Ej.: revisar la altura del asiento" onChange={e=>changeDiscomfort('adjustment',e.target.value)} />
+              </div>
+            </details>
+          </div>
+          {practice && <small className="muted">Las molestias de prueba no se guardan.</small>}
+          <button type="button" className="primary" disabled={feedbackSaving || !hasDiscomfortDetail(discomfortDraft)} onClick={()=>void saveFeedback('discomfort',encodeDiscomfort(discomfortDraft))}>{feedbackSaving ? 'Guardando…' : 'Guardar molestia'}</button>
+          {discomfortReason && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('discomfort',null)}>Quitar marca</button>}
+          {!practice && <button type="button" className="link" disabled={feedbackSaving || (hasDiscomfortDetail(discomfortDraft) && encodeDiscomfort(discomfortDraft) !== encodeDiscomfort(readDiscomfort(discomfortReason)))} onClick={()=>{setChosenAlt(null);setPreview(null);setChangeError('');setFeedbackPanel(null);setAction('discomfort-change')}}>Ver alternativas</button>}
+        </div>}
+        {feedbackError && <p className="err" role="alert">{feedbackError}</p>}
+      </section>
         {!curl37Active && !activating && sets?.length !== undefined && !sets.some(r=>r.done) && <button type="button" className="link workout-secondary" onClick={()=>{setChangeError('');setPreview(null);setChosenAlt(null);setAction('change')}}>Cambiar</button>}
         {canRemoveFromSession && (!confirmRemove
           ? <button type="button" className="link workout-secondary" disabled={changing || !!pending || activating}
@@ -721,45 +762,12 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         {!curl37Active && !activating && onDefer && canDefer(sets != null,sets?.filter(r=>r.done).length ?? 0,true) && <button type="button" className="link workout-secondary" onClick={onDefer}>◷ Más tarde</button>}
       </section>
 
-      <section className="exercise-feedback-inline" aria-label="Tu opinión del ejercicio">
-        <div className="exercise-feedback-buttons">
-          <button type="button" disabled={!sets || feedbackSaving} aria-expanded={feedbackPanel==='rating'} onClick={()=>{setFeedbackError('');setFeedbackPanel(feedbackPanel==='rating'?null:'rating')}}>{rating == null ? '☆ Valorar' : `★ ${rating}/5`}</button>
-          <button type="button" disabled={!sets || feedbackSaving} aria-expanded={feedbackPanel==='discomfort'} onClick={()=>{setFeedbackError('');setFeedbackPanel(feedbackPanel==='discomfort'?null:'discomfort')}}>{discomfortReason ? '⚑ Molestia anotada' : '⚐ Me molestó'}</button>
-        </div>
-        {feedbackPanel === 'rating' && <div className="exercise-feedback-detail">
-          <div className="exercise-stars" role="group" aria-label="Valorar ejercicio">{[1,2,3,4,5].map(n=><button type="button" key={n} aria-label={n===1?'1 estrella':n+' estrellas'} aria-pressed={rating===n} disabled={feedbackSaving} onClick={()=>void saveFeedback('rating',n)}>{rating!=null && n<=rating?'★':'☆'}</button>)}</div>
-          {rating != null && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('rating',null)}>Quitar valoración</button>}
-        </div>}
-        {feedbackPanel === 'discomfort' && <div className="exercise-feedback-detail">
-          <p>Registra lo que notaste. Completa solo lo que sepas.</p>
-          <div className="exercise-note-card discomfort-fields">
-            <label htmlFor="discomfort-area">¿Dónde?</label>
-            <input id="discomfort-area" value={discomfortDraft.area} maxLength={70} placeholder="Ej.: hombro" onChange={e=>changeDiscomfort('area',e.target.value)} />
-            <label htmlFor="discomfort-side">Lado</label>
-            <select id="discomfort-side" value={discomfortDraft.side} onChange={e=>changeDiscomfort('side',e.target.value)}><option value="">Sin indicar</option>{discomfortSides.map(side=><option key={side}>{side}</option>)}</select>
-            <label htmlFor="discomfort-sensation">¿Qué sentiste?</label>
-            <input id="discomfort-sensation" value={discomfortDraft.sensation} maxLength={110} placeholder="Ej.: pinchazo" onChange={e=>changeDiscomfort('sensation',e.target.value)} />
-            <label htmlFor="discomfort-moment">¿En qué momento?</label>
-            <input id="discomfort-moment" value={discomfortDraft.moment} maxLength={110} placeholder="Ej.: al bajar en la segunda serie" onChange={e=>changeDiscomfort('moment',e.target.value)} />
-            <label htmlFor="discomfort-level">Intensidad</label>
-            <select id="discomfort-level" value={discomfortDraft.level} onChange={e=>changeDiscomfort('level',e.target.value)}><option value="">Sin indicar</option>{discomfortLevels.map(level=><option key={level}>{level}</option>)}</select>
-            <label htmlFor="discomfort-cause">¿Con qué lo relacionas?</label>
-            <select id="discomfort-cause" value={discomfortDraft.cause} onChange={e=>changeDiscomfort('cause',e.target.value)}><option value="">No lo sé</option>{Object.entries(causeNames).map(([v,n])=><option value={v} key={v}>{n}</option>)}</select>
-            <label htmlFor="discomfort-adjustment">Ajuste para la próxima vez (opcional)</label>
-            <input id="discomfort-adjustment" value={discomfortDraft.adjustment} maxLength={180} placeholder="Ej.: revisar la altura del asiento" onChange={e=>changeDiscomfort('adjustment',e.target.value)} />
-          </div>
-          {practice && <small className="muted">Las molestias de prueba no se guardan.</small>}
-          <button type="button" className="primary" disabled={feedbackSaving || !hasDiscomfortDetail(discomfortDraft)} onClick={()=>void saveFeedback('discomfort',encodeDiscomfort(discomfortDraft))}>{feedbackSaving ? 'Guardando…' : 'Guardar molestia'}</button>
-          {discomfortReason && <button type="button" className="link" disabled={feedbackSaving} onClick={()=>void saveFeedback('discomfort',null)}>Quitar marca</button>}
-          {!practice && <button type="button" className="link" disabled={feedbackSaving || (hasDiscomfortDetail(discomfortDraft) && encodeDiscomfort(discomfortDraft) !== encodeDiscomfort(readDiscomfort(discomfortReason)))} onClick={()=>{setChosenAlt(null);setPreview(null);setChangeError('');setFeedbackPanel(null);setAction('discomfort-change')}}>Ver alternativas</button>}
-        </div>}
-        {feedbackError && <p className="err" role="alert">{feedbackError}</p>}
-      </section>
 
       {allDone && postponed && <div className="card workout-postponed"><span><small>Pendiente · Serie 1</small><strong>{postponed.name}</strong></span><button type="button" className="workout-resume" onClick={postponed.onResume}>Retomar</button></div>}
       {partnerIsNext && superset && <button type="button" className="primary next" onClick={superset.onPartner}>Ir a {superset.otherName} →</button>}
       {!pairedTurn && <button
         className={allDone && postponed ? 'link workout-secondary' : allDone ? 'primary next' : 'next'}
+        disabled={feedbackSaving}
         onClick={() => (nextName ? onNext() : onBack())}
       >
         {allDone && postponed ? 'Continuar ›' : nextName ? 'Siguiente: ' + nextName + ' →' : 'Volver a la sesión ✓'}
