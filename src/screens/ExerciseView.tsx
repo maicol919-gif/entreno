@@ -17,6 +17,7 @@ import { getAnimatedGuide } from '../data/animatedGuides'
 import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
+import { referenceLoadChanges } from '../lib/referenceLoad'
 import { previousWorkoutHeadline } from '../lib/exerciseRecord'
 import EquipmentSettings from './EquipmentSettings'
 import { knownVariantCandidates } from '../lib/fullRotation'
@@ -465,11 +466,20 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   }, [exercise.id, sessionId, allExercises, rx.repMin, excludedKey])
 
   function useReference() {
-    if (!ref || !sets) return
-    setLoadDrafts({})
-    for (const row of sets) if (!row.done) patch(row.id,{load_kg:ref.kg},true)
+    if (!ref || !setsRef.current) return
+    // Read the latest rows, not the last render: a second tap can arrive before React redraws.
+    const changed = referenceLoadChanges(setsRef.current, ref.kg)
+    if (!changed.length) return
+    setLoadDrafts(previous => {
+      const next = { ...previous }
+      for (const row of changed) delete next[row.id]
+      return next
+    })
+    for (const row of changed) patch(row.id, { load_kg: ref.kg }, true)
   }
 
+  const hasPendingWork = !!sets?.some(row => !row.done && !row.is_warmup)
+  const canUseReference = !!(ref && sets && referenceLoadChanges(sets, ref.kg).length)
   const last = past[0]
   const suggestedWeight = sugg?.targets[0]?.load_kg
   const formatWeight = (kg: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(kg) + ' ' + LOAD_LABEL[exercise.load_type]
@@ -614,7 +624,9 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
               <small>Peso inicial orientativo</small><strong>{ref.kg} {LOAD_LABEL[exercise.load_type]}</strong>
               <span>{ref.source} · {ref.sample.load_kg} {LOAD_LABEL[exercise.load_type]} × {ref.sample.reps} · {fmtDate(ref.date)}</span>
             </div>
-            <button type="button" className="goal-apply" disabled={!sets?.some(r=>!r.done)} onClick={useReference}>Usar {ref.kg} {LOAD_LABEL[exercise.load_type]}</button>
+            {canUseReference
+              ? <button type="button" className="goal-apply" onClick={useReference}>Usar {ref.kg} {LOAD_LABEL[exercise.load_type]}</button>
+              : hasPendingWork && <p className="muted" role="status">Referencia aplicada</p>}
           </>}
           {sugg.kind === 'new' && !ref && referenceReady && exercise.load_type !== 'bodyweight' && <><p className="muted">Sin un peso comparable en tu historial.</p>{knownVariant && sets && sets.every(r=>!r.done) && <button className="goal-apply" onClick={()=>void doReplace(knownVariant.id,false)}>Elegir {knownVariant.name}</button>}</>}
 
