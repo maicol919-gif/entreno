@@ -1,3 +1,7 @@
+## 4.0.26
+
+- Curl predicador unilateral y crunch en banco declinado disponibles solo al añadirlos manualmente a una sesión, sin incorporarlos a la rotación automática.
+
 ## 4.0.25
 
 - Calentamiento de hombros predefinido según la rutina y el primer ejercicio. Alterna al repetir y se conserva al retomar una sesión, sin añadir un menú de opciones.

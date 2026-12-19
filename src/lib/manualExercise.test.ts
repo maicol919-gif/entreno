@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest'
+import type { Exercise, SavedWorkout } from '../types'
+import { addSessionExercise } from './addSessionExercise'
+import { DECLINE_CRUNCH, ONE_ARM_PREACHER, manualExerciseOptions } from './manualExercise'
+import { availableForWorkout } from './sessionDesign'
+import { sideChangeSeconds } from './unilateral'
+
+const plan: SavedWorkout = { version:1, variant:'A', items:[], maxMinutes:null, cardioMinutes:0,
+  cardioOptional:true, restSeconds:120, week:1 }
+const manual = (name:string):Exercise => ({ ...manualExerciseOptions(plan,[],'').find(x=>x.seed.name===name)!.seed, id:name })
+describe('explicit exercise options from reels', () => {
+  it('offers the two variants before creating any catalog entries', () => {
+    expect(manualExerciseOptions(plan,[],'predicador brazo').map(x=>x.seed.name)).toEqual([ONE_ARM_PREACHER])
+    expect(manualExerciseOptions(plan,[],'crunch declinado').map(x=>x.seed.name)).toEqual([DECLINE_CRUNCH])
+    expect(manualExerciseOptions({...plan,special:'smith'},[],'')).toEqual([])
+  })
+  it('reuses the available account entry, excludes variants from auto plans and retains unilateral behavior', () => {
+    const curl = manual(ONE_ARM_PREACHER), crunch = manual(DECLINE_CRUNCH)
+    expect(manualExerciseOptions(plan,[curl,crunch],'predicador')[0]?.exercise).toBe(curl)
+    expect(manualExerciseOptions(plan,[{...crunch,available:false}],'crunch')).toEqual([])
+    expect([curl,crunch].map(availableForWorkout)).toEqual([false,false])
+    expect([curl.name,crunch.name].map(sideChangeSeconds)).toEqual([15,null])
+  })
+  it('adds only on explicit selection and never duplicates recased rows in the plan', () => {
+    const crunch = manual(DECLINE_CRUNCH)
+    const updated = addSessionExercise(plan,crunch,'day',2)!
+    expect(plan.items).toEqual([])
+    expect(updated.items).toEqual([expect.objectContaining({exercise_id:crunch.id,manuallyAdded:true,sets:2})])
+    expect(manualExerciseOptions(updated,[{...crunch,name:crunch.name.toUpperCase()}],'crunch')).toEqual([])
+  })
+})
