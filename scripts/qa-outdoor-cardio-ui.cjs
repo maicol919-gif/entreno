@@ -36,6 +36,17 @@ async function run(){
         if (!cardio.length) { cardio.push(row); return r.fulfill({status:503,headers,json:{message:'Interrupción ficticia'}}) }
         return r.fulfill({status:409,headers,json:{code:'23505',message:'Registro ya guardado'}})
       }
+      if(method==='PATCH'){
+        assert.equal(p.searchParams.get('id'),'eq.'+cardio[0].id)
+        assert.equal(p.searchParams.get('kind'),'eq.otra')
+        assert.equal(p.searchParams.get('session_id'),'is.null')
+        assert.equal(p.searchParams.get('protocol->>activity_source'),'eq.outdoor_manual')
+        const changes=r.request().postDataJSON()
+        assert.deepEqual(Object.keys(changes).sort(),['date','distance_km','machine','minutes','note'])
+        Object.assign(cardio[0],changes)
+        const data = (r.request().headers().accept||'').includes('vnd.pgrst.object') ? {id:cardio[0].id} : [{id:cardio[0].id}]
+        return r.fulfill({status:200,headers,json:data})
+      }
       return r.fulfill({status:200,headers,json:cardio})
     }
     if(p.pathname.startsWith('/auth/'))return r.fulfill({status:200,headers,json:{user}})
@@ -72,9 +83,20 @@ async function run(){
   assert.equal(tries[0].distance_km,4.5)
   assert.equal(tries[0].protocol.activity_source,'outdoor_manual')
   assert.equal(tries[0].protocol.actual_steps,undefined)
+  await button('Editar actividad').click()
+  const edit=p.getByRole('form',{name:'Editar actividad al aire libre'})
+  assert.equal(await edit.getByLabel('Minutos',{exact:true}).inputValue(),'55')
+  await edit.getByLabel('Minutos',{exact:true}).fill('52')
+  await edit.getByLabel('Nota (opcional)',{exact:true}).fill('Partido de prueba')
+  await edit.getByRole('button',{name:'Guardar corrección',exact:true}).press('Enter')
+  await p.getByText('Actividad corregida.',{exact:true}).waitFor()
+  await button('2026-12-19: 52 minutos').waitFor()
+  assert.equal(cardio.length,1)
+  assert.equal(cardio[0].id,tries[0].id)
+  assert.equal(cardio[0].note,'Partido de prueba')
   await p.reload()
   await button('Evolución').click()
-  await p.getByRole('button',{name:'2026-12-19: 55 minutos',exact:true}).waitFor()
+  await p.getByRole('button',{name:'2026-12-19: 52 minutos',exact:true}).waitFor()
   console.log('Cardio exterior: registro sin sesión, reintento sin duplicado e historial móvil verificados con datos ficticios.')
  } catch(e) { for(const p of browser.contexts()[0]?.pages() ?? []) console.error((await p.locator('main').innerText()).slice(0,3500)); throw e }
  finally { await browser.close(); server.close() }

@@ -8,7 +8,7 @@ import { remainingMuscleVolume, selectedVolumeSession, type VolumeSession } from
 import { reviewMuscleVolume } from '../lib/muscleVolumeTrends'
 import { toISODate } from '../lib/plan'
 import type { Exercise } from '../types'
-import OutdoorCardio from './OutdoorCardio'
+import OutdoorCardio, { type OutdoorCardioRecord } from './OutdoorCardio'
 
 interface Row {
   id:string
@@ -284,20 +284,21 @@ function BodyWeight() {
   )
 }
 
-interface CardioRow { date: string; kind: string; minutes: number; speech_test: string | null; machine?: string | null; rpe?: number | null; distance_km?: number | null; protocol?: {activity_source?:string} | null }
+interface CardioRow extends OutdoorCardioRecord { kind: string; speech_test: string | null; rpe?: number | null; protocol?: {activity_source?:string} | null }
 
 function CardioWeek({ days }: { days: number }) {
   const [rows, setRows] = useState<CardioRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [outdoorOpen, setOutdoorOpen] = useState(false)
+  const [editingOutdoor, setEditingOutdoor] = useState<CardioRow | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [cardioMessage, setCardioMessage] = useState('')
   const cutoff = toISODate(new Date(Date.now() - (days - 1) * 86400000))
   useEffect(() => {
     void supabase
       .from('cardio_logs')
-      .select('kind,minutes,speech_test,date,machine,rpe,distance_km,protocol')
+      .select('id,kind,minutes,speech_test,date,machine,rpe,distance_km,protocol,note')
       .gte('date', cutoff)
       .order('date', { ascending: true })
       .then(({ data, error: queryError }) => {
@@ -330,7 +331,8 @@ function CardioWeek({ days }: { days: number }) {
     <section className="card">
       <span className="eyebrow">ACTIVIDAD AERÓBICA</span>
       <h3>Tu cardio · últimos {days} días</h3>
-      {outdoorOpen ? <OutdoorCardio onCancel={() => setOutdoorOpen(false)} onDone={() => {setOutdoorOpen(false); setRefresh(n => n + 1); setCardioMessage('Actividad guardada.');}} /> : <button className="ghost" type="button" onClick={() => {setCardioMessage(''); setOutdoorOpen(true);}}>Registrar cardio fuera del gym</button>}
+      {outdoorOpen && <OutdoorCardio onCancel={() => setOutdoorOpen(false)} onDone={() => {setOutdoorOpen(false); setRefresh(n => n + 1); setCardioMessage('Actividad guardada.');}} />}
+      {!outdoorOpen && !editingOutdoor && <button className="ghost" type="button" onClick={() => {setCardioMessage(''); setOutdoorOpen(true);}}>Registrar cardio fuera del gym</button>}
       {cardioMessage && <p role="status">{cardioMessage}</p>}
       {rows === null && <p className="muted">Cargando registros de cardio…</p>}
       {error && <p className="err">No se pudieron cargar los registros: {error}</p>}
@@ -342,13 +344,19 @@ function CardioWeek({ days }: { days: number }) {
           <div><strong>{intervals}</strong><span>sesiones de intervalos</span></div>
         </div>
         <div className="cardio-chart" role="group" aria-label="Minutos de cardio por día o semana">
-          {buckets.map((b) => <button key={b.key} className={`cardio-chart-bar ${selected === b.key ? 'selected' : ''}`} onClick={() => setSelected(selected === b.key ? null : b.key)} aria-label={`${b.key}: ${Math.round(b.minutes)} minutos`}>
+          {buckets.map((b) => <button key={b.key} className={`cardio-chart-bar ${selected === b.key ? 'selected' : ''}`} onClick={() => {setEditingOutdoor(null); setSelected(selected === b.key ? null : b.key);}} aria-label={`${b.key}: ${Math.round(b.minutes)} minutos`}>
             <span className="cardio-bar-value">{Math.round(b.minutes)}</span><i style={{ height: `${Math.max(5, b.minutes / maxMinutes * 100)}%` }} /><small>{new Date(`${b.key}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</small>
           </button>)}
         </div>
         <p className="muted cardio-chart-help">Minutos por {days <= 7 ? 'día' : 'semana'}. Toca una barra para ver qué sesión quedó registrada.</p>
         {activeBucket && <div className="cardio-bucket-detail"><strong>{days <= 7 ? 'Día' : 'Semana desde'} {new Date(`${activeBucket.key}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</strong>
-          {activeBucket.list.map((r, i) => <p key={`${r.date}-${i}`}>{r.minutes} min · {cardioName(r.kind)}{r.machine ? ` · ${r.machine}` : ''}{r.protocol?.activity_source === 'outdoor_manual' && r.distance_km != null ? <span> · {new Intl.NumberFormat('es-ES', {maximumFractionDigits:2}).format(r.distance_km)} km</span> : null}{r.rpe != null ? ` · esfuerzo ${r.rpe}/10` : ''}</p>)}
+          {activeBucket.list.map(r => <div key={r.id} className="outdoor-log-row"><p>{r.minutes} min · {cardioName(r.kind)}{r.machine ? ` · ${r.machine}` : ''}{r.protocol?.activity_source === 'outdoor_manual' && r.distance_km != null ? <span> · {new Intl.NumberFormat('es-ES', {maximumFractionDigits:2}).format(r.distance_km)} km</span> : null}{r.rpe != null ? ` · esfuerzo ${r.rpe}/10` : ''}</p>
+            {r.protocol?.activity_source === 'outdoor_manual' && (editingOutdoor?.id === r.id ? (
+              <OutdoorCardio key={r.id} record={r} onCancel={() => setEditingOutdoor(null)}
+                onDone={() => {setEditingOutdoor(null); setRefresh(n => n + 1); setCardioMessage('Actividad corregida.');}} />
+            ) : <button className="ghost" type="button" disabled={outdoorOpen || !!editingOutdoor}
+              onClick={() => {setCardioMessage(''); setEditingOutdoor(r);}}>Editar actividad</button>)}
+          </div>)}
         </div>}
         <div className="cardio-kind-legend">
           <span><i className="kind-hard" /> Intervalos: {intervals}</span><span><i className="kind-medium" /> Continuo: {moderate}</span><span><i className="kind-easy" /> Suave: {gentle}</span>{other > 0 && <span><i className="kind-other" /> Personalizado/otro: {other}</span>}
