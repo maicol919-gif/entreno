@@ -31,6 +31,28 @@ describe('timed progression', () => {
     expect(goal({...base,past:[last,{...prior,uncomfortable:true}]})).toEqual([80,80])
     expect(goal({...base,today:'2026-12-25',past:[last,prior]})).toEqual([30,30])
   })
+  it('fills only omitted slots from the nearest recent date without adding seconds', () => {
+    const partial = { ...last, sets: [{ ...last.sets[0], reps: 78 }] }
+    const result = timedProgression({ ...base, baseSeconds: 40, sets: 3, past: [partial, prior, entry('2026-12-11', [95, 95])] })
+    expect(result.kind).toBe('repeat')
+    expect(result.targets.map(t => t.reps)).toEqual([78, 80, 40])
+    expect(result.message).toMatch(/series que faltaron/)
+  })
+
+  it('honors actual set numbers even when the previous session missed its first slot', () => {
+    const partial = { ...last, sets: [{ ...last.sets[1], reps: 74 }] }
+    expect(goal({ ...base, baseSeconds: 40, past: [partial, prior] })).toEqual([80, 74])
+    expect(goal({ ...base, baseSeconds: 40, past: [entry('2026-12-14', [0, -5]), prior] })).toEqual([80, 80])
+  })
+
+  it('never restores stale or discomfort-carryover targets, or bypasses a deload', () => {
+    const partial = { ...last, sets: [last.sets[0]] }
+    expect(goal({ ...base, baseSeconds: 40, past: [partial, entry('2026-12-08', [80, 80])] })).toEqual([80, 40])
+    expect(goal({ ...base, baseSeconds: 40, past: [partial, { ...prior, uncomfortable: true }, entry('2026-12-11', [90, 90])] })).toEqual([80, 40])
+    expect(goal({ ...base, baseSeconds: 40, past: [partial, prior], discomfort: true })).toEqual([40, 40])
+    expect(goal({ ...base, baseSeconds: 40, past: [partial, prior], deload: true })).toEqual([40, 40])
+  })
+
   it('uses the base with no valid seconds', () => {
     expect(goal({...base,past:[]})).toEqual([30,30])
     expect(goal({...base,past:[entry('2026-12-14',[0,-10])]})).toEqual([30,30])

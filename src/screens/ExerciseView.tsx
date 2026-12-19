@@ -586,7 +586,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <section className={`card sugg exercise-goal-card ${sugg.kind}`}>
           <span className="context-tag">TU PLAN DE TRABAJO</span>
           <h3>Tiempo de hoy</h3>
-          <p><strong>{sugg.kind === 'raise' ? 'Suma 5 s por serie' : sugg.referenceOnly ? 'Vuelve a un tiempo cómodo' : sugg.kind === 'new' ? 'Prueba el tiempo base' : 'Mantén tus segundos de la última vez'}</strong></p>
+          <p><strong>{sugg.kind === 'raise' ? 'Suma 5 s por serie' : sugg.referenceOnly ? 'Vuelve a un tiempo cómodo' : sugg.kind === 'new' ? 'Prueba el tiempo base' : 'Mantén tus últimos segundos registrados'}</strong></p>
           <p>{sugg.message}</p>
           <div className="target-chips" aria-label="Segundos objetivo">{sugg.targets.map((t, i) => <span className="target-chip" key={i}><small>S{i + 1}</small><strong>{t.reps} <small>s{sideSeconds != null ? '/lado' : ''}</small></strong></span>)}</div>
         </section>

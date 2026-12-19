@@ -31,7 +31,24 @@ export function timedProgression({ past, sets, baseSeconds, today, discomfort, d
       targets: targets(i => Math.min(baseSeconds, latest.get(i) ?? baseSeconds)),
     }
   }
-  if (!last || !latest.size) return {
+  // A partial session may omit a series even though we have a recent, valid
+  // result for that exact slot. Never reuse from another variant (loadPast
+  // supplies this exercise only), carry over across a discomfort flag, or
+  // treat a recovered series as evidence for increasing the goal.
+  const recovered = new Map<number, number>()
+  if (last && count.some(i => !latest.has(i))) {
+    for (const older of past.slice(1)) {
+      if (!isRecentLoad(today, older.date) || flagged(older)) break
+      if (older.date >= last.date) continue
+      const olderTimes = secondsBySet(older)
+      for (const i of count) {
+        const previousSeconds = olderTimes.get(i)
+        if (!latest.has(i) && !recovered.has(i) && previousSeconds != null) recovered.set(i, previousSeconds)
+      }
+      if (count.every(i => latest.has(i) || recovered.has(i))) break
+    }
+  }
+  if (!last || !(latest.size || recovered.size)) return {
     kind: 'new',
     message: 'Aún no hay un tiempo comparable registrado para esta variante. Empieza por el tiempo base y anota los segundos reales.',
     targets: targets(() => baseSeconds),
@@ -39,13 +56,15 @@ export function timedProgression({ past, sets, baseSeconds, today, discomfort, d
   const fallback = Math.min(baseSeconds, ...latest.values())
   const prior = past[1]
   const previous = prior ? secondsBySet(prior) : new Map<number, number>()
-  const canRaise = prior && prior.date < last.date && isRecentLoad(last.date, prior.date) && !flagged(prior)
+  const canRaise = !recovered.size && prior && prior.date < last.date && isRecentLoad(last.date, prior.date) && !flagged(prior)
     && count.every(i => latest.has(i) && previous.has(i) && latest.get(i)! >= Math.max(baseSeconds, previous.get(i)!))
   return {
     kind: canRaise ? 'raise' : 'repeat',
     message: canRaise
       ? 'Ya sostuviste estos tiempos en dos sesiones. Prueba 5 s más por serie solo si mantienes la postura sin molestias.'
-      : 'Usa tus segundos de la última vez en esta misma variante. Registra el tiempo real sin perder la postura.',
-    targets: targets(i => (latest.get(i) ?? fallback) + (canRaise ? 5 : 0)),
+      : recovered.size
+        ? 'Mantén tus segundos registrados. Para las series que faltaron la última vez, usa su último tiempo reciente sin subir.'
+        : 'Usa tus segundos de la última vez en esta misma variante. Registra el tiempo real sin perder la postura.',
+    targets: targets(i => (latest.get(i) ?? recovered.get(i) ?? fallback) + (canRaise ? 5 : 0)),
   }
 }
