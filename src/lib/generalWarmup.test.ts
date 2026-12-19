@@ -29,6 +29,30 @@ describe('calentamiento general dinámico', () => {
     expect(make('Cuádriceps',45,0,['Espalda','Gemelos']).focus).toBe('leg-mobility')
     expect(make('Pecho',45,0,['Pecho','Cuádriceps']).focus).toBeUndefined()
   })
+  it('elige un solo calentamiento de hombros según el primer ejercicio y alterna al repetir el día', () => {
+    const run = (firstExerciseName: string, rotationIndex: number, targetMinutes: number) =>
+      buildGeneralWarmup({ targetMinutes, shoulderDay:true, firstMuscle:'Hombros', firstExerciseName, rotationIndex })
+    const ids = (plan: ReturnType<typeof run>) => plan.steps.map(s=>s.id)
+    for (const [targetMinutes, minutes] of [[45,3],[90,5]] as const) {
+      const first=run('Press militar',0,targetMinutes)
+      const next=run('Press militar',1,targetMinutes)
+      const raises=run('Elevación lateral en polea',0,targetMinutes)
+      expect(first.focus).toBe('shoulder-mobility')
+      expect(ids(first)).not.toEqual(ids(next))
+      expect(ids(first)).not.toEqual(ids(raises))
+      expect(run('Press militar',0,targetMinutes)).toEqual(first)
+      expect(ids(first)[1]).toBe('warmup-cable-external-rotation')
+      expect(ids(next)[1]).toBe('warmup-cable-internal-rotation')
+      for (const plan of [first,next,raises]) {
+        expect(plan.steps[1].cue).toContain('altura del codo')
+        expect(plan.steps[1].cue).not.toMatch(/banda|si no hay/)
+        expect(plan.steps.reduce((sum,step) => sum + step.seconds,0)).toBe(minutes * 60)
+        expect(new Set(ids(plan)).size).toBe(minutes)
+      }
+    }
+    expect(buildGeneralWarmup({ legDay:true, shoulderDay:true, rotationIndex:0 }).focus).toBe('leg-mobility')
+    expect(make('Pecho',90).steps.some(s=>s.id.startsWith('warmup-cable'))).toBe(false)
+  })
   it('cubre grupos no clasificados con movimientos generales sin caminar obligatoriamente', () => {
     for (const focus of ['Abdomen','Espalda','Pecho','Glúteos']) {
       const plan = make(focus,120)

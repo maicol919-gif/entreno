@@ -7,13 +7,15 @@ export interface GeneralWarmupStep {
 
 export interface GeneralWarmupPlan {
   minutes: 3 | 5
-  focus?: 'leg-mobility'
+  focus?: 'leg-mobility' | 'shoulder-mobility'
   steps: GeneralWarmupStep[]
 }
 
 export interface GeneralWarmupInput {
   targetMinutes?: number | null
   legDay?: boolean
+  shoulderDay?: boolean
+  firstExerciseName?: string | null
   firstMuscle?: string | null
   routineGroups?: readonly string[] | null
   /** Stable number of previous sessions of this routine; not tied to calendar dates. */
@@ -67,6 +69,24 @@ const legMobility: readonly Move[] = [
   ['hip-mobility-supported','Movilidad de cadera con apoyo','Apoya una mano y separa los pies a un ancho cómodo. Flexiona un poco una rodilla y lleva la cadera suavemente hacia ese lado. Vuelve al centro y cambia de lado, 5–6 veces por lado. Acorta el recorrido u omite el paso si sientes pinchazo.'],
 ]
 
+const shoulderMobility: readonly Move[] = [
+  ['warmup-cable-external-rotation','Rotación externa de hombro ligera','Coloca la polea a la altura del codo, con un agarre individual. Ponte de lado con el brazo que trabaja más lejos de la polea. Con el codo doblado y cerca del costado, lleva la mano hacia fuera sin girar el tronco; vuelve despacio. Haz 6–8 repeticiones por lado con carga mínima.'],
+  ['warmup-cable-internal-rotation','Rotación interna de hombro ligera','Con la polea a la altura del codo, gira para que el brazo que trabaja quede más cerca de la máquina. Dobla el codo junto al costado y lleva la mano hacia el abdomen sin mover el codo. Vuelve despacio; haz 6–8 repeticiones por lado con carga mínima.'],
+]
+
+// Each entry is one fixed warmup, not a menu. The shorter plan uses its first three steps.
+const [outerRotation, innerRotation] = shoulderMobility
+const shoulderPresets = {
+  press: [
+    [pools.push[3], outerRotation, pools.push[0], innerRotation, pools.push[4]],
+    [pools.push[4], innerRotation, pools.pull[1], outerRotation, pools.push[0]],
+  ],
+  raises: [
+    [pools.push[1], outerRotation, pools.pull[1], innerRotation, pools.push[3]],
+    [pools.pull[3], innerRotation, pools.push[4], outerRotation, pools.push[1]],
+  ],
+} satisfies Record<string, readonly (readonly Move[])[]>
+
 function muscleFocus(muscle: string | null | undefined): Focus | null {
   const name = muscle?.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() ?? ''
   if (/cuadrice|cuadricep|isquio|femoral|glute|gemelo|pantorrilla|aductor|abductor|tibial|pierna/.test(name)) return 'lower'
@@ -80,7 +100,7 @@ const index = (value: number, size: number) => ((value % size) + size) % size
 /** A short low-effort dynamic warmup is an app default, not a medical prescription or the uniquely optimal sequence.
  * General aerobic activity need not be mandatory (specific-only warmup is a studied option: PMID 25153744).
  */
-export function buildGeneralWarmup({ targetMinutes, legDay, firstMuscle, routineGroups, rotationIndex }: GeneralWarmupInput): GeneralWarmupPlan {
+export function buildGeneralWarmup({ targetMinutes, legDay, shoulderDay, firstExerciseName, firstMuscle, routineGroups, rotationIndex }: GeneralWarmupInput): GeneralWarmupPlan {
   const minutes = targetMinutes != null && targetMinutes < 90 ? 3 : 5
   const groups = [...new Set((routineGroups ?? []).map(muscleFocus).filter(focus => focus != null))]
   const focus: Focus = muscleFocus(firstMuscle) ?? (groups.length === 1 ? groups[0] : 'mixed')
@@ -91,6 +111,12 @@ export function buildGeneralWarmup({ targetMinutes, legDay, firstMuscle, routine
     const movements = [...legMobility, ...Array.from({ length: minutes - 2 }, (_, i) =>
       pool[(index(rotation, pool.length) * 2 + i) % pool.length])]
     return { minutes, focus: 'leg-mobility', steps: movements.map(([id, label, cue]) => ({ id, label, cue, seconds: 60 })) }
+  }
+  if (shoulderDay) {
+    const family = /elevaci[oó]n|p[aá]jar|face[ -]pull|pec deck inverso/i.test(firstExerciseName ?? '') ? 'raises' : 'press'
+    const presets = shoulderPresets[family]
+    const movements = presets[index(rotation,presets.length)].slice(0,minutes)
+    return { minutes, focus: 'shoulder-mobility', steps: movements.map(([id, label, cue]) => ({ id, label, cue, seconds: 60 })) }
   }
   const steps = Array.from({ length: minutes }, (_, i) => {
     const pool = pools[i % 2 === 0 || focus === 'mixed' ? focus : secondary]
