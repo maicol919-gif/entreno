@@ -1,6 +1,7 @@
-import ManualTreadmill, { ManualTreadmillDetails } from './ManualTreadmill'
+import ManualTreadmill, { ClosedTreadmillSegmentsEditor, ManualTreadmillDetails } from './ManualTreadmill'
 import { useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import { hasSavedTreadmillSteps, isTreadmillRecord, treadmillSegmentDraft } from '../lib/manualTreadmill'
 import { reviewCardioTime } from '../lib/savedWorkoutReview'
 import { cardioKinds, correctionFor, historyCardioDate, historyCardioMinutes, historyCardioTitle, INCLINE_WALK, type HistoryCardioEntry, type HistoryCardioMode } from '../lib/historyCardio'
 
@@ -18,6 +19,7 @@ export default function HistoryCardio() {
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const [edit, setEdit] = useState<Edit | null>(null)
+  const [segmentEdit, setSegmentEdit] = useState<HistoryCardioEntry | null>(null)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [saveError, setSaveError] = useState('')
@@ -59,6 +61,11 @@ export default function HistoryCardio() {
     requestAnimationFrame(() => lastTrigger.current?.focus())
   }
 
+  function finishSegments() {
+    setSegmentEdit(null)
+    requestAnimationFrame(() => lastTrigger.current?.focus())
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!edit || savingRef.current) return
@@ -78,9 +85,12 @@ export default function HistoryCardio() {
         setSaveError('La sesión ya no aparece como completada. No se modificó el cardio.')
         return
       }
-      const result = await supabase.from('cardio_logs').update(corrected.patch)
+      let update = supabase.from('cardio_logs').update(corrected.patch)
         .eq('id',row.id).eq('user_id',user.id).eq('session_id',row.session_id)
-        .eq('minutes',row.minutes).eq('kind',row.kind).select(fields).maybeSingle()
+        .eq('minutes',row.minutes).eq('kind',row.kind)
+      if (isTreadmillRecord(row)) update = row.protocol==null
+        ? update.is('protocol',null) : update.eq('protocol',JSON.stringify(row.protocol))
+      const result = await update.select(fields).maybeSingle()
       if (result.error?.code === '23505') {
         setSaveError('Ya existe un registro parecido en esta sesión. No se añadió ni se cambió nada.')
         return
@@ -132,11 +142,23 @@ export default function HistoryCardio() {
           <strong>{historyCardioTitle(row)} · {reviewCardioTime(row.minutes, row.protocol)}</strong>
           {row.machine && <span className="muted"> · {row.machine}</span>}
           <ManualTreadmillDetails protocol={row.protocol} />
-          <button type="button" className="link" disabled={saving} onClick={e=>{
+          {hasSavedTreadmillSteps(row) && treadmillSegmentDraft(row) && <button type="button" className="link"
+            disabled={saving || !!edit || !!segmentEdit}
+            aria-expanded={segmentEdit?.id===row.id}
+            onClick={e=>{lastTrigger.current=e.currentTarget;setMessage('');setSegmentEdit(row)}}>Editar tramos de cinta</button>}
+          {segmentEdit?.id===row.id && <ClosedTreadmillSegmentsEditor key={row.id} row={segmentEdit} sessionDate={row.sessions.date}
+            onCancel={finishSegments} onSaved={patch=>{
+              setRows(old=>old.map(item=>item.id===row.id?{...item,...patch}:item))
+              setMessage('Tramos de cinta corregidos.')
+              finishSegments()
+            }} />}
+          {hasSavedTreadmillSteps(row)
+            ? (!treadmillSegmentDraft(row) && <p className="muted">Los tramos de este formato se conservan sin cambios.</p>)
+            : <button type="button" className="link" disabled={saving || !!segmentEdit} onClick={e=>{
             lastTrigger.current=e.currentTarget
             setEdit({row, mode:'keep', minutes: historyCardioMinutes(row)})
             setSaveError(''); setMessage('')
-          }}>Editar cardio</button>
+          }}>Editar cardio</button>}
           {edit?.row.id === row.id && <form className="history-cardio-form" onSubmit={e=>void save(e)}>
             <label>Tipo de cardio
               <select value={edit.mode} disabled={saving} onChange={e=>setEdit({...edit,mode:e.target.value as HistoryCardioMode})}>

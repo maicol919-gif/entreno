@@ -7,7 +7,8 @@ import { historyCardioDate, historyCardioTitle, type HistoryCardioLog } from '..
 import { cardioDurationLabel, recordedCardioSeconds } from '../lib/cardioDuration'
 import { isometricCore } from '../lib/sessionDesign'
 import type { LoadType, SetRow } from '../types'
-import ManualTreadmill, { ManualTreadmillDetails } from './ManualTreadmill'
+import { hasSavedTreadmillSteps, isTreadmillRecord, treadmillSegmentDraft } from '../lib/manualTreadmill'
+import ManualTreadmill, { ClosedTreadmillSegmentsEditor, ManualTreadmillDetails } from './ManualTreadmill'
 
 const LOAD_LABEL:Record<LoadType,string>={total:'kg',per_side:'kg por lado',per_hand:'kg por mano',plates_per_side_plus_bar:'kg de discos por lado',assistance:'kg de ayuda',bodyweight:'kg adicionales'}
 type Edit = {row:SetRow; reps:string; load:string; rir:string}
@@ -28,6 +29,7 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
   const [weight,setWeight]=useState('')
   const [rir,setRir]=useState('')
   const [manual,setManual]=useState(false)
+  const [editingTreadmill,setEditingTreadmill]=useState<HistoryCardioLog|null>(null)
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
   const [message,setMessage]=useState('')
@@ -44,7 +46,7 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
       setPlanOrder(Array.isArray(planned)?planned.flatMap(item=>typeof item?.exercise_id==='string'?[item.exercise_id]:[]):[])
       const [sets,logs]=await Promise.all([
         supabase.from('sets').select('*').eq('session_id',session.id).eq('done',true).order('set_number'),
-        supabase.from('cardio_logs').select('id,session_id,date,kind,machine,minutes,protocol').eq('session_id',session.id).order('created_at'),
+        supabase.from('cardio_logs').select('id,user_id,session_id,date,kind,machine,minutes,protocol').eq('session_id',session.id).order('created_at'),
       ])
       if(sets.error||logs.error)throw Error('No se pudo cargar el entrenamiento.')
       setRows((sets.data??[]) as SetRow[])
@@ -153,9 +155,22 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
     </section>}
     {rows&&<section className="card closed-workout-section" aria-label="Cardio">
       <h3>Cardio</h3>
-      {cardio.map(log=><div key={log.id}><strong>{historyCardioTitle(log)} · {cardioDurationLabel(recordedCardioSeconds(log))}</strong><ManualTreadmillDetails protocol={log.protocol} /></div>)}
+      {cardio.map(log=><div key={log.id}>
+        <strong>{historyCardioTitle(log)} · {cardioDurationLabel(recordedCardioSeconds(log))}</strong>
+        <ManualTreadmillDetails protocol={log.protocol} />
+        {editingTreadmill?.id===log.id
+          ? <ClosedTreadmillSegmentsEditor key={log.id} row={editingTreadmill} sessionDate={session.date}
+              onCancel={()=>setEditingTreadmill(null)} onSaved={patch=>{
+                setCardio(current=>current.map(record=>record.id===log.id?{...record,...patch}:record))
+                setEditingTreadmill(null);setMessage('Tramos de cinta corregidos.')
+              }} />
+          : treadmillSegmentDraft(log)
+            ? <button type="button" className="link" disabled={!!editingTreadmill}
+                onClick={()=>{setMessage('');setEditingTreadmill(log)}}>Editar tramos de cinta</button>
+            : hasSavedTreadmillSteps(log) && <p className="muted">Los tramos de este formato se conservan sin cambios.</p>}
+      </div>)}
       {!cardio.length&&<p>Sin cardio registrado.</p>}
-      {!manual&&!cardio.some(log=>/cinta|trotadora/i.test(log.machine??''))&&<button type="button" className="link" onClick={()=>setManual(true)}>Registrar cinta ya realizada</button>}
+      {!manual&&!cardio.some(isTreadmillRecord)&&<button type="button" className="link" onClick={()=>setManual(true)}>Registrar cinta ya realizada</button>}
     </section>}
     {manual&&<ManualTreadmill sessionId={session.id} onCancel={()=>setManual(false)} onSaved={()=>{setManual(false);setMessage('Cinta guardada.');void load()}} />}
   </div>

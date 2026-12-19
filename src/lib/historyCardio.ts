@@ -1,3 +1,4 @@
+import { hasSavedTreadmillSteps } from './manualTreadmill'
 import { recordedCardioSeconds } from './cardioDuration'
 
 export const INCLINE_WALK = 'Caminata con inclinación'
@@ -41,6 +42,8 @@ export function correctionFor(row: HistoryCardioLog, mode: HistoryCardioMode, in
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(raw) || minutes < 0.02 || minutes > 600) return { error: 'Escribe una duración mayor que 0 y de hasta 600 minutos.' } as const
   const durationSame = Number(historyCardioMinutes(row).replace(',', '.')) === minutes
   if ((mode === 'keep' || (mode === 'incline' && historyCardioTitle(row) === INCLINE_WALK)) && durationSame) return { unchanged: true } as const
+
+  if (hasSavedTreadmillSteps(row)) return {error:'Corrige los tramos desde Hoy → Tu constancia para conservar el registro.'} as const
 
   const kind = mode === 'incline' ? 'otra' : mode === 'keep' ? row.kind : mode
   const machine = mode === 'incline' ? 'Cinta' : row.machine

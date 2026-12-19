@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { formatTreadmillTimestamp, parseRealTreadmill, readManualTreadmill } from '../lib/manualTreadmill'
+import type { HistoryCardioLog } from '../lib/historyCardio'
+import { formatTreadmillTimestamp, parseRealTreadmill, readManualTreadmill, treadmillSegmentCorrection, treadmillSegmentDraft } from '../lib/manualTreadmill'
 
 export function ManualTreadmillDetails({protocol}:{protocol:unknown}) {
   const rows=readManualTreadmill(protocol)
@@ -63,6 +64,54 @@ export default function ManualTreadmill({sessionId,onSaved,onCancel}:{sessionId:
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row"><button type="button" className="primary" onClick={()=>void save()} disabled={saving || !parsed.seconds}>{saving?'Guardando…':'Guardar cinta realizada'}</button>
       <button type="button" className="link" disabled={saving} onClick={onCancel}>Cancelar</button></div>
+    </div>
+  </section>
+}
+
+
+export function ClosedTreadmillSegmentsEditor({row,sessionDate,onSaved,onCancel}:{
+  row:HistoryCardioLog;sessionDate:string;onSaved:(patch:{minutes:number;protocol:unknown})=>void;onCancel:()=>void
+}) {
+  const [lines,setLines]=useState(()=>treadmillSegmentDraft(row)?.lines??'')
+  const [saving,setSaving]=useState(false)
+  const [error,setError]=useState('')
+  const lock=useRef(false)
+  const correction=treadmillSegmentCorrection(row,lines)
+  const preview=parseRealTreadmill(lines)
+  async function save(){
+    const patch=correction.patch
+    if(!patch || lock.current)return
+    lock.current=true;setSaving(true);setError('')
+    try{
+      const {data:{user},error:authError}=await supabase.auth.getUser()
+      if(authError || !user || user.id!==row.user_id)throw Error('No se pudo confirmar de quién es este registro.')
+      const session=await supabase.from('sessions').select('id').eq('id',row.session_id).eq('user_id',user.id)
+        .eq('date',sessionDate).eq('status','done').maybeSingle()
+      if(session.error || !session.data)throw Error('Esta sesión ya no aparece como completada. No se modificó la cinta.')
+      const result=await supabase.from('cardio_logs').update(patch).eq('id',row.id).eq('session_id',row.session_id)
+        .eq('user_id',user.id).eq('date',row.date).eq('minutes',row.minutes).eq('kind',row.kind)
+        .eq('protocol',JSON.stringify(row.protocol)).select('id,minutes,protocol').maybeSingle()
+      if(result.error?.code==='23505')throw Error('Ya existe un registro parecido. No se cambió la cinta.')
+      if(result.error)throw Error('No se pudo confirmar el cambio. Revisa la sesión antes de reintentar.')
+      if(!result.data)throw Error('El registro cambió desde que lo abriste. Vuelve a abrir la sesión.')
+      onSaved({minutes:result.data.minutes,protocol:result.data.protocol})
+    }catch(e){setError(e instanceof Error?e.message:'No se pudo confirmar el cambio.')}
+    finally{lock.current=false;setSaving(false)}
+  }
+  return <section className="card history-cardio-form" aria-label="Editar tramos de cinta">
+    <h3>Editar tramos de cinta</h3>
+    <p className="muted">Solo cambian los tramos y su duración. Las notas, las mediciones y el cierre de la sesión se conservan.</p>
+    <label>Tramos realizados<textarea value={lines} rows={8} disabled={saving} onChange={event=>{setLines(event.target.value);setError('')}} /></label>
+    <p className="muted">Una línea por tramo: inicio-fin; km/h; inclinación en %. Escribe ? cuando falte una medida.</p>
+    {!!preview.seconds && <p role="status">Duración real: {formatTreadmillTimestamp(preview.seconds)}</p>}
+    {correction.error && <p className="err" role="alert">{correction.error}</p>}
+    {error && <p className="err" role="alert">{error}</p>}
+    <div className="row" onPointerDown={event=>{
+      // Dismissing a phone keyboard can move the action buttons before the click.
+      if(event.target instanceof HTMLButtonElement && document.activeElement instanceof HTMLTextAreaElement)event.preventDefault()
+    }}>
+      <button type="button" className="primary" disabled={saving || !correction.patch} onClick={()=>void save()}>{saving?'Guardando…':'Guardar cambios'}</button>
+      <button type="button" className="link" disabled={saving} onClick={onCancel}>Cancelar</button>
     </div>
   </section>
 }

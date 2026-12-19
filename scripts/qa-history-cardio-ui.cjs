@@ -15,6 +15,9 @@ const exercises=[
 ['plank','Plancha frontal','Abdomen'],['pallof','Pallof press de pie','Abdomen'],['dead','Dead Bug','Abdomen'],
 ['goblet','Sentadilla goblet sin banco','Cuádriceps'],
 ].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:id==='plank' ? 'Peso corporal' : id==='tri' ? 'Mancuernas' : 'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
+// Mirror the account's existing optional catalog so this test isolates cardio writes.
+const optionalNames=['Rotación de antebrazo con mancuerna a una mano','Curl inverso con barra Z','Curl de muñeca neutro con mancuernas','Extensión de muñeca con barra Z','Flexión de muñeca con barra Z','Flexión de muñeca con barra en polea de pie','Extensión de muñeca con barra en polea de pie','Rotación de antebrazo con barra en polea baja','Flexión de muñeca con barra detrás del cuerpo en polea baja','Plancha lateral','Giro ruso con kettlebell','Rueda abdominal','Elevaciones de piernas colgado'];
+exercises.push(...optionalNames.map((name,i)=>({...exercises[0],id:'optional-'+i,name,muscle_primary:i<9?'Antebrazo':'Abdomen'})));
 const days=[{id:dayId,weekday:3,name:'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
 const items=exercises.slice(0,6).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:2,rep_min:8,rep_max:12,rir_target:2}));
 const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
@@ -37,6 +40,7 @@ async function main(){
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
+  if(op==='eq'&&k==='protocol') return JSON.stringify(row[k])===val;
   if(op==='eq') return String(row[k])===val;
   if(op==='neq') return String(row[k])!==val;
   if(op==='lt') return row[k]<val;
@@ -121,7 +125,7 @@ async function main(){
    assert.deepEqual(writes,[['cardio_logs','PATCH',{
      kind:'otra',machine:'Cinta',minutes:10,protocol:{type:'correccion_manual',title:'Caminata con inclinación',elapsed_seconds:600,save_id:'c1'},
      rpe:null,avg_hr:null,distance_km:null,speech_test:null,
-   },[['id','eq.c1'],['user_id','eq.'+owner],['session_id','eq.s1'],['minutes','eq.15'],['kind','eq.intervalos']]]]);
+   },[['id','eq.c1'],['user_id','eq.'+owner],['session_id','eq.s1'],['minutes','eq.15'],['kind','eq.intervalos'],['protocol','eq.'+JSON.stringify(snapshot.cardio[0].protocol)]]]]);
    assert.deepEqual(db.sessions,snapshot.sessions);
    assert.deepEqual(db.sets,snapshot.sets);
    assert.deepEqual(db.cardio_logs.slice(1),snapshot.cardio.slice(1));

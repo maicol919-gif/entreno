@@ -23,6 +23,17 @@ describe('corrección de cardio histórico',()=>{
     expect(correctionFor(baseline,'keep','15,98')).toEqual({unchanged:true})
     expect(correctionFor(baseline,'incline','15,98')).toMatchObject({patch:{minutes:16,protocol:{elapsed_seconds:959}}})
   })
+  it('does not let generic changes erase recorded treadmill segments or desync their total',()=>{
+    const steps=[{start_seconds:0,end_seconds:959,speed_kmh:9,incline_pct:0}]
+    const manual={...baseline,protocol:{...baseline.protocol as object,type:'cinta_real',steps}}
+    const automatic={...baseline,protocol:{...baseline.protocol as object,actual_steps:steps}}
+    for(const row of [manual,automatic]){
+      expect(correctionFor(row,'incline','10')).toHaveProperty('error')
+      expect(correctionFor(row,'keep','10')).toHaveProperty('error')
+      expect(correctionFor(row,'keep','15,98')).toEqual({unchanged:true})
+    }
+    expect(correctionFor({...automatic,machine:'Exterior'},'keep','10')).toHaveProperty('patch')
+  })
   it('rechaza entradas inválidas y usa la fecha de la sesión sin conversiones de día',()=>{
     for (const input of ['', '0','-1','1e2','601','12:55','0,011']) expect(correctionFor(baseline,'incline',input)).toHaveProperty('error')
     expect(historyCardioDate({id:'s',date:'2026-12-31',started_at:null})).toBe('31 de diciembre de 2026')
