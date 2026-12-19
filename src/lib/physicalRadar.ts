@@ -9,8 +9,12 @@ type Direction = 'more' | 'less'
 export interface RadarMark {
   area: Area; test: string; value: number; unit: Unit; direction: Direction; date: string; id: string
 }
-export interface RadarState { marks: RadarMark[]; remind: string | null }
-export const emptyRadar = (): RadarState => ({ marks: [], remind: null })
+export const RADAR_REMINDER_WEEKS = [2, 4, 6, 8] as const
+export type RadarReminderWeeks = typeof RADAR_REMINDER_WEEKS[number]
+export const isRadarReminderWeeks = (value: unknown): value is RadarReminderWeeks =>
+  RADAR_REMINDER_WEEKS.some(weeks => weeks === value)
+export interface RadarState { marks: RadarMark[]; remind: string | null; intervalWeeks: RadarReminderWeeks }
+export const emptyRadar = (): RadarState => ({ marks: [], remind: null, intervalWeeks: 4 })
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
 function validDate(value: unknown): value is string {
   if (typeof value !== 'string' || !datePattern.test(value)) return false
@@ -31,7 +35,13 @@ export function parseRadar(raw: string | null): RadarState {
   const data = JSON.parse(raw) as Partial<RadarState> | null
   if (!data || !Array.isArray(data.marks) || !data.marks.every(validMark)
     || !(data.remind === null || validDate(data.remind))) throw new Error('Invalid radar data')
-  return { marks: data.marks, remind: data.remind }
+  const intervalWeeks = data.intervalWeeks === undefined ? 4 : data.intervalWeeks
+  if (!isRadarReminderWeeks(intervalWeeks)) throw new Error('Invalid radar interval')
+  return { marks: data.marks, remind: data.remind, intervalWeeks }
+}
+
+export function updateRadarReminder(state: RadarState, today: Date, action: 'regular' | 'snooze' | 'remove'): RadarState {
+  return { ...state, remind: action === 'remove' ? null : radarDateAfter(today, action === 'snooze' ? 7 : state.intervalWeeks * 7) }
 }
 export function reminderDue(at: string | null, today: string): boolean {
   return at !== null && at <= today

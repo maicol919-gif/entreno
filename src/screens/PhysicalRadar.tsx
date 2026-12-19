@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { emptyRadar, parseRadar, RADAR_AREAS, RADAR_UNITS, radarComparison, radarDateAfter, reminderDue, validMark, type Area, type RadarState } from '../lib/physicalRadar'
+import { emptyRadar, isRadarReminderWeeks, parseRadar, RADAR_AREAS, RADAR_REMINDER_WEEKS, RADAR_UNITS, radarComparison, radarDateAfter, reminderDue, updateRadarReminder, validMark, type Area, type RadarState } from '../lib/physicalRadar'
 import './PhysicalRadar.css'
 const fmt = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 })
 const pct = new Intl.NumberFormat('es-ES', { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 })
@@ -39,11 +39,18 @@ export default function PhysicalRadar({ account, onExit }: { account: string; on
     try { previous = parseRadar(localStorage.getItem(key)) } catch { setError(true); setStatus('No se pudo leer el radar. No se sobrescribió nada.'); return }
     if (save({ ...previous, marks: [...previous.marks, item] }, 'Marca guardada.')) setEditing(null)
   }
-  function schedule(days: number | null) {
+  function setIntervalWeeks(value: string) {
+    const intervalWeeks = Number(value)
+    if (!isRadarReminderWeeks(intervalWeeks)) return
+    try {
+      const previous = parseRadar(localStorage.getItem(key))
+      save({ ...previous, intervalWeeks }, 'Frecuencia guardada.')
+    } catch { setError(true); setStatus('No se pudo leer el radar. No se sobrescribió nada.') }
+  }
+  function schedule(action: 'regular' | 'snooze' | 'remove', message: string) {
     try {
       const current = parseRadar(localStorage.getItem(key))
-      const remind = days === null ? null : radarDateAfter(new Date(), days)
-      save({ ...current, remind }, remind ? 'Aviso guardado en la app.' : 'Aviso desactivado.')
+      save(updateRadarReminder(current, new Date(), action), message)
     } catch { setError(true); setStatus('No se pudo leer el radar. No se sobrescribió nada.') }
   }
 
@@ -70,9 +77,18 @@ export default function PhysicalRadar({ account, onExit }: { account: string; on
       <section className="card radar-reminder" aria-label="Aviso del radar">
         <h3>Aviso en Entreno</h3>
         <p>{due ? 'Ya puedes revisar tus marcas o posponer el aviso.' : state.remind ? 'Próximo aviso: ' + dateText(state.remind) : 'Sin aviso activo.'}</p>
+        <label className="radar-frequency">Frecuencia del aviso
+          <select value={state.intervalWeeks} onChange={(event) => setIntervalWeeks(event.target.value)}>
+            {RADAR_REMINDER_WEEKS.map(weeks => <option value={weeks} key={weeks}>Cada {weeks} semanas</option>)}
+          </select>
+        </label>
+        {state.remind && <p className="muted">Cambiar la frecuencia no mueve la fecha de este aviso. Se aplica al marcar la revisión como hecha.</p>}
         <div className="radar-actions">
-          <button type="button" onClick={() => schedule(due ? 7 : 28)}>{due ? 'Posponer 7 días' : 'Avisar en 4 semanas'}</button>
-          {state.remind && <button type="button" onClick={() => schedule(null)}>Quitar aviso</button>}
+          {due ? <>
+            <button type="button" onClick={() => schedule('regular', 'Revisión hecha. Próximo aviso programado.')}>Revisión hecha</button>
+            <button type="button" onClick={() => schedule('snooze', 'Aviso pospuesto 7 días.')}>Posponer 7 días</button>
+          </> : !state.remind && <button type="button" onClick={() => schedule('regular', 'Aviso guardado en la app.')}>Avisar en {state.intervalWeeks} semanas</button>}
+          {state.remind && <button type="button" onClick={() => schedule('remove', 'Aviso desactivado.')}>Quitar aviso</button>}
         </div>
       </section>
       {status && <p role={error ? 'alert' : 'status'}>{status}</p>}

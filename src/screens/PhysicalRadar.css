@@ -11,3 +11,4 @@
 .physical-radar .radar-form label { display:grid; gap:.25rem; }
 .physical-radar .radar-form input,.physical-radar .radar-form select { width:100%; min-width:0; color:inherit; background:transparent; padding:.45rem; }
 .physical-radar .radar-actions { display:flex; flex-wrap:wrap; gap:.6rem; }
+.physical-radar .radar-frequency { display:flex; flex-wrap:wrap; gap:.4rem .65rem; align-items:center; margin-block:.6rem; }
