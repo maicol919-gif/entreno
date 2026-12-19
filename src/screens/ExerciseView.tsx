@@ -62,6 +62,24 @@ function flushUnsaved() {
   for (const row of [...unsaved.values()]) if (!writing.has(row.id)) void saveRow(row)
 }
 
+/** El cierre necesita que el servidor haya recibido las series de esta misma sesión. */
+export async function syncExerciseWritesBeforeClose(sessionId: string): Promise<boolean> {
+  const relevant = () => [...unsaved.values()].filter(row => row.session_id === sessionId)
+  if (relevant().length === 0) return true
+  const stop = Date.now() + 3500
+  let nextRetry = -Infinity
+  while (Date.now() < stop) {
+    const rows = relevant()
+    if (!rows.length) return true
+    if (Date.now() >= nextRetry) {
+      for (const row of rows) if (!writing.has(row.id)) void saveRow(row)
+      nextRetry = Date.now() + 900
+    }
+    await new Promise(resolve => setTimeout(resolve, 70))
+  }
+  return relevant().length === 0
+}
+
 if (typeof window !== 'undefined') {
   window.setInterval(flushUnsaved, 5000)
   window.addEventListener('online', flushUnsaved)

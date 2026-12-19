@@ -14,7 +14,7 @@ import { readRun } from '../lib/cardioRun'
 import { cardioDurationLabel, recordedCardioSeconds } from '../lib/cardioDuration'
 import type { Exercise, RoutineItem, SavedWorkout, Session, SetRow } from '../types'
 import { withCurl37 } from '../lib/curl37'
-import ExerciseView, { type SupersetControl } from './ExerciseView'
+import ExerciseView, { syncExerciseWritesBeforeClose, type SupersetControl } from './ExerciseView'
 import { pairedItems, sharedRest, suggestSuperset } from '../lib/supersets'
 import WorkoutNotifications from './WorkoutNotifications'
 import RoutineCycle from './RoutineCycle'
@@ -247,6 +247,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [addId, setAddId] = useState('')
   const [addSets, setAddSets] = useState('3')
   const [addError, setAddError] = useState('')
+  const finalizing = useRef(false)
   const [recoveringClose, setRecoveringClose] = useState(false)
   const [closeError, setCloseError] = useState('')
   const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
@@ -614,17 +615,33 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   }
 
   async function finish() {
-    if (!session || recoveringClose) return
+    if (!session || recoveringClose || finalizing.current) return
+    finalizing.current = true
     const releaseUpdate = holdWorkoutUpdate()
     setCloseError('')
     setRecoveringClose(true)
     try {
+      if (!await syncExerciseWritesBeforeClose(session.id)) {
+        setCloseError('Aún hay series por guardar. Revisa la conexión y vuelve a intentar el cierre.')
+        setConfirmFinish(true)
+        return
+      }
+      const confirmed = await supabase.from('sets').select('exercise_id').eq('session_id', session.id).eq('done', true).eq('is_warmup', false)
+      if (confirmed.error) {
+        setCloseError('No se pudieron comprobar las series guardadas. Inténtalo otra vez.')
+        setConfirmFinish(true)
+        return
+      }
+      const completed: Record<string, number> = {}
+      for (const row of confirmed.data ?? []) completed[row.exercise_id] = (completed[row.exercise_id] ?? 0) + 1
+      setDoneCount(completed)
       const plan = session.workout_plan
-      const hasWork = doneTotal > 0
+      const hasWork = (confirmed.data?.length ?? 0) > 0
+      const qualifies = sessionCoverage(ordinaryItems(plan?.items ?? [],plan?.guidedCore), completed).qualifies
       const patch = {
         status: hasWork || !plan ? 'done' : 'incomplete',
         ended_at: new Date().toISOString(),
-        ...(plan ? { workout_plan: { ...plan, countsForCycle: plan.special !== 'smith' && coverage.qualifies } } : {}),
+        ...(plan ? { workout_plan: { ...plan, countsForCycle: plan.special !== 'smith' && qualifies } } : {}),
       }
       let result = await supabase.from('sessions').update(patch).eq('id', session.id).eq('status', 'in_progress').select('id')
       if (!hasWork && result.error?.code === '23514') {
@@ -639,7 +656,10 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       setConfirmFinish(false)
       clearRest()
       await refresh()
-    } finally { setRecoveringClose(false); releaseUpdate() }
+    } catch {
+      setCloseError('No se pudo cerrar el entreno. Inténtalo otra vez.')
+      setConfirmFinish(true)
+    } finally { finalizing.current = false; setRecoveringClose(false); releaseUpdate() }
   }
 
   async function recoverIncomplete() {
@@ -1267,7 +1287,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
               {cardioMissing && <p>El cardio quedará sin registrar.</p>}
               {closeError && <p role="alert">{closeError}</p>}
               <button className="primary" disabled={recoveringClose} onClick={() => void finish()}>
-                {coverage.qualifies && cardioMissing ? 'Terminar sin cardio' : 'Guardar sesión'}
+                {recoveringClose ? 'Guardando…' : coverage.qualifies && cardioMissing ? 'Terminar sin cardio' : 'Guardar sesión'}
               </button>
               <button onClick={() => setConfirmFinish(false)}>Seguir entrenando</button>
             </section>

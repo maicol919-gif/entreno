@@ -1,3 +1,7 @@
+## 4.0.30
+
+- El cierre espera a que se guarden las series y comprueba el registro confirmado. Si no puede guardar por falta de conexión, mantiene la sesión abierta para volver a intentar.
+
 ## 4.0.29
 
 - «Rodilla al codo en banco» está disponible como variante de core de alta manual, con guía propia de técnica y fuera de la rotación automática.
