@@ -9,16 +9,12 @@ import assets from './warmupGuideAssets.json'
 const publicGuide = (file: string) => fileURLToPath(new URL('../../public/exercise-guides/' + file, import.meta.url))
 
 describe('guías revisadas', () => {
-  it('cubre los 28 identificadores que programa el calentamiento', () => {
+  it('cubre los 30 identificadores que programa el calentamiento', () => {
     const found = new Set<string>(), clips = new Set<string>()
     for (const firstMuscle of ['Pecho', 'Espalda', 'Cuádriceps', 'Abdomen']) {
       for (let rotationIndex = 0; rotationIndex < 7; rotationIndex++) {
         for (const { id, label } of buildGeneralWarmup({ targetMinutes: 120, firstMuscle, rotationIndex }).steps) {
           const g = getWarmupGuide(id, label)
-          if (['ankle-knee-over-foot','hip-mobility-supported'].includes(id)) {
-            expect(g).toBeUndefined() // guía escrita; no reutilizar un vídeo de otro movimiento
-            continue
-          }
           found.add(id)
           expect(g?.description).toBe('Demostración: ' + label)
           expect(existsSync(publicGuide(g!.poster))).toBe(true)
@@ -28,9 +24,18 @@ describe('guías revisadas', () => {
       }
     }
     expect([...found].sort()).toEqual(Object.keys(assets).sort())
-    expect(found.size).toBe(28)
-    expect(clips.size).toBe(20)
+    expect(found.size).toBe(30)
+    expect(clips.size).toBe(22)
     expect(getWarmupGuide('no-existe', 'Prueba')).toBeUndefined()
+  })
+
+  it('asigna sus propias guías a los dos primeros gestos de pierna con apoyo', () => {
+    const moves = buildGeneralWarmup({ targetMinutes: 120, firstMuscle: 'Cuádriceps', rotationIndex: 0 }).steps.slice(0, 2)
+    expect(moves.map(({ id }) => id)).toEqual(['ankle-knee-over-foot', 'hip-mobility-supported'])
+    expect(moves.map(({ id, label }) => getWarmupGuide(id, label)?.video)).toEqual([
+      'warmup-v1/supported-ankle-knee-over-foot-v1.mp4',
+      'warmup-v1/supported-hip-lateral-shift-v1.mp4',
+    ])
   })
 
   it('solo reemplaza las tres variantes aprobadas y no el press neutro', () => {
