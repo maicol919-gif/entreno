@@ -185,7 +185,11 @@ async function main(){
    await waitFor(()=>db.sessions.find(x=>x.id==='active').status==='done');
    assert.equal(writes.filter(([table,method])=>table==='sessions'&&method==='PATCH').length,1);
    assert.equal(db.sets.filter(x=>x.id==='s1').length,1);
+   await p.getByRole('button',{name:/Editar último entreno/}).waitFor();
+   await p.waitForLoadState('networkidle');
    await p.reload();
+   await p.getByRole('button',{name:/Editar último entreno/}).waitFor();
+   await p.waitForLoadState('networkidle');
    assert.equal(db.sessions.find(x=>x.id==='active').status,'done');
    assert.deepEqual(errors,[]);
    console.log(JSON.stringify({phase,engine:narrow?'webkit':'chromium',resumedLoad:47.5,repCount:9,newRIR:2,singleClose:true,layout:bars,wroteBeforeSynced}));
