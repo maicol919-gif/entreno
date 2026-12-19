@@ -1,0 +1,37 @@
+name: Entreno mobile session lifecycle QA
+on:
+  push:
+    branches: [qa/session-lifecycle-4-0-29]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_SUPABASE_URL: https://entreno-qa.invalid
+      VITE_SUPABASE_KEY: fixture-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/vitest run
+          npm run build
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/entreno-qa-tools" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/entreno-qa-tools/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/entreno-qa-tools/node_modules/playwright"
+          export CHROMIUM="$(node -p 'require(process.env.PLAYWRIGHT_MODULE).chromium.executablePath()')"
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4179 --strictPort >/tmp/entreno-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:4179/entreno/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4179/entreno/ >/dev/null
+          node scripts/qa-session-lifecycle-ui.cjs read-first spring 4179
+          QA_WEBKIT=1 node scripts/qa-session-lifecycle-ui.cjs ack-first spring 4179
