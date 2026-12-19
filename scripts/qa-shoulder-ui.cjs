@@ -31,6 +31,8 @@ const exercises=[
  ['extend','Extensión de muñeca polea baja','Antebrazo'],
 ]:[]),
 ].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
+const seededNames=['Rotación de antebrazo con mancuerna a una mano','Curl inverso con barra Z','Curl de muñeca neutro con mancuernas','Extensión de muñeca con barra Z','Flexión de muñeca con barra Z','Flexión de muñeca con barra en polea de pie','Extensión de muñeca con barra en polea de pie','Rotación de antebrazo con barra en polea baja','Flexión de muñeca con barra detrás del cuerpo en polea baja','Plancha lateral','Giro ruso con kettlebell','Rueda abdominal','Elevaciones de piernas colgado'];
+exercises.push(...seededNames.map((name,i)=>({...exercises[0],id:'optional-'+i,name,muscle_primary:i<9?'Antebrazo':'Abdomen',avoid_in_plans:i<9})));
 const days=[{id:dayId,weekday:focus?2:3,name:scenario==='leg'?'Pierna':scenario==='chest'?'Pecho':'Hombros',calendar_weekday:6,is_active:true}];
 const items=(focus?exercises.filter(e=>['row','lat','curl'].includes(e.id)):[scenario==='raises'?'lateral':scenario==='leg'?'goblet':scenario==='chest'?'push':'press'].map(id=>exercises.find(e=>e.id===id))).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
 const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
@@ -108,6 +110,7 @@ async function main(){
 
    await button('Preparar entrenamiento').tap();
    await button(duration+' min').tap();
+   const beforePracticeWrites=writes.length;
    await button('▷ Probar sin guardar').tap();
    const trial=p.getByRole('region',{name:'Modo prueba'});
    const card=trial.getByRole('region',{name:'Calentamiento dinámico'});
@@ -128,7 +131,8 @@ async function main(){
       assert.match(await card.locator('li').nth(1).locator('p').innerText(),/altura del codo/);
       assert.equal(await card.locator('li details[open]').count(),1);
    }
-   assert.deepEqual(writes,[]);
+   assert.deepEqual(writes.slice(beforePracticeWrites),[]);
+   assert.equal(db.sessions.length+db.sets.length+db.cardio_logs.length+db.session_exercise_notes.length,0);
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
    await button('Salir de la prueba').tap();
    await button('Preparar entrenamiento').tap();
