@@ -38,6 +38,7 @@ import { loadPast, fmtDate, fmtSets } from '../lib/history'
 import { totalLoad } from '../lib/progression'
 import { additionalExerciseOptions, addSessionExercise } from '../lib/addSessionExercise'
 import { isManualExercise, manualExerciseOptions } from '../lib/manualExercise'
+import { cappedCycleMovements, inRotationPool, replaceCappedStrength } from '../lib/cycleRotation'
 import { sessionCoverage } from '../lib/sessionCompletion'
 
 interface CycleSummary {
@@ -254,6 +255,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [completedByRoutine, setCompletedByRoutine] = useState<Record<string, number>>({})
   const [savedSwapPlans,setSavedSwapPlans] = useState<(SavedWorkout | null)[]>([])
   const [recentCore, setRecentCore] = useState<ReadonlySet<string>[]>([])
+  const [cycleCapped, setCycleCapped] = useState<ReadonlySet<string>>(new Set())
   const [recentSessions, setRecentSessions] = useState<(Omit<RecentDuration, 'sameRoutine'> & { day_id: string })[]>([])
   const [deferred, setDeferred] = useState<string[]>([])
   const [tick, setTick] = useState(() => Date.now())
@@ -381,13 +383,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       ))
     }
     const all: CycleSession[] = (doneRows ?? []).flatMap((r) => {
-      if ((r.workout_plan as SavedWorkout | null)?.countsForCycle === false) return []
+      if (r.date > today || (r.workout_plan as SavedWorkout | null)?.countsForCycle === false) return []
       const n = days.find((d) => d.id === r.day_id)?.weekday
       return n ? [{ id: r.id as string, date: r.date as string, startedAt: r.started_at as string, dayNumber: n }] : []
     })
     // la semana y el día que toca no cambian en mitad de una sesión: se calculan sin la sesión de hoy
     const base = computeCycles(all.filter((x) => x.id !== cur?.id))
     const incl = computeCycles(all)
+    if (!doneError && doneRows) setCycleCapped(cappedCycleMovements(doneRows,incl.current.sessionIds,exercises))
     setCompleted(base.completed)
     setCycleOrder(routineOrder(incl.current, all))
     setCycleCounts(routineCounts(incl.current, all))
@@ -474,7 +477,9 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const chosenPlan = applySwapPreferences(rotated.items,swaps,planCatalog)
   const visibleExerciseIds = new Set(eligible.map(i => i.exercise_id))
   const futureIds = new Set(items.filter(i => i.day_id === dayId && i.start_week > visibleWeek && !visibleExerciseIds.has(i.exercise_id)).map(i => i.exercise_id))
-  const slots = session ? null : durationSlots(variedCore(chosenPlan, rotationRows, planCatalog, variant, recentCore, swaps.explicitRank), rotationRows, planCatalog, day?.weekday ?? 0, variant, futureIds)
+  const autoCatalog = planCatalog.filter(ex=>inRotationPool(ex,cycleCapped))
+  const cappedPlan = replaceCappedStrength(chosenPlan,planCatalog,cycleCapped,futureIds)
+  const slots = session ? null : durationSlots(variedCore(cappedPlan, rotationRows, autoCatalog, variant, recentCore, swaps.explicitRank), rotationRows, autoCatalog, day?.weekday ?? 0, variant, futureIds)
   const dayItems = snapshot ? ordinaryItems(snapshot.items,snapshot.guidedCore) : (slots ? [...orderWorkout(slots.base, exById), ...slots.extras] : itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position))
   const extraIds = new Set(slots?.extras.map(i => i.id))
   const focusMinimum = Object.fromEntries((slots?.focusIds ?? []).map(id => [id, 1]))
@@ -962,7 +967,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
   const replaceable = snapshot ? replaceableCore(snapshot,exById,doneCount) : []
   const guided = coreEligible && coreEligible===sessionId && replaceable.length && cardioMin===0
-    ? guidedPhases(planCatalog,new Set(Object.keys(flags)),recentCore) : []
+    ? guidedPhases(autoCatalog.filter(ex=>!/\bpallof\b/i.test(ex.name)),new Set(Object.keys(flags)),recentCore) : []
   const canChooseCore = replaceable.length > 0 && cardioMin === 0 && session?.status === 'in_progress' && readRun()?.sessionId !== sessionId
   const canGuide = canChooseCore && guided.length > 0
   const coreMode = coreSelection?.sessionId === sessionId ? (coreSelection?.mode ?? 'manual') : 'manual'
@@ -1134,7 +1139,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
             {preparation?.approach && <p className="muted">La aproximación y sus pausas están incluidas en Fuerza.</p>}
             {timeMargin > 4 && <p className="muted">El plan queda {timeMargin} min por debajo del objetivo con los ejercicios y el cardio disponibles.</p>}
             {timePlan.overBudget && timeMargin < -4 && <p className="muted">El plan mínimo supera el objetivo en {-timeMargin} min.</p>}
-            {!readyStrength && <p className="muted">No hay ejercicios de fuerza disponibles para esta rutina.</p>}
+            {!readyStrength && <p className="muted">{cycleCapped.size ? 'No hay una combinación de fuerza disponible sin repetir movimientos más de tres veces en este ciclo.' : 'No hay ejercicios de fuerza disponibles para esta rutina.'}</p>}
             {!!slots?.fallback.length && <p className="muted">Sin variantes de fuerza disponibles: se conserva la rutina base.</p>}
             {!slots?.fallback.length && rotated.unavailable.length > 0 && <p className="muted">Sin variante disponible: {rotated.unavailable.join(', ')}.</p>}
             {skippedItems.length > 0 && <p className="muted">Se omite por tiempo: {skippedItems.map((item) => exById.get(item.exercise_id)?.name).filter(Boolean).join(', ')}.</p>}

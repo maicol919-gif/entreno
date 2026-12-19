@@ -1,3 +1,7 @@
+## 4.0.31
+
+- La rotación automática cuenta hasta tres apariciones de un movimiento por ciclo completo aunque no sean consecutivas o cambie el equipo, conserva las preferencias de sustitución y no propone Pallof en Core guiado.
+
 ## 4.0.30
 
 - El cierre espera a que se guarden las series y comprueba el registro confirmado. Si no puede guardar por falta de conexión, mantiene la sesión abierta para volver a intentar.
