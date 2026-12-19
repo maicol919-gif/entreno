@@ -254,7 +254,7 @@ export const GUIDES: Record<string, Guide> = {
     errors: ['Rotar los hombros', 'Flexionar los codos', 'Mover la cabeza hacia delante'],
   },
   'Curl martillo': {
-    setup: 'De pie con los pies firmes y las rodillas suaves. Sostén una mancuerna en cada mano con las palmas enfrentadas. Empieza con los codos junto al cuerpo y mueve ambos brazos a la vez.',
+    setup: 'De pie: apoya bien los pies y mantén las rodillas suaves. Opción sentado: usa un banco con el respaldo casi vertical, apoya la espalda y planta ambos pies en el suelo. En ambas posiciones, sostiene una mancuerna en cada mano con las palmas enfrentadas, deja los codos junto al cuerpo y mueve ambos brazos a la vez.',
     steps: ['Sube las mancuernas sin mover los codos.', 'Aprieta arriba.', 'Baja en 2 s hasta extender.'],
     errors: ['Balancear el tronco', 'Adelantar los codos', 'Bajar de golpe'],
   },

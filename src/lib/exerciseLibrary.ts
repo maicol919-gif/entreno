@@ -67,10 +67,11 @@ const defaultRank = (e: Exercise) => {
 export type LibraryFilter = {query: string; muscle: string; equipment: string; availableOnly: boolean}
 export const libraryEquipment = (e: Exercise) => e.equipment || 'Sin equipo especificado'
 export function libraryMatches(e: Exercise, filter: LibraryFilter) {
+  const techniqueAlias = libraryText(e.name) === 'curl martillo' ? 'curl martillo sentado' : ''
   return (!filter.availableOnly || e.available) &&
     (filter.muscle === 'Todos' || e.muscle_primary === filter.muscle || e.muscles_secondary.includes(filter.muscle)) &&
     (filter.equipment === 'Todos' || libraryEquipment(e) === filter.equipment) &&
-    libraryText([e.name,e.muscle_primary,...e.muscles_secondary,libraryEquipment(e)].join(' ')).includes(libraryText(filter.query))
+    libraryText([e.name,e.muscle_primary,...e.muscles_secondary,libraryEquipment(e),techniqueAlias].join(' ')).includes(libraryText(filter.query))
 }
 
 export type LibraryGroup = {key: string; primary: Exercise; variants: Exercise[]; entryCount: number}

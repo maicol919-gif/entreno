@@ -29,6 +29,18 @@ describe('exercise library groups', () => {
     expect(exerciseLibraryGroups(catalog,{...defaults,query:'agarre neutro'}).map(g=>g.primary)).toEqual([neutral])
     expect(exerciseLibraryGroups(catalog,{...defaults,equipment:'Polea'}).map(g=>g.primary)).toEqual([alias])
   })
+  it('finds the seated hammer technique in the existing card without creating a catalog exercise', () => {
+    const bilateral = make('Curl martillo','Bíceps','Mancuernas')
+    const alternating = make('Curl martillo alterno de pie','Bíceps','Mancuernas')
+    const rows = [alternating, bilateral]
+    expect(exerciseLibraryGroups(rows, defaults)[0]).toMatchObject({primary:bilateral,variants:[alternating]})
+    for (const query of ['curl martillo sentado', 'martillo sentado']) {
+      const result = exerciseLibraryGroups(rows, {...defaults,query})
+      expect(result).toHaveLength(1)
+      expect(result[0]).toMatchObject({primary:bilateral,variants:[],entryCount:1})
+    }
+    expect(rows).toEqual([alternating, bilateral])
+  })
   it('preserves equipment, useful separate movements, and explicit preferred variants', () => {
     const cable = make('Flexión de muñeca polea baja','Antebrazo','Polea',{ preference:1 })
     const db = make('Flexión de muñeca mancuerna sentado','Antebrazo','Mancuernas',{available:false})

@@ -22,6 +22,17 @@ describe('guías animadas propias', () => {
     expect(getAnimatedGuide('Jalón al pecho')).not.toBe(row)
   })
 
+  it('ofrece el martillo sentado en la misma ficha sin presentar el vídeo de pie como sentado', () => {
+    expect(GUIDES['Curl martillo'].setup).toMatch(/Opción sentado:.*respaldo casi vertical.*palmas enfrentadas.*ambos brazos a la vez/)
+    expect(getAnimatedGuide('Curl martillo')).toMatchObject({
+      video: 'curl-martillo-bilateral-v2.mp4',
+      variantNote: expect.stringContaining('bilateral de pie'),
+    })
+    expect(getAnimatedGuide('Curl martillo sentado')).toBeUndefined()
+    expect(GUIDES['Curl martillo alterno de pie'].setup).not.toContain('Opción sentado')
+    expect(getAnimatedGuide('Curl martillo alterno de pie')?.video).toBe('curl-martillo-alterno-de-pie-v2.mp4')
+  })
+
   it('muestra la versión de face pull con el anclaje alineado con la cara', () => {
     expect(GUIDES['Face pull polea'].setup).toContain('altura de la cara')
     expect(getAnimatedGuide('Face pull polea')).toMatchObject({
