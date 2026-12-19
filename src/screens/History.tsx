@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import DiscomfortDetails from './DiscomfortDetails'
 import HistoryCardio from './HistoryCardio'
 import { cardioDurationLabel } from '../lib/cardioDuration'
 import { useData } from '../store'
-import { fmtDate, loadPast } from '../lib/history'
+import { fmtDate, loadPast, loadDiscomfortHistory } from '../lib/history'
 import { previousSetSummary } from '../lib/exerciseRecord'
 import { supabase } from '../lib/supabase'
 import { STYLE } from '../lib/freeWorkout'
@@ -63,13 +64,18 @@ export default function HistoryTab() {
 
 function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
   const [past, setPast] = useState<PastSession[] | null>(null)
+  const [discomforts, setDiscomforts] = useState<Awaited<ReturnType<typeof loadDiscomfortHistory>>>([])
+  const [discomfortHistoryError, setDiscomfortHistoryError] = useState(false)
   const {reload,exercises}=useData()
   const current=exercises.find(x=>x.id===ex.id)??ex
   const [metric, setMetric] = useState<'load' | 'reps' | 'rir'>(isometricCore(ex.name)?'reps':'load')
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
   useEffect(() => {
-    void loadPast(ex.id, undefined, true).then(setPast).catch(()=>{setPast([]);setError('No se pudo cargar el historial.')})
+    let live = true
+    void loadPast(ex.id, undefined, true).then(result=>{if(live)setPast(result)}).catch(()=>{if(live){setPast([]);setError('No se pudo cargar el historial.')}})
+    void loadDiscomfortHistory(ex.id).then(result=>{if(live)setDiscomforts(result)}).catch(()=>{if(live)setDiscomfortHistoryError(true)})
+    return ()=>{live=false}
   }, [ex.id])
   async function save(change:{preference?:number;avoid_in_plans?:boolean}){
     if(saving)return
@@ -107,6 +113,11 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
       {error&&<p className="err" role="alert">{error}</p>}
       {past === null && <p>Cargando…</p>}
       {past && past.length === 0 && <p className="muted">Sin sesiones registradas.</p>}
+      {discomfortHistoryError && <p className="muted">No se pudieron cargar las molestias de este ejercicio.</p>}
+      {discomforts.length > 0 && <section className="card" aria-label="Molestias registradas">
+        <h3>Molestias registradas</h3>
+        {discomforts.map(entry=><div key={entry.id} className="pastrow"><small>{fmtDate(entry.date)}</small><DiscomfortDetails reason={entry.reason}/></div>)}
+      </section>}
       {standard.length > 0 && <section className="card history-chart-card">
         <h3>Evolución reciente</h3>{metric==='load'&&repsReference!=null&&<p className="muted">Comparando series de {repsReference} reps</p>}
         {!isometricCore(ex.name)&&<div className="subtabs history-metrics" aria-label="Métrica del gráfico">
