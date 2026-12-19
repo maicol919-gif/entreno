@@ -28,7 +28,7 @@ describe('guías animadas propias', () => {
       video: 'curl-martillo-bilateral-v2.mp4',
       variantNote: expect.stringContaining('bilateral de pie'),
     })
-    expect(getAnimatedGuide('Curl martillo sentado')).toBeUndefined()
+    expect(getAnimatedGuide('Curl martillo sentado')?.video).toBe('hammer-seated-neutral-bilateral-v1.mp4')
     expect(GUIDES['Curl martillo alterno de pie'].setup).not.toContain('Opción sentado')
     expect(getAnimatedGuide('Curl martillo alterno de pie')?.video).toBe('curl-martillo-alterno-de-pie-v2.mp4')
   })

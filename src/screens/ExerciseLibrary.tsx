@@ -6,6 +6,7 @@ import { exerciseLibraryGroups, libraryEquipment, type LibraryGroup } from '../l
 import { getAnimatedGuide } from '../data/animatedGuides'
 import GuideInstructions from './GuideInstructions'
 import GuideAnimation from './GuideAnimation'
+import ExerciseGuideMedia from './ExerciseGuideMedia'
 
 export default function ExerciseLibrary() {
   const { exercises } = useData()
@@ -64,7 +65,7 @@ function ExerciseTechnique({ ex }: { ex: Exercise }) {
       {!!ex.muscles_secondary.length && <p><strong>También trabaja:</strong> {ex.muscles_secondary.join(', ')}</p>}
       {!guide && animation && <GuideAnimation key={animation.video} guide={animation} />}
       {hasDemo && <div className="exercise-library-animation"><span className="eyebrow">GUÍA ANIMADA INTERACTIVA</span><iframe title={`Animación: ${ex.name}`} src={`${import.meta.env.BASE_URL}demos/jalon-al-pecho/?embedded=1`} loading="lazy" /></div>}
-      {guide ? <GuideInstructions guide={guide} details={animation && <GuideAnimation key={animation.video} guide={animation} />} /> : <p className="muted">Aún no hay una guía técnica escrita para este ejercicio.</p>}
+      {guide ? <GuideInstructions guide={guide} details={<ExerciseGuideMedia animation={animation} />} /> : <p className="muted">Aún no hay una guía técnica escrita para este ejercicio.</p>}
       {!animation && !hasDemo && (video ? <details><summary>Ver referencia en video</summary><div className="exercise-library-video"><iframe title={`Video: ${ex.name}`} src={`https://www.youtube-nocookie.com/embed/${video}`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div></details> : <a className="link" href={videoSearchUrl(ex.name, guide?.query)} target="_blank" rel="noreferrer">Buscar demostración en YouTube ↗</a>)}
   </>
 }

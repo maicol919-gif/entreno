@@ -28,5 +28,7 @@
   "grip-release": "grip-release",
   "shoulder-roll": "shoulder-roll",
   "elbow-pull": "elbow-pull",
-  "mixed-pull": "elbow-pull"
+  "mixed-pull": "elbow-pull",
+  "warmup-cable-external-rotation": "shoulder-external-cable-v1",
+  "warmup-cable-internal-rotation": "shoulder-internal-cable-v1"
 }

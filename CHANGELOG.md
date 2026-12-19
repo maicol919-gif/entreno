@@ -1,3 +1,8 @@
+## 4.0.32
+
+- Demostraciones 3D específicas para las dos rotaciones de hombro, tres variantes manuales y el martillo sentado en su ficha original.
+- Verificación de una secuencia de calentamiento por cada rutina habitual.
+
 ## 4.0.31
 
 - La rotación automática cuenta hasta tres apariciones de un movimiento por ciclo completo aunque no sean consecutivas o cambie el equipo, conserva las preferencias de sustitución y no propone Pallof en Core guiado.

@@ -259,6 +259,12 @@ export const GUIDES: Record<string, Guide> = {
     steps: ['Sube las mancuernas sin mover los codos.', 'Aprieta arriba.', 'Baja en 2 s hasta extender.'],
     errors: ['Balancear el tronco', 'Adelantar los codos', 'Bajar de golpe'],
   },
+  'Curl martillo sentado': {
+    setup: 'Siéntate con los pies apoyados y el respaldo casi vertical. Sostén las mancuernas con las palmas enfrentadas y los codos junto al cuerpo.',
+    steps: ['Flexiona ambos codos a la vez sin llevarlos hacia delante.', 'Vuelve despacio sin girar las muñecas ni usar impulso.'],
+    errors: ['Balancear el tronco', 'Subir los hombros', 'Girar las palmas'],
+    query: 'curl martillo sentado bilateral agarre neutro técnica',
+  },
   'Curl martillo alterno de pie': {
     setup: 'De pie, mancuernas con agarre neutro, un brazo a la vez.',
     steps: ['Sube un brazo mientras el otro se mantiene extendido.', 'Baja controlado antes de subir el otro.'],

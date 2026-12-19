@@ -9,7 +9,7 @@ import assets from './warmupGuideAssets.json'
 const publicGuide = (file: string) => fileURLToPath(new URL('../../public/exercise-guides/' + file, import.meta.url))
 
 describe('guías revisadas', () => {
-  it('cubre los 30 identificadores que programa el calentamiento', () => {
+  it('cubre los 32 identificadores que programa el calentamiento', () => {
     const found = new Set<string>(), clips = new Set<string>()
     for (const firstMuscle of ['Pecho', 'Espalda', 'Cuádriceps', 'Abdomen']) {
       for (let rotationIndex = 0; rotationIndex < 7; rotationIndex++) {
@@ -23,9 +23,19 @@ describe('guías revisadas', () => {
         }
       }
     }
+    for (const rotationIndex of [0,1]) {
+      const plan = buildGeneralWarmup({ targetMinutes:120, firstMuscle:'Hombros', shoulderDay:true, rotationIndex })
+      for (const { id, label } of plan.steps) {
+        const g = getWarmupGuide(id, label)!
+        found.add(id)
+        expect(existsSync(publicGuide(g.poster))).toBe(true)
+        expect(statSync(publicGuide(g.video)).size).toBeGreaterThan(8000)
+        clips.add(g.video)
+      }
+    }
     expect([...found].sort()).toEqual(Object.keys(assets).sort())
-    expect(found.size).toBe(30)
-    expect(clips.size).toBe(22)
+    expect(found.size).toBe(32)
+    expect(clips.size).toBe(24)
     expect(getWarmupGuide('no-existe', 'Prueba')).toBeUndefined()
   })
 

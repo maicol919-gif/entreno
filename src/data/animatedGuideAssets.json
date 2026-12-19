@@ -85,7 +85,7 @@
     "description": "Curl martillo bilateral con las palmas enfrentadas y las mancuernas en agarre neutro.",
     "width": 352,
     "height": 528,
-    "variantNote": "El vídeo muestra el curl bilateral de pie; la opción sentada está descrita en la guía."
+    "variantNote": "El vídeo muestra el curl bilateral de pie. Abre «Ver la variante sentada» para ver esa opción."
   },
   {
     "guideName": "Extensión tríceps polea alta (una mano)",
@@ -1078,5 +1078,45 @@
     "poster": "flexion-muneca-barra-por-detras-v1.webp",
     "width": 576,
     "height": 378
+  },
+  {
+    "guideName": "Rodilla al codo en banco",
+    "aliases": [],
+    "video": "bench-knee-elbow-forearms-v1.mp4",
+    "poster": "bench-knee-elbow-forearms-v1.webp",
+    "description": "Rodilla al codo del mismo lado con antebrazos apoyados",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Apoya de nuevo el pie antes de cambiar de lado. No hace falta tocar el codo."
+  },
+  {
+    "guideName": "Curl predicador a un brazo con mancuerna",
+    "aliases": [],
+    "video": "preacher-one-dumbbell-incline-v1.mp4",
+    "poster": "preacher-one-dumbbell-incline-v1.webp",
+    "description": "Curl unilateral con el brazo apoyado en un respaldo inclinado",
+    "width": 512,
+    "height": 512,
+    "variantNote": "El vídeo muestra un lado. Repite con el otro brazo manteniendo el hombro quieto."
+  },
+  {
+    "guideName": "Crunch en banco declinado con pies sujetos",
+    "aliases": [],
+    "video": "crunch-decline-foot-anchors-v1.mp4",
+    "poster": "crunch-decline-foot-anchors-v1.webp",
+    "description": "Crunch corto en banco declinado con pies sujetos",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Solo se despega la parte alta de la espalda; no te incorpores por completo."
+  },
+  {
+    "guideName": "Curl martillo sentado",
+    "aliases": [],
+    "video": "hammer-seated-neutral-bilateral-v1.mp4",
+    "poster": "hammer-seated-neutral-bilateral-v1.webp",
+    "description": "Curl martillo sentado, bilateral y con agarre neutro",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Con el respaldo casi vertical y las palmas enfrentadas, mueve ambos brazos a la vez."
   }
 ]

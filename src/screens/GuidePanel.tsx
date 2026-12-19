@@ -4,6 +4,7 @@ import type { Exercise } from '../types'
 import { getAnimatedGuide } from '../data/animatedGuides'
 import GuideInstructions from './GuideInstructions'
 import GuideAnimation from './GuideAnimation'
+import ExerciseGuideMedia from './ExerciseGuideMedia'
 
 const artwork: Record<string,string> = {
   'Curl martillo':'curl-martillo-v2.webp',
@@ -25,7 +26,7 @@ export default function GuidePanel({exercise}:{exercise:Exercise}){
   const linked=VIDEOS[name]
   return <section className="card exercise-short-guide">
     <h3>Cómo hacerlo</h3>
-    {guide && <GuideInstructions guide={guide} details={animation && <GuideAnimation key={animation.video} guide={animation} />} />}
+    {guide && <GuideInstructions guide={guide} details={<ExerciseGuideMedia animation={animation} />} />}
     {!guide && animation && <GuideAnimation key={animation.video} guide={animation} />}
     {!animation&&img&&<figure>
       {loop ? <div className="guide-pose-sequence" role="img" aria-label={'Secuencia de dos posiciones: '+exercise.name} ><img src={import.meta.env.BASE_URL+'exercise-guides/'+img} alt="" /></div> :
