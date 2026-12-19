@@ -26,6 +26,8 @@ export function guidedMinutes(chosen: number | null, planned?: number, legacyLim
 
 export const CARDIO_SHORT_DURATIONS = [10, 15, 20] as const
 
+export const TREADMILL_DURATION_OPTIONS = [...CARDIO_SHORT_DURATIONS, 25, 30, 35, 40, 45] as const
+
 /** Keep the standard choice when possible; otherwise start on the longest preset that fits. */
 export function preferredCardioOption<T>(options: readonly { value: T; minutes: number }[], preferred: T, budget: number | null): T {
   if (budget == null) return preferred

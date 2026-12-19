@@ -1,6 +1,7 @@
+import { TREADMILL_DURATION_OPTIONS as PERSONAL_DURATION_OPTIONS } from './cardioDuration'
 import type { LegsFeel, Level, Segment } from './treadmill'
 
-export const PERSONAL_DURATION_OPTIONS = [10, 15, 20, 25, 30, 35, 40, 45] as const
+export { TREADMILL_DURATION_OPTIONS as PERSONAL_DURATION_OPTIONS } from './cardioDuration'
 
 /** Continuous walking, with different slopes on purpose. The clock sees these exact same rows. */
 export function personalProtocolFor(minutes: number, effort: Level | boolean = 'dura', feel: LegsFeel | null = 'frescas'): Segment[] {

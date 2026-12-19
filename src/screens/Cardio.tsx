@@ -6,7 +6,7 @@ import OtherMachine from './OtherMachine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fmtDate } from '../lib/history'
-import { CARDIO_SHORT_DURATIONS, cardioDurationLabel, guidedMinutes, preferredCardioOption } from '../lib/cardioDuration'
+import { TREADMILL_DURATION_OPTIONS, cardioDurationLabel, guidedMinutes, preferredCardioOption } from '../lib/cardioDuration'
 import { toISODate, type CardioPlan } from '../lib/plan'
 import { canRecordCardioSpeech, cardioElapsedSeconds, cardioStartBudget, readRun, writeRun, type Run } from '../lib/cardioRun'
 import {
@@ -213,8 +213,6 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const extraEff = run ? run.extraMin ?? 0 : useExtra && plannedMinutes == null && maxMinutes == null && minutesAvail == null && extraMin >= 5 ? extraMin : 0
   const fullSec = useMemo(() => (level ? totalSecondsFull(buildSessionFull(level, ph, cfg, reduced, null)) : 0), [level, ph, cfg, reduced])
   const isShort = minutesEff != null && minutesEff * 60 < fullSec
-  const durationOptions = [...CARDIO_SHORT_DURATIONS, 25, 30, 40]
-    .filter(m => CARDIO_SHORT_DURATIONS.some(short => short === m) || (m !== plannedMinutes && (m * 60 < fullSec || m === minutesAvail)))
   const segs: Segment[] = useMemo(() => {
     if (run?.mode === 'custom') return run.customSegments ?? []
     if (run?.guided) return run.guided
@@ -821,7 +819,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           <section className="card">
             <h3>Duración del protocolo</h3>
             <div className="timechips">
-              {durationOptions.map((m) => (
+              {TREADMILL_DURATION_OPTIONS.map((m) => (
                 <button key={m} className={`levelchip ${minutesAvail === m ? 'on' : ''}`} aria-pressed={minutesAvail === m} disabled={shownLimit != null && m > shownLimit} onClick={() => { setMinutesAvail(m); setPreviewChanged(false) }}>
                   <strong>{m} min</strong>
                 </button>
