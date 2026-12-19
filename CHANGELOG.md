@@ -1,3 +1,7 @@
+## 4.0.27
+
+- «Me molestó» registra zona, lado, sensación, momento, intensidad y un ajuste opcional por separado de la nota general. Disponible en Historial y como recordatorio al volver al ejercicio.
+
 ## 4.0.26
 
 - Curl predicador unilateral y crunch en banco declinado disponibles solo al añadirlos manualmente a una sesión, sin incorporarlos a la rotación automática.
