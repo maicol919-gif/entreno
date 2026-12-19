@@ -72,7 +72,8 @@ async function main(){
    return respond(method==='POST'?201:200,one?(result[0]??null):result);
  });
  await ctx.route(/^(?!https:\/\/entreno-qa\.invalid\/|http:\/\/127\.0\.0\.1:4179\/).+/,route=>route.abort());
- const p=await ctx.newPage();p.setDefaultTimeout(7500);const errors=[];p.on('pageerror',e=>errors.push(e.stack??e.message));
+ const p=await ctx.newPage();p.setDefaultTimeout(7500);
+ p.on('response', r=>{if(r.url().includes('/session_exercise_notes'))console.log('notes response',r.request().method(),r.status(),r.request().postData());});const errors=[];p.on('pageerror',e=>errors.push(e.stack??e.message));
  const button=(name) => p.getByRole('button',{name,exact:true});
  const unilateral=/Extensión unilateral de cuádriceps/;
  try {
@@ -96,7 +97,11 @@ async function main(){
    await p.getByLabel('¿En qué momento?').fill('Al extender');
    await p.getByLabel('Intensidad',{exact:true}).selectOption('Moderada');
    await p.getByLabel('Ajuste para la próxima vez (opcional)',{exact:true}).fill('Revisar altura del asiento');
-   await button('Guardar molestia').click();
+   await p.getByLabel('Ajuste para la próxima vez (opcional)',{exact:true}).blur();
+   const save=button('Guardar molestia');
+   await save.scrollIntoViewIfNeeded();
+   await save.click();
+   console.log('after save',await p.getByRole('region',{name:'Tu opinión del ejercicio'}).innerText());
    await p.getByRole('button',{name:/Molestia anotada/}).waitFor();
    let data=db.session_exercise_notes.find(r=>r.exercise_id==='push');
    assert.equal(data.note,'Nota normal independiente');
