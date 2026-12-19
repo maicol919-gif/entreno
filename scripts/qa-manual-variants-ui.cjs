@@ -137,9 +137,9 @@ async function main(){
    await chooser.tap();
    const dialog=p.getByRole('dialog',{name:'Añadir ejercicio'});
    await dialog.getByRole('searchbox').fill(searchTerm);
-   await dialog.getByLabel('Ejercicio',{exact:true}).selectOption({label:name});
+   await dialog.getByRole('combobox').selectOption({label:name});
    assert.equal(writes.filter(([table,method,data])=>table!=="exercises" || (Array.isArray(data) && data.some(e=>e.name===name))).length,0);
-   await dialog.getByLabel('Series',{exact:true}).fill('2');
+   await dialog.getByRole('spinbutton').fill('2');
    await dialog.getByRole('button',{name:'Añadir a esta sesión'}).tap();
    await p.getByRole('heading',{name,exact:true}).waitFor();
    const plan=db.sessions.find(x=>x.id==='active').workout_plan;
