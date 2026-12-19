@@ -37,6 +37,7 @@ import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
 import { totalLoad } from '../lib/progression'
 import { additionalExerciseOptions, addSessionExercise } from '../lib/addSessionExercise'
+import { isManualExercise, manualExerciseOptions } from '../lib/manualExercise'
 import { sessionCoverage } from '../lib/sessionCompletion'
 
 interface CycleSummary {
@@ -715,8 +716,10 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
   async function saveAdditionalExercise() {
     if (!session || session.status !== 'in_progress' || !snapshot || adding.current) return
-    const exercise = exById.get(addId)
-    if (!exercise) return
+    const sets = Number(addSets)
+    if (!dayId || !Number.isInteger(sets) || sets < 1 || sets > 10) return
+    const existing = exById.get(addId)
+    if (!existing && !manualExerciseOptions(snapshot,exercises,addQuery).some(option => option.key === addId)) return
     adding.current=true
     setAddBusy(true)
     setAddError('')
@@ -729,7 +732,21 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         return
       }
       const plan = current.data.workout_plan as SavedWorkout
-      const amended = addSessionExercise(plan,exercise,dayId ?? '',Number(addSets))
+      const manual = manualExerciseOptions(plan,exercises,addQuery).find(option => option.key === addId)
+      let exercise = manual?.exercise ?? existing
+      if (!exercise && manual) {
+        const created = await supabase.from('exercises').upsert(manual.seed,{
+          onConflict:'user_id,name',ignoreDuplicates:true,
+        }).select('*').maybeSingle()
+        if (created.error) throw created.error
+        if (created.data) exercise = created.data as Exercise
+        else {
+          const picked = await supabase.from('exercises').select('*').eq('name',manual.seed.name).maybeSingle()
+          if (picked.error) throw picked.error
+          if (picked.data) exercise = picked.data as Exercise
+        }
+      }
+      const amended = exercise && addSessionExercise(plan,exercise,dayId,sets)
       if (!amended) {
         setAddError('No se pudo añadir: comprueba las series y que el ejercicio no esté ya en la sesión.')
         return
@@ -743,6 +760,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       }
       const added = amended.items.at(-1)!
       setSession(previous=>previous?.id===session.id ? {...previous,workout_plan:amended} : previous)
+      if (!exById.has(added.exercise_id)) await reload()
       addDialog.current?.close()
       setOpenItem(added)
       window.scrollTo({top:0})
@@ -1218,7 +1236,10 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
                 onChange={event=>{setAddQuery(event.target.value);setAddId('')}} /></label>
               <label>Ejercicio <select value={addId} disabled={addBusy} onChange={event=>setAddId(event.target.value)}>
                 <option value="">Elige un ejercicio</option>
-                {additionalExerciseOptions(snapshot,exercises,addQuery).map(ex=><option key={ex.id} value={ex.id}>{ex.name}</option>)}
+                {additionalExerciseOptions(snapshot,exercises,addQuery).filter(ex=>!isManualExercise(ex.name)).map(ex=><option key={ex.id} value={ex.id}>{ex.name}</option>)}
+                {manualExerciseOptions(snapshot,exercises,addQuery).length > 0 && <optgroup label="Solo si tú los eliges">
+                  {manualExerciseOptions(snapshot,exercises,addQuery).map(option=><option key={option.key} value={option.key}>{option.seed.name}</option>)}
+                </optgroup>}
               </select></label>
               <label>Series <input type="number" min={1} max={10} step={1} value={addSets} disabled={addBusy}
                 onChange={event=>setAddSets(event.target.value)} /></label>

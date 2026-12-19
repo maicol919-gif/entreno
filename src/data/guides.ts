@@ -1,4 +1,5 @@
 import { SIDE_PLANK } from '../lib/addSessionExercise'
+import { DECLINE_CRUNCH, ONE_ARM_PREACHER } from '../lib/manualExercise'
 import { BAR_FOREARM } from '../lib/barForearm'
 import { apexForearm } from '../lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from '../lib/exerciseNames'
@@ -375,6 +376,18 @@ export const GUIDES: Record<string, Guide> = {
     steps: ['Empuja con el talón extendiendo la cadera.', 'Aprieta el glúteo 1 s arriba.', 'Vuelve controlado en 2 s sin soltar tensión.'],
     errors: ['Arquear la zona lumbar para llegar más lejos', 'Usar impulso', 'Soltar el peso de golpe'],
     query: 'glute trainer máquina glúteo técnica',
+  },
+  [ONE_ARM_PREACHER]: {
+    setup: 'Colócate detrás de un banco estable con el respaldo inclinado. Apoya la parte alta del brazo sobre el respaldo, mantén el hombro quieto y sostiene una mancuerna con la palma hacia arriba.',
+    steps: ['Flexiona el codo sin levantar el brazo del respaldo.', 'Baja con control sin forzar la extensión del codo.', 'Haz las repeticiones del otro brazo antes de cerrar la serie.'],
+    errors: ['Levantar el hombro', 'Despegar el brazo del respaldo', 'Dejar caer la mancuerna'],
+    query: 'curl predicador unilateral mancuerna respaldo banco inclinado técnica',
+  },
+  [DECLINE_CRUNCH]: {
+    setup: 'Usa un banco abdominal estable, con poca inclinación al empezar. Sujeta los pies en los rodillos y cruza los brazos sobre el pecho.',
+    steps: ['Suelta el aire y acerca las costillas a la pelvis, despegando solo la parte alta de la espalda.', 'Baja despacio hasta recuperar el apoyo.', 'Mantén un recorrido corto, sin convertirlo en una incorporación completa.'],
+    errors: ['Tirar del cuello', 'Subir con impulso', 'Forzar el recorrido con la espalda baja'],
+    query: 'crunch abdominal banco declinado pies sujetos técnica',
   },
   'Curl predicador con barra Z': {
     setup: 'Brazos apoyados por completo en el cojín del banco predicador, hombros abajo. Barra Z precargada (10, 15, 20, 25 o 30 kg).',

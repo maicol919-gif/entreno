@@ -4,12 +4,13 @@ import { alternatives } from './alternatives'
 import { exerciseChoiceKey } from './exerciseAliases'
 import { exerciseLibraryFamily, sameLibraryVariant } from './exerciseLibrary'
 import { recordedSwaps } from './swapMemory'
+import { isManualExercise } from './manualExercise'
 import { GOBLET_SQUAT_NAME } from './exerciseNames'
 
 export type CorePattern = 'flexion' | 'antirotation' | 'stability'
 export const isometricCore = (name: string) => /plancha/i.test(name)
 // El catálogo y el historial se conservan. Este movimiento no se recomienda en sesiones nuevas.
-export const excludedFromWorkout = (ex: Exercise) => !!ex.avoid_in_plans || /\bdead[\s_-]*bug\b/i.test(ex.name)
+export const excludedFromWorkout = (ex: Exercise) => !!ex.avoid_in_plans || isManualExercise(ex.name) || /\bdead[\s_-]*bug\b/i.test(ex.name)
 export const availableForWorkout = (ex: Exercise) => ex.available && !excludedFromWorkout(ex)
 export function corePattern(ex: Exercise): CorePattern | null {
   if (ex.muscle_primary !== 'Abdomen') return null
