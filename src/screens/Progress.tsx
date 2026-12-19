@@ -8,6 +8,7 @@ import { remainingMuscleVolume, selectedVolumeSession, type VolumeSession } from
 import { reviewMuscleVolume } from '../lib/muscleVolumeTrends'
 import { toISODate } from '../lib/plan'
 import type { Exercise } from '../types'
+import OutdoorCardio from './OutdoorCardio'
 
 interface Row {
   id:string
@@ -283,17 +284,20 @@ function BodyWeight() {
   )
 }
 
-interface CardioRow { date: string; kind: string; minutes: number; speech_test: string | null; machine?: string | null; rpe?: number | null }
+interface CardioRow { date: string; kind: string; minutes: number; speech_test: string | null; machine?: string | null; rpe?: number | null; distance_km?: number | null; protocol?: {activity_source?:string} | null }
 
 function CardioWeek({ days }: { days: number }) {
   const [rows, setRows] = useState<CardioRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const [outdoorOpen, setOutdoorOpen] = useState(false)
+  const [refresh, setRefresh] = useState(0)
+  const [cardioMessage, setCardioMessage] = useState('')
   const cutoff = toISODate(new Date(Date.now() - (days - 1) * 86400000))
   useEffect(() => {
     void supabase
       .from('cardio_logs')
-      .select('kind,minutes,speech_test,date,machine,rpe')
+      .select('kind,minutes,speech_test,date,machine,rpe,distance_km,protocol')
       .gte('date', cutoff)
       .order('date', { ascending: true })
       .then(({ data, error: queryError }) => {
@@ -301,7 +305,7 @@ function CardioWeek({ days }: { days: number }) {
         setError(null)
         setRows((data ?? []).map((r) => ({ ...r, minutes: Number(r.minutes ?? 0) })) as CardioRow[])
       })
-  }, [cutoff])
+  }, [cutoff, refresh])
   const total = (rows ?? []).reduce((sum, r) => sum + r.minutes, 0)
   const intervals = (rows ?? []).filter((r) => r.kind === 'intervalos' || r.kind === 'hiit').length
   const moderate = (rows ?? []).filter((r) => r.kind === 'media' || r.kind === 'liss').length
@@ -326,9 +330,11 @@ function CardioWeek({ days }: { days: number }) {
     <section className="card">
       <span className="eyebrow">ACTIVIDAD AERÓBICA</span>
       <h3>Tu cardio · últimos {days} días</h3>
+      {outdoorOpen ? <OutdoorCardio onCancel={() => setOutdoorOpen(false)} onDone={() => {setOutdoorOpen(false); setRefresh(n => n + 1); setCardioMessage('Actividad guardada.');}} /> : <button className="ghost" type="button" onClick={() => {setCardioMessage(''); setOutdoorOpen(true);}}>Registrar cardio fuera del gym</button>}
+      {cardioMessage && <p role="status">{cardioMessage}</p>}
       {rows === null && <p className="muted">Cargando registros de cardio…</p>}
       {error && <p className="err">No se pudieron cargar los registros: {error}</p>}
-      {rows && !error && rows.length === 0 && <div className="evolution-empty"><strong>Sin sesiones de cardio registradas en este periodo</strong><p>El cardio que guardes al terminar aparecerá aquí. Si lo hiciste fuera de la app, todavía no figura en el historial.</p></div>}
+      {rows && !error && rows.length === 0 && <div className="evolution-empty"><strong>Sin sesiones de cardio registradas en este periodo</strong><p>El cardio que guardes al terminar aparecerá aquí. También puedes registrar lo que hiciste fuera del gimnasio.</p></div>}
       {rows && !error && rows.length > 0 && <>
         <div className="evolution-kpis cardio-kpis">
           <div><strong>{Math.round(total)}</strong><span>minutos en total</span></div>
@@ -342,7 +348,7 @@ function CardioWeek({ days }: { days: number }) {
         </div>
         <p className="muted cardio-chart-help">Minutos por {days <= 7 ? 'día' : 'semana'}. Toca una barra para ver qué sesión quedó registrada.</p>
         {activeBucket && <div className="cardio-bucket-detail"><strong>{days <= 7 ? 'Día' : 'Semana desde'} {new Date(`${activeBucket.key}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</strong>
-          {activeBucket.list.map((r, i) => <p key={`${r.date}-${i}`}>{r.minutes} min · {cardioName(r.kind)}{r.machine ? ` · ${r.machine}` : ''}{r.rpe != null ? ` · esfuerzo ${r.rpe}/10` : ''}</p>)}
+          {activeBucket.list.map((r, i) => <p key={`${r.date}-${i}`}>{r.minutes} min · {cardioName(r.kind)}{r.machine ? ` · ${r.machine}` : ''}{r.protocol?.activity_source === 'outdoor_manual' && r.distance_km != null ? <span> · {new Intl.NumberFormat('es-ES', {maximumFractionDigits:2}).format(r.distance_km)} km</span> : null}{r.rpe != null ? ` · esfuerzo ${r.rpe}/10` : ''}</p>)}
         </div>}
         <div className="cardio-kind-legend">
           <span><i className="kind-hard" /> Intervalos: {intervals}</span><span><i className="kind-medium" /> Continuo: {moderate}</span><span><i className="kind-easy" /> Suave: {gentle}</span>{other > 0 && <span><i className="kind-other" /> Personalizado/otro: {other}</span>}

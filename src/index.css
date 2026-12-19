@@ -985,3 +985,5 @@ label { color: #a4b1ad; }
 .closed-workout-section > h3 { margin:0 0 .45rem; }
 .closed-workout-exercise { padding:.7rem 0; border-top:1px solid var(--line); }
 .closed-workout-exercise > summary { cursor:pointer; font-weight:650; }
+
+.outdoor-form { display:grid; gap:.65rem; margin-block:.75rem; } .outdoor-form label { display:grid; gap:.25rem; } .outdoor-form input, .outdoor-form select, .outdoor-form textarea { width:100%; min-width:0; } .outdoor-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
