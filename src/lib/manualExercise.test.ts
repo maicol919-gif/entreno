@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Exercise, SavedWorkout } from '../types'
 import { addSessionExercise } from './addSessionExercise'
-import { DECLINE_CRUNCH, ONE_ARM_PREACHER, manualExerciseOptions } from './manualExercise'
+import { BENCH_KNEE_ELBOW, DECLINE_CRUNCH, ONE_ARM_PREACHER, manualExerciseOptions } from './manualExercise'
 import { availableForWorkout } from './sessionDesign'
 import { sideChangeSeconds } from './unilateral'
 
@@ -9,7 +9,7 @@ const plan: SavedWorkout = { version:1, variant:'A', items:[], maxMinutes:null, 
   cardioOptional:true, restSeconds:120, week:1 }
 const manual = (name:string):Exercise => ({ ...manualExerciseOptions(plan,[],'').find(x=>x.seed.name===name)!.seed, id:name })
 describe('explicit exercise options from reels', () => {
-  it('offers the two variants before creating any catalog entries', () => {
+  it('offers the variants before creating any catalog entries', () => {
     expect(manualExerciseOptions(plan,[],'predicador brazo').map(x=>x.seed.name)).toEqual([ONE_ARM_PREACHER])
     expect(manualExerciseOptions(plan,[],'crunch declinado').map(x=>x.seed.name)).toEqual([DECLINE_CRUNCH])
     expect(manualExerciseOptions({...plan,special:'smith'},[],'')).toEqual([])
@@ -20,6 +20,17 @@ describe('explicit exercise options from reels', () => {
     expect(manualExerciseOptions(plan,[{...crunch,available:false}],'crunch')).toEqual([])
     expect([curl,crunch].map(availableForWorkout)).toEqual([false,false])
     expect([curl.name,crunch.name].map(sideChangeSeconds)).toEqual([15,null])
+  })
+  it('adds the bench knee-to-elbow only as a manual bodyweight option', () => {
+    const option = manualExerciseOptions(plan,[],'rodilla codo banco')[0]!
+    expect(option.seed.name).toBe(BENCH_KNEE_ELBOW)
+    expect(option.seed.load_type).toBe('bodyweight')
+    const bench = manual(BENCH_KNEE_ELBOW)
+    expect(availableForWorkout(bench)).toBe(false)
+    expect(sideChangeSeconds(bench.name)).toBeNull()
+    const updated = addSessionExercise(plan,bench,'day',2)!
+    expect(updated.items).toEqual([expect.objectContaining({exercise_id:bench.id,manuallyAdded:true})])
+    expect(manualExerciseOptions(updated,[bench],'rodilla codo')).toEqual([])
   })
   it('adds only on explicit selection and never duplicates recased rows in the plan', () => {
     const crunch = manual(DECLINE_CRUNCH)

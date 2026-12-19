@@ -1,5 +1,5 @@
 import { SIDE_PLANK } from '../lib/addSessionExercise'
-import { DECLINE_CRUNCH, ONE_ARM_PREACHER } from '../lib/manualExercise'
+import { BENCH_KNEE_ELBOW, DECLINE_CRUNCH, ONE_ARM_PREACHER } from '../lib/manualExercise'
 import { BAR_FOREARM } from '../lib/barForearm'
 import { apexForearm } from '../lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from '../lib/exerciseNames'
@@ -382,6 +382,12 @@ export const GUIDES: Record<string, Guide> = {
     steps: ['Flexiona el codo sin levantar el brazo del respaldo.', 'Baja con control sin forzar la extensión del codo.', 'Haz las repeticiones del otro brazo antes de cerrar la serie.'],
     errors: ['Levantar el hombro', 'Despegar el brazo del respaldo', 'Dejar caer la mancuerna'],
     query: 'curl predicador unilateral mancuerna respaldo banco inclinado técnica',
+  },
+  [BENCH_KNEE_ELBOW]: {
+    setup: 'Apoya ambos antebrazos sobre un banco plano que no se mueva. Estira las piernas con las puntas de los pies en el suelo.',
+    steps: ['Acerca una rodilla al codo del mismo lado sin buscar tocarlo.', 'Regresa despacio y apoya el pie antes de cambiar de lado. Cuenta cada lado como una repetición.', 'Mantén un recorrido cómodo. Si aparece molestia, para.'],
+    errors: ['Saltar entre lados', 'Girar el tronco para juntar rodilla y codo', 'Forzar el recorrido'],
+    query: 'plancha inclinada banco antebrazos rodilla codo mismo lado',
   },
   [DECLINE_CRUNCH]: {
     setup: 'Usa un banco abdominal estable, con poca inclinación al empezar. Sujeta los pies en los rodillos y cruza los brazos sobre el pecho.',

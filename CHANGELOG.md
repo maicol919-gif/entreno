@@ -1,3 +1,7 @@
+## 4.0.29
+
+- «Rodilla al codo en banco» está disponible como variante de core de alta manual, con guía propia de técnica y fuera de la rotación automática.
+
 ## 4.0.28
 
 - «Me molestó» se registra junto a las series con zona y momento rápido. El lado, la sensación, la intensidad y el ajuste quedan en detalles opcionales. Se conservan las molestias ya guardadas.
