@@ -17,6 +17,7 @@ import { getAnimatedGuide } from '../data/animatedGuides'
 import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
+import { createSetHydration } from '../lib/setHydration'
 import { referenceLoadChanges } from '../lib/referenceLoad'
 import { previousWorkoutHeadline } from '../lib/exerciseRecord'
 import EquipmentSettings from './EquipmentSettings'
@@ -37,10 +38,12 @@ const inflight = new Map<string, Promise<SetRow[]>>()
 /** Series que no se pudieron guardar (sin señal). Se reintenta fuera de cualquier pantalla: sigue aunque cambies de ejercicio. */
 const unsaved = new Map<string, SetRow>()
 const writing = new Set<string>()
+const setHydration = createSetHydration()
 export const hasPendingExerciseWrites = () => unsaved.size > 0 || writing.size > 0
 
 async function saveRow(row: SetRow): Promise<void> {
   unsaved.set(row.id, row)
+  setHydration.noteWrite(row)
   if (writing.has(row.id)) return
   writing.add(row.id)
   try {
@@ -217,6 +220,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
   useEffect(() => {
     let cancelled = false
+    let closeHydration: (() => void) | undefined
     void (async () => {
       const p = await loadPast(exercise.id, sessionId).catch(() => [])
       const today = localLoadDate()
@@ -247,6 +251,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         setSugg(s)
         return
       }
+      const hydration = setHydration.begin(sessionId, exercise.id, unsaved.values())
+      closeHydration = hydration.close
       const cur = await supabase.from('sets').select('*').eq('session_id', sessionId).eq('exercise_id', exercise.id).order('set_number')
       const nt = await supabase.from('session_exercise_notes').select('note,note_type,uncomfortable,discomfort_reason,rating').eq('session_id', sessionId).eq('exercise_id', exercise.id).maybeSingle()
       let noteData = nt.data as { note?: string | null; note_type?: string | null; rating?: number | null; uncomfortable?: boolean; discomfort_reason?: string | null } | null
@@ -256,7 +262,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         noteData = legacy.data
         canClassifyNotes = false
       }
-      let rows = ((cur.data ?? []) as SetRow[]).filter(r=>r.done || r.set_number<=rx.sets)
+      let rows = hydration.merge((cur.data ?? []) as SetRow[]).filter(r=>r.done || r.set_number<=rx.sets)
       if (cancelled) return
       if (!cur.error && rows.length === 0 && !curl37Active) {
         const key = `${sessionId}:${exercise.id}`
@@ -277,14 +283,16 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       if (cancelled) return
       setPast(p)
       setSugg(s)
+      rows = hydration.merge(rows)
+      setsRef.current = rows
       setSets(rows)
       setRating(noteData?.rating ?? null)
       setDiscomfortReason(noteData?.uncomfortable ? noteData.discomfort_reason ?? 'otra' : null)
       setNote(noteData?.note ?? '')
       setNoteType(noteData?.note_type ?? 'otra')
       setNoteTypeAvailable(canClassifyNotes)
-    })().catch(()=>{ if(!cancelled) setMethodError('No pude cargar el ejercicio. Revisa la conexión y vuelve a abrirlo.') })
-    return () => { cancelled = true }
+    })().catch(()=>{ if(!cancelled) setMethodError('No pude cargar el ejercicio. Revisa la conexión y vuelve a abrirlo.') }).finally(() => closeHydration?.())
+    return () => { cancelled = true; closeHydration?.() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, rx.label, timed, curl37Active, candidateKey, !!flag, practice, practiceRows])
 
