@@ -86,7 +86,7 @@ async function main(){
   return true;
  }
  await ctx.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:'+port+'/') ? route.continue() : route.abort());
- await ctx.route(apiOrigin+'/**',async(route)=>{
+ await ctx.route(url=>url.origin===apiOrigin && /^\/(?:auth|rest)\/v1(?:\/|$)/.test(url.pathname),async(route)=>{
    const q=route.request(), u=new URL(q.url()), method=q.method();
    const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,DELETE,HEAD,OPTIONS','access-control-expose-headers':'content-range','content-type':'application/json'};
    const respond=(status,obj,extras={})=>route.fulfill({status,headers:{...cors,...extras},body:obj===undefined?undefined:JSON.stringify(obj)});
