@@ -36,6 +36,7 @@ const inflight = new Map<string, Promise<SetRow[]>>()
 /** Series que no se pudieron guardar (sin señal). Se reintenta fuera de cualquier pantalla: sigue aunque cambies de ejercicio. */
 const unsaved = new Map<string, SetRow>()
 const writing = new Set<string>()
+export const hasPendingExerciseWrites = () => unsaved.size > 0 || writing.size > 0
 
 async function saveRow(row: SetRow): Promise<void> {
   unsaved.set(row.id, row)

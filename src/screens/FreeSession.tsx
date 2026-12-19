@@ -1,3 +1,4 @@
+import { holdWorkoutUpdate } from '../lib/updateSafety'
 import { useEffect, useRef, useState } from 'react'
 import { useData } from '../store'
 import { supabase } from '../lib/supabase'
@@ -69,6 +70,7 @@ export default function FreeSession({ active, date, week, onBack, onStarted }: {
   }
   async function start(){
     if(!steps.length||lock.current)return
+    const releaseUpdate = holdWorkoutUpdate()
     lock.current=true;setBusy(true);setError('')
     try{
       const current=await supabase.from('sessions').select('id').eq('date',date).eq('status','in_progress').limit(1)
@@ -77,17 +79,18 @@ export default function FreeSession({ active, date, week, onBack, onStarted }: {
       const {data,error:err}=await supabase.from('sessions').insert({date,workout_plan}).select('*').single()
       if(err||!data){setError('No se pudo iniciar. Inténtalo otra vez.');return}
       onStarted(data as Session)
-    }finally{lock.current=false;setBusy(false)}
+    }finally{lock.current=false;setBusy(false);releaseUpdate()}
   }
   async function finish(complete:boolean){
     if(!active?.workout_plan||lock.current)return
+    const releaseUpdate = holdWorkoutUpdate()
     lock.current=true;setBusy(true);setError('')
     try{
       const {data,error:err}=await supabase.from('sessions').update({status:complete?'done':'incomplete',ended_at:new Date().toISOString(),workout_plan:{...active.workout_plan,freeEndedElapsed:elapsed}}).eq('id',active.id).eq('status','in_progress').select('id')
       if(err||!data?.length){setError('No se pudo guardar. Inténtalo otra vez.');return}
       try{localStorage.removeItem('entreno.free.'+active.id)}catch{/* nada */}
       onBack()
-    }finally{lock.current=false;setBusy(false)}
+    }finally{lock.current=false;setBusy(false);releaseUpdate()}
   }
   if(active){
     const activeStyle=active.workout_plan?.freeStyle??style

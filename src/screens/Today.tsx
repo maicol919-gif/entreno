@@ -1,3 +1,4 @@
+import { holdWorkoutUpdate, useWorkoutUpdateHold } from '../lib/updateSafety'
 import ClosedWorkoutEditor from './ClosedWorkoutEditor'
 import { compareClosedWorkout, latestClosedWorkoutByDay, type ClosedWorkoutRef } from '../lib/closedWorkout'
 import { applySwapPreferences, swapPreferences } from '../lib/swapMemory'
@@ -285,6 +286,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const session = rawSession && !rawSession.workout_plan?.freeStyle && !incompleteSession && sessionDayKey(rawSession) === dayId ? rawSession : null
   const doneTotal = Object.values(doneCount).reduce((a, n) => a + n, 0)
   useKeepAwake(rawSession?.status === 'in_progress')
+  useWorkoutUpdateHold(loading || rawSession?.status === 'in_progress' || startingSession || recoveringClose ||
+    !!(openItem || openCardio || coreRun || openFree || practicePlan || closedEditor))
 
   const day = dayId === SMITH_DAY.id ? SMITH_DAY : days.find((d) => d.id === dayId) ?? null
   const exById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
@@ -538,6 +541,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const starting = useRef(false)
   async function startSmith() {
     if (starting.current || rawSession?.status === 'in_progress') return
+    const releaseUpdate = holdWorkoutUpdate()
     starting.current=true
     setStartingSession(true)
     setStartError('')
@@ -573,12 +577,13 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       setSession(data as Session)
       controls.current?.close()
     } catch { setStartError('No se pudo iniciar Solo Smith. Inténtalo otra vez.') }
-    finally { starting.current=false;setStartingSession(false) }
+    finally { starting.current=false;setStartingSession(false);releaseUpdate() }
   }
 
   async function start() {
     if (today!==toISODate(new Date())) return
     if (!dayId || rawSession?.status==='in_progress' || starting.current || !readyStrength) return
+    const releaseUpdate = holdWorkoutUpdate()
     starting.current = true
     setStartingSession(true)
     setStartError('')
@@ -603,11 +608,13 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     } finally {
       starting.current = false
       setStartingSession(false)
+      releaseUpdate()
     }
   }
 
   async function finish() {
     if (!session || recoveringClose) return
+    const releaseUpdate = holdWorkoutUpdate()
     setCloseError('')
     setRecoveringClose(true)
     try {
@@ -631,7 +638,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       setConfirmFinish(false)
       clearRest()
       await refresh()
-    } finally { setRecoveringClose(false) }
+    } finally { setRecoveringClose(false); releaseUpdate() }
   }
 
   async function recoverIncomplete() {
@@ -678,12 +685,15 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
   async function reopen() {
     if (!session || rawSession?.status === 'in_progress') return
-    if(session.workout_plan?.special==='smith') {
-      const existing=await supabase.from('sessions').select('id').eq('date',today).eq('status','in_progress').limit(1)
-      if(existing.error || existing.data?.length) { await refresh(); return }
-    }
-    await supabase.from('sessions').update({ status: 'in_progress', ended_at: null }).eq('id', session.id)
-    void refresh()
+    const releaseUpdate = holdWorkoutUpdate()
+    try {
+      if(session.workout_plan?.special==='smith') {
+        const existing=await supabase.from('sessions').select('id').eq('date',today).eq('status','in_progress').limit(1)
+        if(existing.error || existing.data?.length) { await refresh(); return }
+      }
+      await supabase.from('sessions').update({ status: 'in_progress', ended_at: null }).eq('id', session.id)
+      await refresh()
+    } finally { releaseUpdate() }
   }
 
   async function saveSoreness(v: number) {

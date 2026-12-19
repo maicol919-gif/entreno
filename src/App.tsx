@@ -77,7 +77,6 @@ export default function App() {
   return (
     <DataProvider>
       <RestProvider>
-      <UpdateBanner />
       <RestBar />
       <main>
         <header className="app-header">
@@ -88,6 +87,7 @@ export default function App() {
           {tab === 'today' ? <div className="notification-slot" ref={setNotificationTarget} />
             : <span className="online-chip"><i /> DATOS AL DÍA</span>}
         </header>
+        <UpdateBanner key={auth.user.id} account={auth.user.id} />
         {midnight && <MidnightStatus closed={midnight.closed} retry={midnight.retry} />}
         {showRadarReminder && <div className="screen"><button className="ghost" type="button" onClick={() => {setEvolutionView('radar'); setTab('evolution')}}>Revisar marcas del radar</button></div>}
         {tab === 'today' && (midnight ? <Today key={midnight.date} notificationTarget={notificationTarget} /> : <p role="status">Comprobando la sesión activa…</p>)}
