@@ -166,7 +166,7 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
               }} />
           : treadmillSegmentDraft(log)
             ? <button type="button" className="link" disabled={!!editingTreadmill}
-                onClick={()=>{setMessage('');setEditingTreadmill(log)}}>Editar tramos de cinta</button>
+                onClick={()=>{setMessage('');setEditingTreadmill(log)}}>{hasSavedTreadmillSteps(log) ? 'Editar tramos de cinta' : 'Añadir tramos de cinta'}</button>
             : hasSavedTreadmillSteps(log) && <p className="muted">Los tramos de este formato se conservan sin cambios.</p>}
       </div>)}
       {!cardio.length&&<p>Sin cardio registrado.</p>}

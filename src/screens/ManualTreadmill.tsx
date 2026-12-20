@@ -72,7 +72,9 @@ export default function ManualTreadmill({sessionId,onSaved,onCancel}:{sessionId:
 export function ClosedTreadmillSegmentsEditor({row,sessionDate,onSaved,onCancel}:{
   row:HistoryCardioLog;sessionDate:string;onSaved:(patch:{minutes:number;protocol:unknown})=>void;onCancel:()=>void
 }) {
-  const [lines,setLines]=useState(()=>treadmillSegmentDraft(row)?.lines??'')
+  const draft=treadmillSegmentDraft(row)
+  const isAdding=draft?.fixedSeconds!=null
+  const [lines,setLines]=useState(()=>draft?.lines??'')
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
   const lock=useRef(false)
@@ -88,9 +90,11 @@ export function ClosedTreadmillSegmentsEditor({row,sessionDate,onSaved,onCancel}
       const session=await supabase.from('sessions').select('id').eq('id',row.session_id).eq('user_id',user.id)
         .eq('date',sessionDate).eq('status','done').maybeSingle()
       if(session.error || !session.data)throw Error('Esta sesión ya no aparece como completada. No se modificó la cinta.')
-      const result=await supabase.from('cardio_logs').update(patch).eq('id',row.id).eq('session_id',row.session_id)
+      let same = supabase.from('cardio_logs').update(patch).eq('id',row.id).eq('session_id',row.session_id)
         .eq('user_id',user.id).eq('date',row.date).eq('minutes',row.minutes).eq('kind',row.kind)
-        .eq('protocol',JSON.stringify(row.protocol)).select('id,minutes,protocol').maybeSingle()
+      same = row.machine==null ? same.is('machine',null) : same.eq('machine',row.machine)
+      same = row.protocol==null ? same.is('protocol',null) : same.eq('protocol',JSON.stringify(row.protocol))
+      const result=await same.select('id,minutes,protocol').maybeSingle()
       if(result.error?.code==='23505')throw Error('Ya existe un registro parecido. No se cambió la cinta.')
       if(result.error)throw Error('No se pudo confirmar el cambio. Revisa la sesión antes de reintentar.')
       if(!result.data)throw Error('El registro cambió desde que lo abriste. Vuelve a abrir la sesión.')
@@ -98,13 +102,14 @@ export function ClosedTreadmillSegmentsEditor({row,sessionDate,onSaved,onCancel}
     }catch(e){setError(e instanceof Error?e.message:'No se pudo confirmar el cambio.')}
     finally{lock.current=false;setSaving(false)}
   }
-  return <section className="card history-cardio-form" aria-label="Editar tramos de cinta">
-    <h3>Editar tramos de cinta</h3>
-    <p className="muted">Solo cambian los tramos y su duración. Las notas, las mediciones y el cierre de la sesión se conservan.</p>
+  const title=isAdding ? 'Añadir tramos de cinta' : 'Editar tramos de cinta'
+  return <section className="card history-cardio-form" aria-label={title}>
+    <h3>{title}</h3>
+    <p className="muted">{isAdding ? 'Se añaden a la cinta ya guardada, sin crear otro registro ni cambiar la duración o el cierre.' : 'Solo cambian los tramos y su duración. Las notas, las mediciones y el cierre de la sesión se conservan.'}</p>
     <label>Tramos realizados<textarea value={lines} rows={8} disabled={saving} onChange={event=>{setLines(event.target.value);setError('')}} /></label>
     <p className="muted">Una línea por tramo: inicio-fin; km/h; inclinación en %. Escribe ? cuando falte una medida.</p>
     {!!preview.seconds && <p role="status">Duración real: {formatTreadmillTimestamp(preview.seconds)}</p>}
-    {correction.error && <p className="err" role="alert">{correction.error}</p>}
+    {lines.trim() && correction.error && <p className="err" role="alert">{correction.error}</p>}
     {error && <p className="err" role="alert">{error}</p>}
     <div className="row" onPointerDown={event=>{
       // Dismissing a phone keyboard can move the action buttons before the click.

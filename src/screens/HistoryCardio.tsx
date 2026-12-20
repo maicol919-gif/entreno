@@ -142,10 +142,10 @@ export default function HistoryCardio() {
           <strong>{historyCardioTitle(row)} · {reviewCardioTime(row.minutes, row.protocol)}</strong>
           {row.machine && <span className="muted"> · {row.machine}</span>}
           <ManualTreadmillDetails protocol={row.protocol} />
-          {hasSavedTreadmillSteps(row) && treadmillSegmentDraft(row) && <button type="button" className="link"
+          {treadmillSegmentDraft(row) && <button type="button" className="link"
             disabled={saving || !!edit || !!segmentEdit}
             aria-expanded={segmentEdit?.id===row.id}
-            onClick={e=>{lastTrigger.current=e.currentTarget;setMessage('');setSegmentEdit(row)}}>Editar tramos de cinta</button>}
+            onClick={e=>{lastTrigger.current=e.currentTarget;setMessage('');setSegmentEdit(row)}}>{hasSavedTreadmillSteps(row) ? 'Editar tramos de cinta' : 'Añadir tramos de cinta'}</button>}
           {segmentEdit?.id===row.id && <ClosedTreadmillSegmentsEditor key={row.id} row={segmentEdit} sessionDate={row.sessions.date}
             onCancel={finishSegments} onSaved={patch=>{
               setRows(old=>old.map(item=>item.id===row.id?{...item,...patch}:item))

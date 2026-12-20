@@ -1,3 +1,5 @@
+import { recordedCardioSeconds } from './cardioDuration'
+
 export type RealTreadmillStep = { start_seconds: number; end_seconds: number; speed_kmh: number | null; incline_pct: number | null }
 const asSeconds = (v: string) => {
   const match=/^(\d{1,3})(?::([0-5]\d))?$/.exec(v.trim())
@@ -70,13 +72,24 @@ const formatStepLines = (steps: RealTreadmillStep[]) => {
 export function treadmillSegmentDraft(row: TreadmillRecord) {
   const protocol=asProtocol(row.protocol)
   const field=savedStepField(protocol)
-  if(!protocol || !field || !isTreadmillRecord(row))return null
+  if(!isTreadmillRecord(row))return null
+  if(!field) {
+    // A real treadmill record can predate segment tracking. Keep any planned
+    // stages and original metadata; never interpret them as realized stages.
+    if(row.protocol != null && !protocol) return null
+    if(protocol && (('actual_steps' in protocol && !Array.isArray(protocol.actual_steps))
+      || (protocol.type==='cinta_real' && 'steps' in protocol && !Array.isArray(protocol.steps)))) return null
+    const seconds=recordedCardioSeconds(row)
+    if(seconds<=0 || seconds>6*3600) return null
+    return {protocol:protocol??{},field:'actual_steps' as const,lines:'',fixedSeconds:seconds}
+  }
+  if(!protocol)return null
   const raw=protocol[field] as unknown[]
   const steps=readManualTreadmill(protocol)
   if(steps.length!==raw.length || steps.some(step=>Object.keys(step).length!==4))return null
   const lines=formatStepLines(steps)
   if(parseRealTreadmill(lines).error)return null
-  return {protocol, field, lines}
+  return {protocol, field, lines, fixedSeconds:null}
 }
 
 export function treadmillSegmentCorrection(row: TreadmillRecord, input: string) {
@@ -84,6 +97,14 @@ export function treadmillSegmentCorrection(row: TreadmillRecord, input: string) 
   if(!original)return {error:'Estos tramos no se pueden editar sin perder datos.'} as const
   const edited=parseRealTreadmill(input)
   if(!edited.seconds || edited.error)return {error:edited.error??'Añade los tramos realizados.'} as const
+  if(original.fixedSeconds!=null){
+    if(edited.seconds!==original.fixedSeconds) return {
+      error:'Los tramos deben sumar la duración ya guardada: '+formatTreadmillTimestamp(original.fixedSeconds)+'.',
+    } as const
+    if(!edited.steps.some(step=>step.speed_kmh!=null || step.incline_pct!=null))
+      return {error:'Añade al menos una medida conocida.'} as const
+    return {patch:{protocol:{...original.protocol,actual_steps:edited.steps}}} as const
+  }
   if(formatStepLines(edited.steps)===original.lines)return {unchanged:true} as const
   return {patch:{
     minutes:original.protocol.elapsed_seconds===edited.seconds ? row.minutes : Math.round(edited.seconds/0.6)/100,

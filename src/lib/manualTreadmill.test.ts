@@ -45,6 +45,23 @@ describe('corrección de tramos guardados',()=>{
     expect(treadmillSegmentDraft(legacy)).toBeNull()
     expect(treadmillSegmentCorrection(legacy,text)).toHaveProperty('error')
     expect(treadmillSegmentDraft({...automatic,machine:'Exterior'})).toBeNull()
-    expect(treadmillSegmentDraft({...automatic,protocol:null})).toBeNull()
+    expect(treadmillSegmentDraft({...automatic,protocol:null})?.fixedSeconds).toBe(240)
+  })
+})
+
+describe('completed treadmill without detail',()=>{
+  const existing={machine:'Trotadora',minutes:20,protocol:{type:'protocolo_personalizado',title:'Caminata inclinada · 20 min',elapsed_seconds:1200,steps:[{label:'Plan anterior'}],future:{keep:true}}}
+  it('only adds actual_steps on the same duration, leaving the plan and all metadata intact',()=>{
+    const input='0-1; ?; ?\n1-19; 4; 4\n19-20; 3,5; 0'
+    expect(treadmillSegmentDraft(existing)).toMatchObject({lines:'',fixedSeconds:1200})
+    expect(treadmillSegmentCorrection(existing,input)).toEqual({patch:{protocol:{...existing.protocol,actual_steps:parseRealTreadmill(input).steps}}})
+    expect(treadmillSegmentCorrection(existing,input.replace('19-20','19-21'))).toHaveProperty('error')
+    expect(treadmillSegmentCorrection(existing,'0-20; ?; ?')).toHaveProperty('error')
+  })
+  it('leaves unknown or unrelated formats intact, and supports a null treadmill protocol',()=>{
+    expect(treadmillSegmentDraft({...existing,protocol:'old'})).toBeNull()
+    expect(treadmillSegmentDraft({...existing,protocol:{actual_steps:'old'}})).toBeNull()
+    expect(treadmillSegmentDraft({...existing,machine:'Bicicleta'})).toBeNull()
+    expect(treadmillSegmentCorrection({...existing,protocol:null},'0-20; 4; ?')).toMatchObject({patch:{protocol:{actual_steps:[{start_seconds:0,end_seconds:1200,speed_kmh:4,incline_pct:null}]}}})
   })
 })

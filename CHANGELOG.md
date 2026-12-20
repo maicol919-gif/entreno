@@ -1,3 +1,7 @@
+## 4.0.33
+
+- Permite añadir tramos conocidos a una cinta cerrada que solo tenía la duración, conservando el registro original.
+
 ## 4.0.32
 
 - Demostraciones 3D específicas para las dos rotaciones de hombro, tres variantes manuales y el martillo sentado en su ficha original.
