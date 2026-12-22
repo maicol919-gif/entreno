@@ -1,3 +1,7 @@
+## 4.0.34
+
+- Variante voluntaria «Dos cuestas» en Cardio → Cambiar, con recuperación entre subidas y los mismos límites de intensidad, tiempo y registro de la caminata inclinada habitual.
+
 ## 4.0.33
 
 - Permite añadir tramos conocidos a una cinta cerrada que solo tenía la duración, conservando el registro original.

@@ -47,7 +47,7 @@ import {
 } from '../lib/treadmill'
 import { adaptGuidedContext, adaptWalk, intervalNextStep, personalWalkingContext, runningCap, WALK_EFFORT_CUE, WALK_EFFORT_LABEL, walkingContext } from '../lib/treadmillContext'
 import { beep, useRest } from '../rest'
-import { PERSONAL_DURATION_OPTIONS, personalProtocolFor, recommendedWalkMinutes } from '../lib/personalWalk'
+import { PERSONAL_DURATION_OPTIONS, personalProtocolFor, twoHillsProtocolFor, recommendedWalkMinutes } from '../lib/personalWalk'
 import { NORWEGIAN_WALK_NAME, WALK_INTERVAL_OPTIONS, availableWalkVariant, isWalkingIntervalProtocol, norwegianWalk, type NorwegianWalk } from '../lib/norwegianWalk'
 
 interface LogRow extends PastCardio {
@@ -134,6 +134,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const [walkChoice, setWalkChoice] = useState<Level | null>(null)
   const [showAdjustments,setShowAdjustments] = useState(false)
   const [personalChoice, setPersonalChoice] = useState<Level | null>(null)
+  const [personalPattern, setPersonalPattern] = useState<'continuous' | 'hills'>('continuous')
   const [useExtra, setUseExtra] = useState(true)
   /** minutos de cardio que tienes hoy (null = el cardio completo de tu nivel) */
   const [minutesAvail, setMinutesAvail] = useState<number | null>(saved.current?.minutes ?? null)
@@ -227,7 +228,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const remainingNow = cardioStartBudget(0, now, workoutDeadline, maxMinutes).remainingWholeMinutes
   const personalWindow = recommendedWalkMinutes(plannedMinutes, remainingNow, personalChoiceMinutes)
   const personalMinutes = personalWindow.selected
-  const personalSegments = personalProtocolFor(personalMinutes, personalEffort, feel)
+  const personalSegments = (personalPattern === 'hills' ? twoHillsProtocolFor : personalProtocolFor)(personalMinutes, personalEffort, feel)
+  const personalTitle = `${personalPattern === 'hills' ? 'Dos cuestas' : 'Caminata inclinada'} · ${personalMinutes} min`
   const personalPeak = Math.max(0, ...personalSegments.map(s => s.incline))
   const fitsPersonalDeadline = cardioStartBudget(personalMinutes * 60, now, workoutDeadline, maxMinutes).fits
   const timeLeftInPlan = remainingPlannedMinutes ?? plannedMinutes
@@ -336,7 +338,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     clearRest()
     lastIndex.current = -1
     const r: Run = {
-      start, saveId: crypto.randomUUID(), mode: 'custom', protocolId: 'recommended_walk', protocolTitle: `Caminata inclinada · ${personalMinutes} min`,
+      start, saveId: crypto.randomUUID(), mode: 'custom', protocolId: 'recommended_walk', protocolTitle: personalTitle,
       customSegments: personalSegments, walkEffort: personalEffort, sessionDate, level: 'suave', phase: 0, cfg, reduced: personalEffort === 'suave',
       sessionId, feel, match,
     }
@@ -725,7 +727,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
         ) : (
           <section className="card">
             <span className="eyebrow">CINTA · CAMINATA SIN CORRER</span>
-            <h3>Caminata inclinada · {personalMinutes} min</h3>
+            <h3>{personalTitle}</h3>
             <p className="muted">Piernas {feel}. {WALK_EFFORT_CUE[personalEffort]}</p>
             {personal.message && <p className="muted">{personal.message}</p>}
             {personal.reason && <p className="muted">{personal.reason.split(' La carga Alta')[0]}</p>}
@@ -753,6 +755,12 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             <button type="button" className="primary" onClick={beginPersonalProtocol} disabled={logs===null || !fitsPersonalDeadline}>Iniciar cardio</button>
             <button type="button" className="link" aria-expanded={showAdjustments} onClick={()=>setShowAdjustments(v=>!v)}>Cambiar</button>
             {showAdjustments && <div>
+              <h4>Tipo de caminata</h4>
+              <div className="timechips" role="group" aria-label="Tipo de caminata">
+                <button type="button" className={`levelchip ${personalPattern === 'continuous' ? 'on' : ''}`} aria-pressed={personalPattern === 'continuous'} onClick={()=>setPersonalPattern('continuous')}>Continua</button>
+                <button type="button" className={`levelchip ${personalPattern === 'hills' ? 'on' : ''}`} aria-pressed={personalPattern === 'hills'} onClick={()=>setPersonalPattern('hills')}>Dos cuestas</button>
+              </div>
+              {personalPattern === 'hills' && <p className="muted">Dos subidas con recuperación entre ellas; conserva tu duración e intensidad.</p>}
               <button type="button" className="link" onClick={()=>{setFeel(null);setPersonalChoice(null)}}>Cambiar piernas o partido</button>
               <button type="button" className="link" onClick={()=>setRoute('choose')}>Ver otros protocolos o máquinas</button>
             </div>}
