@@ -12,7 +12,6 @@ import { canRecordCardioSpeech, cardioElapsedSeconds, cardioStartBudget, readRun
 import {
   EFFORT_LEVELS,
   LEVEL_LABEL,
-  MATCH_LABEL,
   SEVERITY_LABEL,
   SPEECH_PHRASE,
   buildSession,
@@ -29,7 +28,6 @@ import {
   levelFor,
   guidedSegments,
   locate,
-  matchCap,
   mergeSteadySegments,
   nextInterval,
   nextMedium,
@@ -69,9 +67,9 @@ function sevenDaysAgo(): string {
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
 const FEEL_OPTIONS: { value: LegsFeel; label: string; hint: string }[] = [
-  { value: 'frescas', label: 'Frescas', hint: 'sin molestia, con ganas · nivel DURA' },
-  { value: 'normales', label: 'Normales', hint: 'algo de cansancio, nada raro · nivel MEDIA' },
-  { value: 'cargadas', label: 'Cargadas', hint: 'agujetas o pesadez · nivel SUAVE' },
+  { value: 'frescas', label: 'Frescas', hint: 'sin molestia, con ganas · sugerida Alta' },
+  { value: 'normales', label: 'Normales', hint: 'algo de cansancio, nada raro · sugerida Media' },
+  { value: 'cargadas', label: 'Cargadas', hint: 'agujetas o pesadez · sugerida Baja' },
 ]
 
 const LEVEL_HINT: Record<Level, string> = {
@@ -80,26 +78,14 @@ const LEVEL_HINT: Record<Level, string> = {
   suave: 'Caminata cómoda, sin picos (esfuerzo 3–4/10)',
 }
 
-function WalkEffortChips({ value, cap, onChange }: { value: Level; cap: Level; onChange: (level: Level) => void }) {
+function WalkEffortChips({ value, onChange }: { value: Level; onChange: (level: Level) => void }) {
   return <div className="levels" aria-label="Carga de la cinta">
     {(['suave','media','dura'] as const).map(level =>
       <button key={level} type="button" className={`levelchip ${value === level ? 'on' : ''}`}
-        disabled={capLevel(level, cap) !== level} aria-pressed={value === level} onClick={() => onChange(level)}>
+        aria-pressed={value === level} onClick={() => onChange(level)}>
         <strong>{WALK_EFFORT_LABEL[level]}</strong>
       </button>)}
   </div>
-}
-
-function MatchChips({ value, onChange }: { value: MatchSoon; onChange: (m: MatchSoon) => void }) {
-  return (
-    <div className="levels">
-      {(['no', 'hoy', 'manana'] as MatchSoon[]).map((m) => (
-        <button key={m} className={`levelchip ${value === m ? 'on' : ''}`} onClick={() => onChange(m)}>
-          <strong>{MATCH_LABEL[m]}</strong>
-        </button>
-      ))}
-    </div>
-  )
 }
 
 interface Props {
@@ -140,7 +126,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const [minutesAvail, setMinutesAvail] = useState<number | null>(saved.current?.minutes ?? null)
   const [feel, setFeel] = useState<LegsFeel | null>(saved.current?.feel ?? null)
   const [levelChoice, setLevelChoice] = useState<Level | null>(null)
-  const [match, setMatch] = useState<MatchSoon>(saved.current?.match === 'hoy' || saved.current?.match === 'manana' ? saved.current.match : 'no')
+  const match: MatchSoon = 'no' // legacy run records retain their own match value; no prompt for new cardio
   const [run, setRun] = useState<Run | null>(saved.current)
   const [now, setNow] = useState(() => Date.now())
   const [phase, setPhase] = useState<'plan' | 'form'>(saved.current?.endedAt != null ? 'form' : 'plan')
@@ -191,20 +177,20 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   const hints = useMemo(() => legHints(legCtx), [legCtx])
   const hold = useMemo(() => discomfortHold((logs ?? []).filter((l) => l.kind !== 'otra' || l.discomfort).map((l) => ({ date: l.date, discomfort: l.discomfort, severity: l.discomfort_severity, resolved: !!l.resolved_at, protocol: l.protocol }))), [logs])
 
-  // tope efectivo: el del día, el de la pausa por molestia (sin nivel dura) y el del partido
-  const capEff: Level = capLevel(capLevel(plan.cap, hold.active ? 'media' : 'dura'), matchCap(match))
+  // El contexto recomienda, nunca anula una selección explícita.
+  const capEff: Level = capLevel(plan.cap, hold.active ? 'suave' : 'dura')
   // mientras haya pausa por molestia la duración no sube de la fase en que ocurrió
   const phaseEff = hold.active ? (Math.min(cp.phase, hold.phase) as typeof cp.phase) : cp.phase
   // nivel recomendado: según las piernas, con el tope y las reglas de descanso para el nivel duro
-  const hardBlocked = feel === 'frescas' && capEff === 'dura' && warnings.length > 0
+  const hardRestRecommended = feel === 'frescas' && capEff === 'dura' && warnings.length > 0
   const runCap = runningCap(feel, capEff, warnings.length > 0)
-  const recommended: Level | null = feel ? (hardBlocked ? 'suave' : capLevel(levelFor(feel), runCap)) : null
-  const level: Level | null = run?.level ?? (levelChoice ? capLevel(levelChoice, runCap) : recommended)
+  const recommended: Level | null = feel ? (hardRestRecommended ? 'suave' : capLevel(levelFor(feel), runCap)) : null
+  const level: Level | null = run?.level ?? (levelChoice ?? recommended)
   const walkInputs = { feel, cap: plan.cap, optional: plan.optional, hold: hold.active, match, recentHard: warnings.length > 0 }
   const { cap: walkCap, reason: walkLimitReason } = walkingContext(walkInputs)
   const personal = personalWalkingContext(walkInputs, cp.deload, personalChoice)
   const personalEffort = personal.effort
-  const intervalEffort = capLevel(walkChoice ?? 'dura', walkCap)
+  const intervalEffort = walkChoice ?? walkCap
 
   const reduced = run?.reduced ?? (feel === 'cargadas' && level === 'suave')
   const cfg: IntervalConfig = run?.cfg ?? { ...nextHard.config, mediumSpeed: nextMed.mediumSpeed }
@@ -636,7 +622,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
       <section className="card cardio-route-list">
         <button className="cardio-route" onClick={showRunningOptions}>
           <span className="route-icon recommended">↗</span>
-          <span><strong>Correr en cinta</strong><small>Bloques de carrera o caminata según tus piernas, tu recuperación y si hay partido cerca.</small></span>
+          <span><strong>Correr en cinta</strong><small>Bloques de carrera o caminata según tu intensidad elegida y el estado de tus piernas.</small></span>
           <b aria-hidden="true">›</b>
         </button>
         <button className="cardio-route" onClick={() => { setPreviewLimit(null); setWalkVariant(preferredCardioOption(WALK_INTERVAL_OPTIONS, 'intro', maxMinutes)); setPreviewChanged(false); setRoute('norwegian') }}>
@@ -664,12 +650,10 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
       <section className="card">
         <h3>¿Cómo están tus piernas?</h3>
         <div className="levels">{FEEL_OPTIONS.map(o => <button key={o.value} className={`levelchip ${feel===o.value?'on':''}`} aria-pressed={feel===o.value} onClick={() => {setFeel(o.value); setPreviewChanged(false)}}>{o.label}</button>)}</div>
-        <h3>¿Tienes partido cerca?</h3>
-        <MatchChips value={match} onChange={setMatch} />
         {feel && <>
           <h3>Carga de la cinta</h3>
-          <WalkEffortChips value={intervalEffort} cap={walkCap} onChange={setWalkChoice} />
-          <p className="muted">{WALK_EFFORT_CUE[intervalEffort]}</p>
+          <WalkEffortChips value={intervalEffort} onChange={setWalkChoice} />
+          <p className="muted">Recomendada: {WALK_EFFORT_LABEL[walkCap]}. {WALK_EFFORT_CUE[intervalEffort]} Si aparece dolor, para.</p>
           {walkLimitReason && <p className="fixed" role="status">{walkLimitReason}</p>}
         </>}
       </section>
@@ -721,8 +705,6 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
                 <strong>{o.label}</strong> <span className="muted">· {o.hint.split('·')[0].trim()}</span>
               </button>
             ))}
-            <h3>¿Tienes partido pronto?</h3>
-            <MatchChips value={match} onChange={setMatch} />
           </section>
         ) : (
           <section className="card">
@@ -730,7 +712,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             <h3>{personalTitle}</h3>
             <p className="muted">Piernas {feel}. {WALK_EFFORT_CUE[personalEffort]}</p>
             {personal.message && <p className="muted">{personal.message}</p>}
-            {personal.reason && <p className="muted">{personal.reason.split(' La carga Alta')[0]}</p>}
+            {personal.reason && <p className="muted">{personal.reason}</p>}
             <h4>Duración · {personalWindow.recommended} min sugeridos</h4>
             <div className="timechips cardio-duration-options" role="group" aria-label="Duración de la caminata">
               {PERSONAL_DURATION_OPTIONS.map(minutes => <button type="button" key={minutes}
@@ -738,7 +720,15 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
                 onClick={() => { setPersonalMinutes(minutes); setPreviewChanged(false) }}>{minutes} min</button>)}
             </div>
             <h4>Intensidad</h4>
-            <WalkEffortChips value={personalEffort} cap={personal.cap} onChange={setPersonalChoice} />
+            <p className="muted">Recomendada: {WALK_EFFORT_LABEL[personalWalkingContext(walkInputs, cp.deload, null).effort]}. Puedes elegir cualquier nivel.</p>
+            <WalkEffortChips value={personalEffort} onChange={setPersonalChoice} />
+            <p className="muted">El esfuerzo manda: reduce velocidad o pendiente si no puedes mantener la intensidad elegida. Si aparece dolor, para.</p>
+              <h4>Tipo de caminata</h4>
+              <div className="timechips" role="group" aria-label="Tipo de caminata">
+                <button type="button" className={`levelchip ${personalPattern === 'continuous' ? 'on' : ''}`} aria-pressed={personalPattern === 'continuous'} onClick={()=>setPersonalPattern('continuous')}>Continua</button>
+                <button type="button" className={`levelchip ${personalPattern === 'hills' ? 'on' : ''}`} aria-pressed={personalPattern === 'hills'} onClick={()=>setPersonalPattern('hills')}>Dos cuestas</button>
+              </div>
+              {personalPattern === 'hills' && <p className="muted">Dos subidas con recuperación entre ellas; conserva tu duración e intensidad.</p>}
             <h4>Tu sesión antes de empezar · pendiente máxima {personalPeak} %</h4>
             <ol className="seglist">{personalSegments.map((s,i)=>{
               const start=elapsedPlan
@@ -755,13 +745,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             <button type="button" className="primary" onClick={beginPersonalProtocol} disabled={logs===null || !fitsPersonalDeadline}>Iniciar cardio</button>
             <button type="button" className="link" aria-expanded={showAdjustments} onClick={()=>setShowAdjustments(v=>!v)}>Cambiar</button>
             {showAdjustments && <div>
-              <h4>Tipo de caminata</h4>
-              <div className="timechips" role="group" aria-label="Tipo de caminata">
-                <button type="button" className={`levelchip ${personalPattern === 'continuous' ? 'on' : ''}`} aria-pressed={personalPattern === 'continuous'} onClick={()=>setPersonalPattern('continuous')}>Continua</button>
-                <button type="button" className={`levelchip ${personalPattern === 'hills' ? 'on' : ''}`} aria-pressed={personalPattern === 'hills'} onClick={()=>setPersonalPattern('hills')}>Dos cuestas</button>
-              </div>
-              {personalPattern === 'hills' && <p className="muted">Dos subidas con recuperación entre ellas; conserva tu duración e intensidad.</p>}
-              <button type="button" className="link" onClick={()=>{setFeel(null);setPersonalChoice(null)}}>Cambiar piernas o partido</button>
+              <button type="button" className="link" onClick={()=>{setFeel(null)}}>Cambiar estado de piernas</button>
               <button type="button" className="link" onClick={()=>setRoute('choose')}>Ver otros protocolos o máquinas</button>
             </div>}
           </section>
@@ -789,27 +773,25 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
               <strong>{o.label}</strong> <span className="muted">· {o.hint}</span>
             </button>
           ))}
-          <h3>¿Tienes partido pronto?</h3>
-          <MatchChips value={match} onChange={setMatch} />
-          {plan.cap !== 'dura' && <p className="muted">Hoy el tope es nivel {LEVEL_LABEL[plan.cap].toUpperCase()}{plan.optional ? ' y el cardio es opcional' : ''}.</p>}
+          {plan.cap !== 'dura' && <p className="muted">Hoy se recomienda nivel {LEVEL_LABEL[plan.cap].toUpperCase()}{plan.optional ? ' y el cardio es opcional' : ''}.</p>}
         </section>
       )}
 
       {feel && level && (
         <>
           <p className="muted">
-            Piernas {feel}. <button className="link" onClick={() => { setFeel(null); setLevelChoice(null) }}>Cambiar</button>
+            Piernas {feel}. <button className="link" onClick={() => { setFeel(null) }}>Cambiar</button>
           </p>
 
           <section className="card">
             <h3>Contexto de hoy</h3>
-            <p className="muted">Piernas {feel.toLowerCase()}. Partido: {MATCH_LABEL[match]}. Tope permitido: {LEVEL_LABEL[runCap].toUpperCase()}.</p>
-            <button className="link" onClick={() => { setFeel(null); setLevelChoice(null) }}>Revisar contexto</button>
+            <p className="muted">Piernas {feel.toLowerCase()}. Intensidad recomendada: {WALK_EFFORT_LABEL[recommended ?? 'suave']}. Puedes elegir otra.</p>
+            <button className="link" onClick={() => { setFeel(null) }}>Revisar contexto</button>
           </section>
           {hold.active && (
             <div className="fixed">
               <p>
-                Molestia {hold.severity} registrada el {hold.since}: sin nivel DURA y sin subir de fase hasta {hold.need} sesión(es) sin molestia (llevas {hold.painFree} de {hold.need}).
+                Molestia {hold.severity} registrada el {hold.since}. Si sigue presente, evita correr y elige recuperación o descanso. Se mantiene la fase anterior como referencia de progresión.
                 {hold.severity === 'fuerte' ? ' Si sigue o empeora, consulta a un fisioterapeuta.' : ''}
               </p>
               {hold.canResolve && (
@@ -817,7 +799,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
                   <p>¿Sigue la molestia?</p>
                   <div className="row">
                     <button onClick={() => void resolveHold()}>Ya no hay molestia</button>
-                    <button className="link">Sigue</button>
+                    <span className="muted">Si sigue, prioriza recuperación.</span>
                   </div>
                 </div>
               )}
@@ -847,8 +829,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
 
           <div className="levels">
             {(['dura', 'media', 'suave'] as Level[]).map((l) => (
-              <button key={l} disabled={capLevel(l, runCap) !== l} className={`levelchip ${level === l ? 'on' : ''}`} onClick={() => { setPreviewChanged(false); setLevelChoice(l) }}>
-                <strong>{LEVEL_LABEL[l]}</strong>
+              <button key={l} aria-pressed={level === l} className={`levelchip ${level === l ? 'on' : ''}`} onClick={() => { setPreviewChanged(false); setLevelChoice(l) }}>
+                <strong>{WALK_EFFORT_LABEL[l]}</strong>
                 {recommended === l && <small>recomendado</small>}
               </button>
             ))}
@@ -859,7 +841,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
           </p>
 
           {logs === null && <p className="muted">Cargando…</p>}
-          {(level === 'dura' || hardBlocked) && warnings.map((w) => <p key={w} className="fixed">⚠ {w}</p>)}
+          {(level === 'dura' || hardRestRecommended) && warnings.map((w) => <p key={w} className="fixed">⚠ {w}</p>)}
           {level === 'dura' && <p className="fixed">📌 {nextHard.message}</p>}
           {level === 'media' && <p className="fixed">📌 {nextMed.message}</p>}
           {level === 'suave' && reduced && <p className="muted">Con piernas cargadas, la caminata baja el ritmo y la inclinación.</p>}

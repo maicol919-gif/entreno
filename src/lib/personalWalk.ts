@@ -7,10 +7,10 @@ export { TREADMILL_DURATION_OPTIONS as PERSONAL_DURATION_OPTIONS } from './cardi
 export function personalProtocolFor(minutes: number, effort: Level | boolean = 'dura', feel: LegsFeel | null = 'frescas'): Segment[] {
   if (!Number.isFinite(minutes) || minutes < 10 || minutes > 45) return []
   const total = Math.floor(minutes)
-  const level = effort === true || feel === 'cargadas' ? 'suave' : effort === false ? 'dura' : effort
+  const level = effort === true ? 'suave' : effort === false ? 'dura' : effort
   const peak = level === 'suave' ? (feel === 'cargadas' ? 1 : 2)
-    : level === 'media' ? (feel === 'frescas' ? 8 : 6)
-    : feel === 'frescas' ? 12 : 10
+    : level === 'media' ? (feel === 'frescas' ? 10 : feel === 'cargadas' ? 6 : 8)
+    : feel === 'frescas' ? 14 : feel === 'cargadas' ? 10 : 12
   const steady = level === 'suave' ? peak : peak - 2
   const warm = total < 15 ? 2 : total < 25 ? 3 : 4
   const build = total < 15 ? 2 : total < 30 ? 3 : 4
@@ -19,7 +19,7 @@ export function personalProtocolFor(minutes: number, effort: Level | boolean = '
   const work = total - warm - build - down - cool
   const peakTime = level === 'suave' ? 0 : Math.min(level === 'dura' ? 5 : 4, Math.floor(work / 3))
   const repeat = peakTime > 0 ? Math.floor((work - peakTime) / 2) : 0
-  const activeSpeed = feel === 'cargadas' ? 3.8 : 4
+  const activeSpeed = level === 'suave' ? (feel === 'cargadas' ? 3.8 : 4) : feel === 'cargadas' || total <= 20 ? 4 : 4.5
   const activeKind = level === 'suave' ? 'rec' : 'fast'
   const blocks: Array<[string, number, number, number, Segment['kind']]> = [
     ['Calentamiento', warm, 3.5, 0, 'warm'],
@@ -39,7 +39,7 @@ export function twoHillsProtocolFor(minutes: number, effort: Level, feel: LegsFe
   if (!ordinary.length) return []
   const total = Math.floor(minutes)
   const peak = Math.max(...ordinary.map(s => s.incline))
-  const low = effort === 'suave' || feel === 'cargadas'
+  const low = effort === 'suave'
   const firstPeak = peak <= 2 ? Math.min(1, peak) : peak - 2
   const warm = Math.min(5, Math.max(2, Math.floor(total / 5)))
   const recovery = warm
@@ -49,7 +49,7 @@ export function twoHillsProtocolFor(minutes: number, effort: Level, feel: LegsFe
   const second = work - first
   const firstTop = Math.min(4, Math.max(1, Math.floor(first / 2)))
   const secondTop = Math.min(5, Math.max(1, Math.floor(second / 2)))
-  const speed = low ? 3.8 : 4
+  const speed = low ? 3.8 : feel === 'cargadas' || total <= 20 ? 4 : 4.5
   const kind = low ? 'rec' : 'fast'
   const down = Math.floor(cool / 2)
   const blocks: Array<[string, number, number, number, Segment['kind']]> = [

@@ -33,12 +33,11 @@ describe('descarga en la caminata de 20 min',()=>{
     expect(peak('media')).toBeGreaterThan(peak('suave'))
     expect(peak('dura')).toBeGreaterThan(peak('media'))
   })
-  it('no altera límites de recuperación ni el tope de Alta',()=>{
-    for (const ctx of [{...context,feel:'cargadas' as const},{...context,hold:true},{...context,match:'hoy' as const}]) {
-      expect(personalWalkingContext(ctx,true,'dura').effort).toBe('suave')
+  it('recomienda recuperación sin anular una selección explícita',()=>{
+    for (const ctx of [{...context,feel:'cargadas' as const},{...context,hold:true},{...context,match:'hoy' as const},{...context,optional:true},{...context,recentHard:true},context]) {
+      expect(personalWalkingContext(ctx,true,null).effort).toBe('suave')
+      for(const choice of ['suave','media','dura'] as const) expect(personalWalkingContext(ctx,true,choice).effort).toBe(choice)
     }
-    expect(personalWalkingContext({...context,optional:true},true,'dura').effort).toBe('media')
-    expect(personalWalkingContext({...context,recentHard:true},true,'dura').effort).toBe('media')
-    expect(personalWalkingContext(context,false,'dura').effort).toBe('suave')
+    expect(personalWalkingContext(context,false,'dura').effort).toBe('dura')
   })
 })

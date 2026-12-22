@@ -21,9 +21,9 @@ describe('recommended treadmill duration',()=>{
           expect(totalSeconds(segments)).toBe(minutes*60)
           expect(segments[0]?.kind).toBe('warm')
           expect(segments.at(-1)?.kind).toBe('cool')
-          expect(Math.max(...segments.map(s=>s.speed))).toBeLessThanOrEqual(4)
-          expect(Math.max(...segments.map(s=>s.incline))).toBeLessThanOrEqual(12)
-          if (level!=='suave' && feel!=='cargadas') {
+          expect(Math.max(...segments.map(s=>s.speed))).toBeLessThanOrEqual(4.5)
+          expect(Math.max(...segments.map(s=>s.incline))).toBeLessThanOrEqual(14)
+          if (level!=='suave') {
             const sustained=segments.find(s=>s.label==='Caminata sostenida')!
             const peak=segments.find(s=>s.label==='Pico de pendiente')!
             expect(peak.incline).toBeGreaterThan(sustained.incline)
@@ -37,7 +37,7 @@ describe('recommended treadmill duration',()=>{
     const fresh={feel:'frescas',cap:'dura',optional:true,hold:false,match:'no',recentHard:false} as const
     const level=capLevel(levelFor(fresh.feel),walkingContext(fresh).cap)
     expect(level).toBe('media')
-    expect(Math.max(...personalProtocolFor(45,level,'frescas').map(s=>s.incline))).toBe(8)
+    expect(Math.max(...personalProtocolFor(45,level,'frescas').map(s=>s.incline))).toBe(10)
     for(const ctx of [{...fresh,feel:'cargadas'},{...fresh,match:'hoy'},{...fresh,hold:true}] as const) {
       expect(capLevel(levelFor(ctx.feel),walkingContext(ctx).cap)).toBe('suave')
     }

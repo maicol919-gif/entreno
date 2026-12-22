@@ -26,13 +26,13 @@ export function walkingContext({ feel, cap, optional, hold, match, recentHard }:
 }): { cap: Level; reason: string | null } {
   const recoveryOnly = hold || match !== 'no' || cap === 'suave'
   const noHard = optional || cap === 'media' || recentHard
-  const reason = hold ? 'Por la molestia registrada, hoy solo está disponible Baja.'
-    : match !== 'no' ? `Por el partido ${match === 'hoy' ? 'de hoy' : 'de mañana'}, solo está disponible Baja.`
-    : cap === 'suave' ? 'Tu plan está en descarga: hoy solo está disponible Baja.'
+  const reason = hold ? 'Hay una molestia registrada anteriormente. Si sigue presente, evita forzar la articulación y elige recuperación o descanso; si ya pasó, decide según cómo estás hoy.'
+    : match !== 'no' ? `Si tienes partido ${match === 'hoy' ? 'hoy' : 'mañana'}, conviene una carga suave.`
+    : cap === 'suave' ? 'Tu plan sugiere Baja para recuperar.'
     : feel === 'cargadas' ? 'Con las piernas cargadas, elige una caminata suave.'
-    : optional ? 'Día de pierna: puedes elegir Baja o Media. La carga Alta y el 4×4 completo quedan para otro día.'
-    : recentHard ? 'Hiciste intervalos intensos recientemente: puedes elegir Baja o Media.'
-    : cap === 'media' ? 'Tu plan de hoy permite Baja o Media.'
+    : optional ? 'Día de pierna: recomendamos Baja o Media para recuperar.'
+    : recentHard ? 'Hiciste intervalos intensos recientemente: recomendamos Baja o Media.'
+    : cap === 'media' ? 'El plan de hoy recomienda Baja o Media.'
     : null
   return { cap: walkingCap(feel, recoveryOnly, noHard), reason }
 }
@@ -45,7 +45,7 @@ export function personalWalkingContext(input: Parameters<typeof walkingContext>[
   const message = recoveryWeek && context.cap !== 'suave'
     ? 'Descarga: Baja es la recomendación. Puedes elegir otro nivel si te sientes bien.'
     : null
-  return {...context, effort:capLevel(choice ?? suggested, context.cap), message}
+  return {...context, effort:choice ?? capLevel(suggested, context.cap), message}
 }
 
 export function runningCap(feel: LegsFeel | null, cap: Level, recentHard: boolean): Level {

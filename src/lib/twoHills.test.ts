@@ -12,7 +12,7 @@ describe('optional two hills walk', () => {
           const segments = twoHillsProtocolFor(minutes,level,feel)
           const normal = personalProtocolFor(minutes,level,feel)
           expect(totalSeconds(segments)).toBe(minutes*60)
-          expect(segments.every(s=>s.sec>0 && s.speed<=4 && s.incline>=0)).toBe(true)
+          expect(segments.every(s=>s.sec>0 && s.speed<=4.5 && s.incline>=0)).toBe(true)
           expect(segments[0]).toMatchObject({kind:'warm',incline:0})
           expect(segments.at(-1)).toMatchObject({kind:'cool',incline:0})
           expect(Math.max(...segments.map(s=>s.incline))).toBe(Math.max(...normal.map(s=>s.incline)))
@@ -24,24 +24,30 @@ describe('optional two hills walk', () => {
           expect(segments[rec].incline).toBeLessThan(segments[first].incline)
           expect(segments[rec].incline).toBeLessThan(segments[second].incline)
           expect(segments[second].sec).toBeLessThanOrEqual(300)
-          if (level==='suave'||feel==='cargadas') expect(segments.some(s=>s.kind==='fast')).toBe(false)
+          if (level==='suave') expect(segments.some(s=>s.kind==='fast')).toBe(false)
         }
       }
     }
     expect(twoHillsProtocolFor(9,'dura','frescas')).toEqual([])
     expect(twoHillsProtocolFor(46,'dura','normales')).toEqual([])
   })
-  it('respects post-leg, recent intensity, match and discomfort caps, and is not 4×4', () => {
+  it('context advises a recovery level but all explicit intensities produce different protocols', () => {
     const base={feel:'frescas',cap:'dura',optional:false,hold:false,match:'no',recentHard:false} as const
-    for (const [ctx,peak] of [
-      [{...base,optional:true},8],
-      [{...base,recentHard:true},8],
-      [{...base,hold:true},2],
-      [{...base,match:'hoy'},2],
-      [{...base,feel:'cargadas'},1],
+    for (const [ctx,recommendation] of [
+      [{...base,optional:true},'media'],
+      [{...base,recentHard:true},'media'],
+      [{...base,hold:true},'suave'],
+      [{...base,match:'hoy'},'suave'],
+      [{...base,feel:'cargadas'},'suave'],
     ] as const) {
-      const effort=personalWalkingContext(ctx,false,'dura').effort
-      expect(Math.max(...twoHillsProtocolFor(25,effort,ctx.feel).map(s=>s.incline))).toBe(peak)
+      expect(personalWalkingContext(ctx,false,null).effort).toBe(recommendation)
+      const peaks = (['suave','media','dura'] as const).map(choice=>{
+        const effort=personalWalkingContext(ctx,false,choice).effort
+        expect(effort).toBe(choice)
+        return Math.max(...twoHillsProtocolFor(30,effort,ctx.feel).map(s=>s.incline))
+      })
+      expect(peaks[0]).toBeLessThan(peaks[1])
+      expect(peaks[1]).toBeLessThan(peaks[2])
     }
     expect(isWalkingIntervalProtocol('recommended_walk')).toBe(false)
   })

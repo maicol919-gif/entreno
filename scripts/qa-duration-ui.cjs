@@ -103,11 +103,60 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
-   if(process.env.QA_TWO_HILLS==='1'){
+   if(process.env.QA_TWO_HILLS==='1' || process.env.QA_CARDIO_CHOICE==='1'){
+     if(process.env.QA_CARDIO_CHOICE==='1') db.cardio_logs.push({id:'historic-pain',session_id:null,date:'2026-12-01',kind:'media',minutes:20,rpe:6,speech_test:null,discomfort:true,discomfort_severity:'moderada',resolved_at:null,created_at:'2026-12-01T10:00:00Z',protocol:{phase:0}});
      await button('Preparar entrenamiento').click();
      await button('Empezar sesión').click();
      await p.getByRole('button',{name:/Cardio en cinta/}).click();
      await p.getByRole('button',{name:/Normales/i}).click();
+     if(process.env.QA_CARDIO_CHOICE==='1'){
+       await p.getByText(/Hay una molestia registrada anteriormente/).waitFor();
+       assert.equal(await button('Baja').getAttribute('aria-pressed'),'true');
+       const peak=async()=>Math.max(...(await p.locator('ol.seglist .inc').allTextContents()).map(s=>parseInt(s)));
+       const peaks=[];
+       for(const intensity of ['Baja','Media','Alta']){
+         await button(intensity).click();
+         assert.equal(await button(intensity).getAttribute('aria-pressed'),'true');
+         peaks.push(await peak());
+       }
+       assert(peaks[0]<peaks[1]&&peaks[1]<peaks[2]);
+       await button('30 min').click();
+       await button('Dos cuestas').click();
+       const hillsHigh=await peak();
+       await button('Media').click();
+       assert(await peak()<hillsHigh);
+       assert.equal(await button('30 min').getAttribute('aria-pressed'),'true');
+       await button('Cambiar').click();
+       await button('Cambiar estado de piernas').click();
+       assert.equal(await p.getByText(/partido/i).count(),0);
+       await p.getByRole('button',{name:/Cargadas/i}).click();
+       assert.equal(await button('Media').getAttribute('aria-pressed'),'true');
+       const heavyMedium=await peak();
+       await button('Alta').click();
+       assert(await peak()>heavyMedium);
+       await button('Cambiar estado de piernas').click();
+       await p.getByRole('button',{name:/Normales/i}).click();
+       await button('Media').click();
+       await button('Continua').click();
+       await button('Cambiar').click();
+       assert.equal(await p.getByText(/partido/i).count(),0);
+       await button('Correr en cinta').click();
+       assert.equal(await p.getByText(/partido/i).count(),0);
+       await p.locator('.levels button').filter({hasText:'Alta'}).click();
+       assert.equal(await p.locator('.levels button').filter({hasText:'Alta'}).getAttribute('aria-pressed'),'true');
+       await p.locator('.levels button').filter({hasText:'Media'}).click();
+       assert.equal(await p.locator('.levels button').filter({hasText:'Media'}).getAttribute('aria-pressed'),'true');
+       await button('← Opciones de cardio').click();
+       await p.getByRole('button',{name:/Intervalos 4×4 en cinta/}).click();
+       assert.equal(await p.getByText(/partido/i).count(),0);
+       await button('Alta').click();
+       assert.equal(await button('Alta').getAttribute('aria-pressed'),'true');
+       await button('Media').click();
+       assert.equal(await button('Media').getAttribute('aria-pressed'),'true');
+       await button('← Opciones de cardio').click();
+       await button('← Cardio recomendado').click();
+       console.log('PASS historical discomfort: all intensities selectable, actual distinct peak, duration retained, changing legs retains choice; no match question');
+     }
      await button('25 min').click();
      await p.getByRole('heading',{name:'Caminata inclinada · 25 min',exact:true}).waitFor();
      const labels=()=>p.locator('ol.seglist .lbl').allTextContents();
@@ -161,8 +210,8 @@ async function main(){
      await p.getByRole('heading',{name:/Cardio parcial · Dos cuestas/}).waitFor();
      await button('Guardar cardio').click();
      await p.getByText('Guardado',{exact:false}).first().waitFor();
-     assert.equal(db.cardio_logs.length,1);
-     const log=db.cardio_logs[0].protocol;
+     assert.equal(db.cardio_logs.length,process.env.QA_CARDIO_CHOICE==='1'?2:1);
+     const log=db.cardio_logs.at(-1).protocol;
      assert.equal(log.protocol_id,'recommended_walk');
      assert.equal(log.title,'Dos cuestas · 25 min');
      assert.equal(log.walk_variant,undefined);
@@ -176,7 +225,7 @@ async function main(){
      assert.equal(await p.evaluate(()=>localStorage.getItem('entreno.cardio.run')),null);
      await p.reload();
      await p.getByRole('button',{name:/Cardio en cinta/}).waitFor();
-     assert.equal(db.cardio_logs.length,1);
+     assert.equal(db.cardio_logs.length,process.env.QA_CARDIO_CHOICE==='1'?2:1);
      assert.deepEqual(errors,[]);
      console.log('PASS mobile two hills: optional selection, every duration, same preview, pause/reload/adjustment, partial save once');
      return;
@@ -544,6 +593,7 @@ async function main(){
    await trial.getByRole('button',{name:'Cardio',exact:true}).click();
    await p.getByRole('button',{name:/Intervalos 4×4 en cinta/}).click();
    await button('Normales').click();
+   await button('Alta').click();
    for (const [duration, label] of [[10,'10 min · 2×2'],[15,'15 min · 3×2'],[20,'20 min · 3×3'],[38,'4×4 Completo · 38 min']]) {
      await button(label).click();
      assert.equal(await previewSeconds(),duration*60);
@@ -565,7 +615,8 @@ async function main(){
    await button('Normales').click();
    assert.match((await treadmillSettings()).join(' '),/8 %/);
    await button('Cargadas').click();
-   assert.equal(await button('Alta').isDisabled(),true);
+   assert.equal(await button('Alta').isDisabled(),false);
+   assert.equal(await button('Alta').getAttribute('aria-pressed'),'true');
    assert.equal(await button('Empezar intervalos').isDisabled(),true);
    await button('Frescas').click();
    await button('10 min · 2×2').click();
