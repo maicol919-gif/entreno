@@ -26,7 +26,7 @@ import GuidedCore from './GuidedCore'
 import { guidedPhases, ordinaryItems, replaceableCore, type CorePhase } from '../lib/guidedCore'
 import { SMITH_DAY, isSmithEquipment, sessionDayKey, smithCatalogMissing, smithItems, smithOnlyNames, smithPreview, smithReady, smithSessionId } from '../lib/smithWorkout'
 import { STYLE } from '../lib/freeWorkout'
-import { amendWorkout, completedCoreHistory, coreLabel, durationSlots, isometricCore, sessionOptions, variedCore } from '../lib/sessionDesign'
+import { amendWorkout, completeSavedWrist, completedCoreHistory, coreLabel, durationSlots, isometricCore, sessionOptions, variedCore, wristSupplement } from '../lib/sessionDesign'
 import { cardioPhase, levelMinutes, type LegContext } from '../lib/treadmill'
 import { suggestDuration, WORKOUT_DURATION_OPTIONS, type RecentDuration } from '../lib/suggestedDuration'
 import { buildGeneralWarmup } from '../lib/generalWarmup'
@@ -248,6 +248,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [addId, setAddId] = useState('')
   const [addSets, setAddSets] = useState('3')
   const [addError, setAddError] = useState('')
+  const [wristError, setWristError] = useState('')
   const finalizing = useRef(false)
   const [recoveringClose, setRecoveringClose] = useState(false)
   const [closeError, setCloseError] = useState('')
@@ -478,6 +479,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const visibleExerciseIds = new Set(eligible.map(i => i.exercise_id))
   const futureIds = new Set(items.filter(i => i.day_id === dayId && i.start_week > visibleWeek && !visibleExerciseIds.has(i.exercise_id)).map(i => i.exercise_id))
   const autoCatalog = planCatalog.filter(ex=>inRotationPool(ex,cycleCapped))
+  const wristToAdd = snapshot && session?.status === 'in_progress' && !snapshot.special && !snapshot.freeStyle ? wristSupplement(snapshot.items,exercises,autoCatalog,variant,futureIds) : []
   const cappedPlan = replaceCappedStrength(chosenPlan,planCatalog,cycleCapped,futureIds)
   const slots = session ? null : durationSlots(variedCore(cappedPlan, rotationRows, autoCatalog, variant, recentCore, swaps.explicitRank), rotationRows, autoCatalog, day?.weekday ?? 0, variant, futureIds)
   const dayItems = snapshot ? ordinaryItems(snapshot.items,snapshot.guidedCore) : (slots ? [...orderWorkout(slots.base, exById), ...slots.extras] : itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position))
@@ -737,6 +739,26 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       /* sin almacenamiento: reaparecerá al recargar */
     }
     setAck(session.id)
+  }
+
+  async function completeWristToday() {
+    if (!session || session.status !== 'in_progress' || !snapshot || !dayId || adding.current) return
+    adding.current=true
+    setAddBusy(true)
+    setWristError('')
+    try {
+      const current = await supabase.from('sessions').select('workout_plan').eq('id',session.id)
+        .eq('status','in_progress').maybeSingle()
+      if (current.error || current.data?.workout_plan?.version !== 1) throw new Error('Sesión no disponible')
+      const plan = current.data.workout_plan as SavedWorkout
+      const amended = completeSavedWrist(plan,exercises,autoCatalog,dayId,futureIds)
+      if (!amended) { await refresh(); return }
+      const result = await supabase.from('sessions').update({workout_plan:amended})
+        .eq('id',session.id).eq('status','in_progress').eq('workout_plan',JSON.stringify(plan)).select('id')
+      if (result.error || result.data?.length !== 1) throw new Error('No se guardó')
+      setSession(previous=>previous?.id===session.id ? {...previous,workout_plan:amended} : previous)
+    } catch { setWristError('No se completó el bloque. Vuelve a Hoy e inténtalo de nuevo.') }
+    finally { adding.current=false; setAddBusy(false) }
   }
 
   async function saveAdditionalExercise() {
@@ -1244,6 +1266,12 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
               </button>}</Fragment>
             )
           })}
+          {snapshot && !confirmFinish && wristToAdd.length > 0 && <section className="card">
+            <h3>Completar bloque de muñeca</h3>
+            <p className="muted">{wristToAdd.map(ex=>ex.name).join(' · ')}. {snapshot.week % 7 === 0 ? '1 serie' : '2 series'} por ejercicio, RIR 3. Conserva todas tus series anteriores.</p>
+            <button type="button" className="ghost" disabled={addBusy} onClick={()=>void completeWristToday()}>{addBusy ? 'Guardando…' : 'Completar muñeca'}</button>
+            {wristError && <p role="alert">{wristError}</p>}
+          </section>}
           {snapshot && !confirmFinish && <>
             <button type="button" className="ghost" onClick={()=>{
               setAddQuery('');setAddId('');setAddSets('3');setAddError('')

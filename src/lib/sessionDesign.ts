@@ -229,7 +229,7 @@ const equivalentMovements: Record<string, Array<[string, RegExp]>> = {
   'Gemelos': [['gemelo-sentado', /sentad[oa]/], ['gemelo-extendido', /gemelo|pantorrilla/]],
   'Aductores': [['aduccion', /aductor|aduccion/]],
   'Trapecio': [['encogimiento', /encogimiento/]],
-  'Antebrazo': [['flexion-muneca', /flexion de muneca/], ['extension-muneca', /extension de muneca/]],
+  'Antebrazo': [['flexion-muneca', /flexion de muneca/], ['extension-muneca', /extension de muneca/], ['rotacion-antebrazo', /rotacion de antebrazo/], ['muneca-neutra', /curl de muneca neutro/]],
   'Abdomen': [['plancha-lateral', /plancha lateral/], ['plancha-frontal', /^plancha/], ['pallof', /pallof|antirrotacion/], ['crunch', /crunch(?!.*inverso)/]],
 }
 export function nearDuplicateKey(ex: Exercise): string {
@@ -252,6 +252,52 @@ export function uniqueExerciseVariants(rows: RoutineItem[], catalog: ReadonlyMap
   return rows.filter(row => chosen.has(row))
 }
 
+export const MIN_WRIST_MOVEMENTS = 3
+const directWristFamilies = [
+  'Antebrazo|flexion-muneca', 'Antebrazo|extension-muneca',
+  'Antebrazo|rotacion-antebrazo', 'Antebrazo|muneca-neutra',
+]
+export const isDirectWrist = (ex: Exercise) => directWristFamilies.includes(nearDuplicateKey(ex))
+
+/** Supplement only distinct direct movements, not another grip of an existing movement.
+ * Candidates are already filtered by the current cycle cap in Today. Excluded and
+ * future exercises are never resurrected just to meet the count. */
+export function wristSupplement(rows: readonly RoutineItem[], catalog: readonly Exercise[], eligible: readonly Exercise[], variant: 'A' | 'B', futureIds: ReadonlySet<string> = new Set()) {
+  const byId = new Map(catalog.map(ex => [ex.id,ex]))
+  const used = new Set(rows.flatMap(row => {
+    const ex = byId.get(row.exercise_id)
+    return ex && isDirectWrist(ex) ? [nearDuplicateKey(ex)] : []
+  }))
+  const applicable = used.size > 0 || rows.some(row => {
+    const ex = byId.get(row.exercise_id)
+    return ex && upperBody(ex)
+  })
+  if (!applicable || used.size >= MIN_WRIST_MOVEMENTS) return []
+  const order = variant === 'A' ? directWristFamilies : [directWristFamilies[1],directWristFamilies[0],directWristFamilies[3],directWristFamilies[2]]
+  const additions: Exercise[] = []
+  for (const family of order) {
+    if (used.size >= MIN_WRIST_MOVEMENTS) break
+    if (used.has(family)) continue
+    const choice = eligible.filter(ex => availableForWorkout(ex) && !futureIds.has(ex.id) && nearDuplicateKey(ex) === family)
+      .sort((a,b) => preferenceRank(b)-preferenceRank(a) ||
+        Number(/mancuerna/i.test(b.name))-Number(/mancuerna/i.test(a.name)) || a.name.localeCompare(b.name,'es'))[0]
+    if (choice) { additions.push(choice); used.add(family) }
+  }
+  return additions
+}
+
+export function completeSavedWrist(plan: SavedWorkout, catalog: readonly Exercise[], eligible: readonly Exercise[], dayId: string, futureIds: ReadonlySet<string> = new Set()) {
+  if (!dayId || plan.special || plan.freeStyle) return null
+  const candidates = wristSupplement(plan.items,catalog,eligible,plan.variant,futureIds)
+  if (!candidates.length) return null
+  const items = [...plan.items, ...candidates.map(ex => ({
+    id: 'added-wrist-' + ex.id, day_id: dayId, exercise_id: ex.id, position: 0,
+    sets: plan.week % 7 === 0 ? 1 : 2, rep_min: ex.rep_min, rep_max: ex.rep_max,
+    rir_target: 3, start_week: 1, note: null, block: null, manuallyAdded: true,
+  }))]
+  return { ...plan, items }
+}
+
 /** Normal routine first; ranked catalog additions for longer targets. No fabricated exercises or rest. */
 export function durationSlots(
   rows: RoutineItem[], eligible: RoutineItem[], catalog: Exercise[], weekday: number, variant: 'A' | 'B',
@@ -272,7 +318,13 @@ export function durationSlots(
     }
   }
   base = uniqueExerciseVariants(base, byId)
-  const focusIds: string[] = []
+  const wrist = wristSupplement(base,catalog,catalog,variant,futureIds)
+  for (const ex of wrist) base.push({ ...source, id:`${source.day_id}-muneca-${ex.id}`, exercise_id:ex.id,
+    position:130+base.length, sets:2, rep_min:ex.rep_min, rep_max:ex.rep_max, rir_target:3, start_week:1, block:null, note:null })
+  const focusIds: string[] = base.filter(row=> {
+    const ex = byId.get(row.exercise_id)
+    return ex && isDirectWrist(ex)
+  }).map(row=>row.id)
   const hasUpper = base.some(row => {
     const ex = byId.get(row.exercise_id)
     return !!ex && upperBody(ex)
@@ -290,10 +342,8 @@ export function durationSlots(
       if (chosen) base.push({ ...source, id:`${source.day_id}-trapecio`, exercise_id:chosen.id,
         position:140, sets:2, rep_min:chosen.rep_min, rep_max:chosen.rep_max, rir_target:3, start_week:1, block:null, note:null })
     }
-    for (const muscle of ['Antebrazo','Trapecio']) {
-      const item = base.find(row => byId.get(row.exercise_id)?.muscle_primary === muscle)
-      if (item) focusIds.push(item.id)
-    }
+    const trap = base.find(row => byId.get(row.exercise_id)?.muscle_primary === 'Trapecio')
+    if (trap) focusIds.push(trap.id)
   }
   const sameVariants = new Set(base.flatMap(i => { const ex = byId.get(i.exercise_id); return ex ? [nearDuplicateKey(ex)] : [] }))
   const picked = new Set(base.map(item => item.exercise_id))

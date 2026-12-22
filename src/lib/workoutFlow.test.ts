@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type {Exercise,RoutineItem,PastSession} from '../types'
 import { calendarVariant, canDefer, nextPlanned, orderWorkout, sameWorkoutTiming, startingLoad, wholeWorkout, workoutCutoff } from './workoutFlow'
 import { fullVariant } from './fullRotation'
-import { durationSlots, variedCore } from './sessionDesign'
+import { durationSlots, isDirectWrist, variedCore } from './sessionDesign'
 
 const ex=(name:string,muscle_primary:string,id=name,load_type:Exercise['load_type']='per_hand'):Exercise=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type,bar_kg:0,min_increment_kg:2,rest_seconds:null,rep_min:8,rep_max:12,fixed_note:null,available:true})
 const item=(x:Exercise,position:number):RoutineItem=>({id:'i'+position,day_id:'1',exercise_id:x.id,position,sets:3,rep_min:8,rep_max:12,rir_target:2,start_week:1,block:null,note:null})
@@ -143,9 +143,11 @@ describe('trabajo directo de antebrazo y trapecio en rutinas nuevas',()=>{
   const flexB=ex('Flexión de muñeca polea baja','Antebrazo')
   const extA=ex('Extensión de muñeca polea baja','Antebrazo')
   const extB=ex('Extensión de muñeca mancuerna sentado','Antebrazo')
+  const rotate=ex('Rotación de antebrazo con mancuerna a una mano','Antebrazo')
+  const neutral=ex('Curl de muñeca neutro con mancuernas','Antebrazo')
   const core=[ex('Plancha frontal','Abdomen'),ex('Pallof press de pie','Abdomen'),ex('Crunch en polea con cuerda','Abdomen')]
   const catalog=[pull,...Array.from({length:6},(_,i)=>ex('Accesorio '+i,'Espalda')),
-    ex('Jalón al pecho agarre neutro','Espalda'),shrugA,shrugB,flexA,flexB,extA,extB,...core]
+    ex('Jalón al pecho agarre neutro','Espalda'),shrugA,shrugB,flexA,flexB,extA,extB,rotate,neutral,...core]
   const plan = (variant:'A'|'B', xs=catalog, input=rows, weekday=2, futureIds=new Set<string>()) => {
     const next=fullVariant(input,xs,variant)
     return durationSlots(variedCore(next.items,input,xs,variant),input,xs,weekday,variant,futureIds)
@@ -155,7 +157,8 @@ describe('trabajo directo de antebrazo y trapecio en rutinas nuevas',()=>{
     const frozen=JSON.stringify(rows)
     const s=plan(variant)
     expect(s.base.filter(row=>[wrist.id,trap.id].includes(row.exercise_id))).toHaveLength(2)
-    expect(s.focusIds).toHaveLength(2)
+    expect(s.focusIds).toHaveLength(4)
+    expect(s.base.filter(row=>isDirectWrist(catalog.find(e=>e.id===row.exercise_id)!))).toHaveLength(3)
     expect(s.extras.filter(row=>[shrugA.id,shrugB.id].includes(row.exercise_id))).toHaveLength(0)
     const byId=new Map(catalog.map(x=>[x.id,x]))
     const items=[...orderWorkout(s.base,byId),...s.extras].map(i=>({id:i.id,sets:i.sets,
