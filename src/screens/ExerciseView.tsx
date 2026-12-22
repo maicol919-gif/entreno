@@ -168,7 +168,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [feedbackSaving, setFeedbackSaving] = useState(false)
   const [feedbackError, setFeedbackError] = useState('')
   const timed = isometricCore(exercise.name)
-  const canAdjustEquipment = !timed && (exercise.load_type === 'assistance' || exercise.load_type === 'plates_per_side_plus_bar' || /banco|m[aá]quina|polea|cable|smith|multipower|prensa|rack/i.test(exercise.equipment ?? ''))
+  const canAdjustEquipment = !timed
   const [noteType, setNoteType] = useState('otra')
   const [noteTypeAvailable, setNoteTypeAvailable] = useState<boolean | null>(null)
   const { start: startTimer, clear: clearRest, kind: restKind, remaining: restRemainingSeconds } = useRest()
@@ -689,7 +689,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {curl37Active&&<p role="status">{sets?.filter(r=>r.done).length ?? 0}/10 miniseries{methodRest>0?' · Descanso '+Math.floor(methodRest/60)+':'+String(methodRest%60).padStart(2,'0'):''}</p>}
         </section>
       )}
-      {canAdjustEquipment && <EquipmentSettings key={exercise.id + String(practice)} exerciseId={exercise.id} practice={practice}/> }
+      {canAdjustEquipment && <EquipmentSettings key={exercise.id + String(practice)} exercise={exercise} practice={practice}/> }
       {methodError&&<p className="err" role="alert">{methodError}</p>}
       <section className="card">
         {superset && <div className="superset-option exercise-superset">

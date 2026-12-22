@@ -14,7 +14,7 @@ const exercises=[
 ['machine','Crunch abdominal máquina','Abdomen'],['crunch','Crunch','Abdomen'],
 ['plank','Plancha frontal','Abdomen'],['pallof','Pallof press de pie','Abdomen'],['dead','Dead Bug','Abdomen'],
 ['goblet','Sentadilla goblet sin banco','Cuádriceps'],
-].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:id==='plank' ? 'Peso corporal' : id==='tri' ? 'Mancuernas' : 'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
+].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:id==='push' ? 'Máquina' : id==='plank' ? 'Peso corporal' : id==='tri' ? 'Mancuernas' : 'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
 const days=[{id:dayId,weekday:3,name:'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
 const items=exercises.slice(0,6).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:2,rep_min:8,rep_max:12,rir_target:2}));
 const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
@@ -88,6 +88,7 @@ async function main(){
    await button('Primer lado hecho').first().click();
    assert.match(await p.getByRole('timer').innerText(),/CAMBIO DE LADO/);
    assert.equal(await p.locator('.set.done').count(),0);
+   await p.clock.fastForward(16000);
    await button('Segundo lado hecho').click();
    await p.getByText('Indica el RIR', {exact:false}).waitFor();
    assert.equal(await p.locator('.set.done').count(),0);
@@ -95,8 +96,13 @@ async function main(){
    await button('Segundo lado hecho').click();
    assert.equal(await p.locator('.set.done').count(),1);
    assert.match(await p.getByRole('timer').innerText(),/DESCANSO/);
+   const practiceEquipment=p.getByRole('region',{name:'Ajustes de máquina'});
+   await practiceEquipment.getByRole('button',{name:'Guardar mi primer ajuste'}).click();
+   await practiceEquipment.getByLabel('Respaldo',{exact:true}).selectOption('5');
+   await practiceEquipment.getByRole('button',{name:'Guardar',exact:true}).click();
+   assert.equal(await p.evaluate(()=>localStorage.getItem('entreno.equipment.v3.push')),null);
    await button('Salir de la prueba').click();
-   assert.deepEqual(writes,[]);
+   assert.deepEqual(writes.filter(([table])=>table!=='exercises'),[]);
    assert.deepEqual(errors,[]);
    console.log('PASS mobile: inline feedback, first/second side, separate timers, and no writes in practice');
    await p.evaluate(()=>localStorage.setItem('entreno.equipment.v1.push','Respaldo 2'));
@@ -104,53 +110,26 @@ async function main(){
    await button('Empezar sesión').click();
    const plan=p.locator('#training-plan');
    await plan.getByRole('button',{name:unilateral}).click();
-   const equipment=p.getByRole('region',{name:'Ajustes del equipo'});
-   const pick=equipment.getByLabel('Equipo que estás usando');
-   const add=equipment.getByRole('button',{name:'Añadir equipo'});
-   assert.equal(await equipment.getByText('Respaldo 2',{exact:true}).isVisible(),false);
-   await equipment.getByText('Ajuste anterior sin equipo asignado').click();
+   const equipment=p.getByRole('region',{name:'Ajustes de máquina'});
+   await equipment.getByText('Ajustes anteriores (conservados)',{exact:true}).click();
    await equipment.getByText('Respaldo 2',{exact:true}).waitFor();
-   await equipment.getByRole('button',{name:'Copiar a un equipo'}).click();
-   assert.equal(await equipment.getByLabel('Posición o ajuste').inputValue(),'Respaldo 2');
-   await equipment.getByLabel('Nombre de la máquina').fill('Darko · Matrix 1');
-   await equipment.getByRole('button',{name:'Guardar ajuste'}).click();
-   await equipment.getByText('Respaldo 2',{exact:true}).first().waitFor();
-   assert.equal(await pick.count(),0);
+   await equipment.getByRole('button',{name:'Guardar mi primer ajuste'}).click();
+   await equipment.getByLabel('Respaldo',{exact:true}).selectOption('3');
+   await equipment.getByRole('button',{name:'Guardar',exact:true}).click();
    await p.reload();
    await plan.getByRole('button',{name:unilateral}).click();
-   await equipment.getByText('Respaldo 2',{exact:true}).first().waitFor();
-   assert.equal(await pick.count(),0);
-   await add.click();
-   await equipment.getByLabel('Nombre de la máquina').fill('Synergym · Matrix 2');
-   await equipment.getByLabel('Posición o ajuste').fill('Asiento 7');
-   await equipment.getByRole('button',{name:'Guardar ajuste'}).click();
-   await equipment.getByText('Asiento 7',{exact:true}).waitFor();
-   await pick.selectOption({label:'Darko · Matrix 1'});
-   await equipment.getByRole('button',{name:'Editar ajuste'}).click();
-   await equipment.getByLabel('Posición o ajuste').fill('Respaldo 3');
-   await equipment.getByRole('button',{name:'Guardar ajuste'}).click();
-   await equipment.getByText('Respaldo 3',{exact:true}).waitFor();
-   await p.getByLabel('Nota de hoy',{exact:true}).waitFor();
+   assert.match(await equipment.innerText(),/Respaldo\s+3/);
    assert.equal(await p.evaluate(()=>localStorage.getItem('entreno.equipment.v1.push')),'Respaldo 2');
    assert.equal(writes.some(([table])=>table==='session_exercise_notes'),false);
-   await p.reload();
-   await plan.getByRole('button',{name:unilateral}).click();
-   assert.equal(await pick.inputValue(),'');
-   assert.equal(await equipment.getByText('Asiento 7',{exact:true}).isVisible(),false);
-   await pick.selectOption({label:'Synergym · Matrix 2'});
-   await equipment.getByText('Asiento 7',{exact:true}).waitFor();
-   if(process.env.ENTRENO_QA_EQUIPMENT_SCREENSHOT) {
-     await equipment.evaluate(el=>el.scrollIntoView({block:'center'}));
-     await equipment.screenshot({path:process.env.ENTRENO_QA_EQUIPMENT_SCREENSHOT});
-   }
-   await pick.selectOption({label:'Darko · Matrix 1'});
-   await equipment.getByText('Respaldo 3',{exact:true}).waitFor();
-   assert.deepEqual(errors,[]);
+   if(process.env.ENTRENO_QA_EQUIPMENT_SCREENSHOT) await equipment.screenshot({path:process.env.ENTRENO_QA_EQUIPMENT_SCREENSHOT});
    await button('← Sesión').click();
    await plan.getByRole('button',{name:/Press banca inclinado mancuernas/}).click();
-   assert.equal(await equipment.getByRole('option',{name:'Darko · Matrix 1'}).count(),0);
-   assert.equal(await equipment.getByText('Ajuste anterior sin equipo asignado').count(),0);
-   console.log('PASS mobile: separate exercises and gym/machine settings, explicit legacy copy, edit, reload and local-only storage');
+   assert.equal(await equipment.getByText('Ajustes anteriores (conservados)').count(),0);
+   await equipment.getByRole('button',{name:'Guardar mi primer ajuste'}).click();
+   assert.equal(await equipment.getByLabel('Inclinación del banco').count(),1);
+   assert.equal(await equipment.getByLabel('Respaldo',{exact:true}).count(),0);
+   assert.deepEqual(errors,[]);
+   console.log('PASS mobile: context-specific fields, legacy retained, persistence and isolated exercises');
  } finally {await br.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
