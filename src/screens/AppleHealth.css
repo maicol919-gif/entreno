@@ -1,0 +1,15 @@
+.health-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.health-heading h2,.health-heading p{margin:0}
+.health-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.health-metric.card{margin:0;min-width:0;padding:14px;display:grid;gap:6px;align-content:start}
+.health-metric h3{font-size:.9rem;margin:0;color:var(--muted)}
+.health-metric strong{display:block;font-size:1.35rem;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.health-reading small,.health-workout small{display:block;overflow-wrap:anywhere}
+.health-workout{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.health-workout:last-of-type{border-bottom:0}
+.health-links{display:grid;gap:10px}
+.health-link{display:block;padding:12px;border:1px solid var(--line);border-radius:8px;color:var(--accent);text-decoration:none;font-weight:600}
+.health-screen details summary{cursor:pointer;font-weight:650}
+.health-screen details button{margin-top:8px}
+.health-screen{padding-bottom:24px}
+@media(max-width:350px){.health-grid{grid-template-columns:1fr}}
