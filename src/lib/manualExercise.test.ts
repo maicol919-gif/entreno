@@ -40,3 +40,17 @@ describe('explicit exercise options from reels', () => {
     expect(manualExerciseOptions(updated,[{...crunch,name:crunch.name.toUpperCase()}],'crunch')).toEqual([])
   })
 })
+
+it('seated calf substitution keeps the original slot, other items and series, only before work', async()=>{
+  const {SEATED_CALF_SEED,replaceUnstartedCalf}=await import('./manualExercise')
+  const a={id:'a',day_id:'1',exercise_id:'smith-calf',position:1,sets:3,rep_min:8,rep_max:12,rir_target:2,start_week:1,note:null,block:null}
+  const b={...a,id:'b',exercise_id:'extension'}
+  const base={...plan,items:[a,b]}
+  const newEx={...SEATED_CALF_SEED,id:'seated-calf'}
+  const amended=replaceUnstartedCalf(base,'a',newEx,0)!
+  expect(amended.items[0]).toMatchObject({id:'a',sets:3,exercise_id:'seated-calf'})
+  expect(amended.items[1]).toEqual(b)
+  expect(base.items[0]).toEqual(a)
+  expect(replaceUnstartedCalf(base,'a',newEx,1)).toBeNull()
+  expect(newEx.load_type).toBe('per_side')
+})

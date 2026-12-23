@@ -37,7 +37,7 @@ import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
 import { totalLoad } from '../lib/progression'
 import { additionalExerciseOptions, addSessionExercise } from '../lib/addSessionExercise'
-import { isManualExercise, manualExerciseOptions } from '../lib/manualExercise'
+import { isManualExercise, manualExerciseOptions, SEATED_CALF, SEATED_CALF_SEED, replaceUnstartedCalf } from '../lib/manualExercise'
 import { cappedCycleMovements, inRotationPool, replaceCappedStrength } from '../lib/cycleRotation'
 import { blockIndex, blockRows, keepPrincipalRows, legBlockPrescription, legPrescription, legRoutine, loadUnit, nextVariant, previousLegStage, principalRows, type BlockSession, type Recovery } from '../lib/trainingBlock'
 import { sessionCoverage } from '../lib/sessionCompletion'
@@ -835,6 +835,34 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     } finally { adding.current=false;setAddBusy(false) }
   }
 
+  async function swapSeatedCalf(item:RoutineItem) {
+    if(!session || session.status!=='in_progress' || !snapshot || adding.current || exById.get(item.exercise_id)?.muscle_primary!=='Gemelos')return
+    adding.current=true;setAddBusy(true);setAddError('')
+    try {
+      const current=await supabase.from('sessions').select('workout_plan').eq('id',session.id).eq('status','in_progress').maybeSingle()
+      const plan=current.data?.workout_plan as SavedWorkout|undefined
+      if(current.error || !plan || plan.version!==1 || !plan.items.some(i=>i.id===item.id&&i.exercise_id===item.exercise_id))throw Error('Sesión modificada')
+      const count=await supabase.from('sets').select('id',{head:true,count:'exact'}).eq('session_id',session.id).eq('exercise_id',item.exercise_id).eq('done',true)
+      if(count.error || count.count!==0)throw Error('Hay series registradas')
+      let alternative=exercises.find(e=>e.name===SEATED_CALF)
+      if(!alternative){
+        const created=await supabase.from('exercises').upsert(SEATED_CALF_SEED,{onConflict:'user_id,name',ignoreDuplicates:true}).select('*').maybeSingle()
+        if(created.error)throw created.error
+        alternative=created.data as Exercise|undefined
+        if(!alternative){const picked=await supabase.from('exercises').select('*').eq('name',SEATED_CALF).maybeSingle();if(picked.error)throw picked.error;alternative=picked.data as Exercise|undefined}
+      }
+      if(!alternative)throw Error('Sin variante')
+      const amended=replaceUnstartedCalf(plan,item.id,alternative,0)
+      if(!amended)throw Error('No disponible')
+      const result=await supabase.from('sessions').update({workout_plan:amended}).eq('id',session.id).eq('status','in_progress').eq('workout_plan',JSON.stringify(plan)).select('id')
+      if(result.error||result.data?.length!==1)throw Error('Cambio simultáneo')
+      if(!exById.has(alternative.id))await reload()
+      setSession(previous=>previous?.id===session.id?{...previous,workout_plan:amended}:previous)
+      await refresh()
+    } catch {setAddError('No se pudo sustituir. Verifica que no haya series guardadas y vuelve a intentar.')}
+    finally{adding.current=false;setAddBusy(false)}
+  }
+
   async function replaceExercise(item: RoutineItem, replacementId: string | null, performed: number): Promise<boolean>{
     if(!session || session.status!=='in_progress')return false
     const data = await supabase.from('sets').select('id',{head:true,count:'exact'}).eq('session_id',session.id).eq('exercise_id',item.exercise_id).eq('done',true).eq('is_warmup',false)
@@ -1290,7 +1318,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
                   </small>
                 </span>
                 <span className="count">{done}/{rx.sets}</span>
-              </button>}</Fragment>
+              </button>}{snapshot && ex.muscle_primary==='Gemelos' && ex.name!==SEATED_CALF && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item)}>Cambiar a gemelo sentado en máquina de discos</button>{addError&&<p role="alert">{addError}</p>}</>}</Fragment>
             )
           })}
           {snapshot && !confirmFinish && wristToAdd.length > 0 && <section className="card">

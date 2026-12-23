@@ -1,5 +1,5 @@
 import { SIDE_PLANK } from '../lib/addSessionExercise'
-import { BENCH_KNEE_ELBOW, DECLINE_CRUNCH, ONE_ARM_PREACHER } from '../lib/manualExercise'
+import { BENCH_KNEE_ELBOW, DECLINE_CRUNCH, ONE_ARM_PREACHER, SEATED_CALF } from '../lib/manualExercise'
 import { BAR_FOREARM } from '../lib/barForearm'
 import { apexForearm } from '../lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from '../lib/exerciseNames'
@@ -349,6 +349,12 @@ export const GUIDES: Record<string, Guide> = {
     setup: 'Máquina de aductores: ajusta el rango para que empieces cómodo (no muy abierto).',
     steps: ['Cierra las piernas controlado.', 'Pausa 1 s.', 'Abre en 2–3 s sin soltar la tensión.'],
     errors: ['Abrir demasiado el rango inicial', 'Rebotar'],
+  },
+  [SEATED_CALF]: {
+    setup: 'Siéntate, rodillas flexionadas cerca de 90°, almohadillas sobre los muslos y antepiés apoyados con talones libres. Ajusta el tope para liberar el seguro sin esfuerzo brusco.',
+    steps: ['Eleva los talones con control sin cambiar el ángulo de rodilla.', 'Pausa brevemente arriba y baja despacio hasta un estiramiento cómodo.', 'Registra solo los discos añadidos por lado; no la resistencia inicial indicada en la máquina.'],
+    errors: ['Rebotar','Mover las rodillas o levantar la cadera','Forzar un rango doloroso'],
+    query:'seated plate loaded calf raise technique',
   },
   'Elevación gemelo máquina': {
     setup: 'Punta de los pies en el borde de la plataforma, talones libres.',

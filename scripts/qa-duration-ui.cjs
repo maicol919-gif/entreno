@@ -64,7 +64,7 @@ async function main(){
   if(k==='workout_plan->>guidedCore')return v==='is.null'?!row.workout_plan?.guidedCore:!!row.workout_plan?.guidedCore;
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
-  if(op==='eq') return String(row[k])===val;
+  if(op==='eq') return (k==='workout_plan' ? JSON.stringify(row[k]) : String(row[k]))===val;
   if(op==='neq') return String(row[k])!==val;
   if(op==='lt') return row[k]<val;
   if(op==='not'&&val==='is.null')return row[k]!=null;
@@ -114,6 +114,17 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(process.env.QA_SEATED_CALF==='1'){
+     await button('Preparar entrenamiento').click();await button('120 min').click();await button('Empezar sesión').click();
+     await p.getByRole('button',{name:'Cambiar a gemelo sentado en máquina de discos'}).waitFor();
+     const old=JSON.parse(JSON.stringify(db.sessions[0].workout_plan));
+     await p.getByRole('button',{name:'Cambiar a gemelo sentado en máquina de discos'}).click();
+     await p.getByRole('button',{name:/Gemelo sentado en máquina de discos/}).waitFor();
+     const current=db.sessions[0].workout_plan, newEx=db.exercises.find(e=>e.name==='Gemelo sentado en máquina de discos (Calf Raise)');
+     assert.equal(newEx.load_type,'per_side');assert.equal(current.items.find(i=>i.exercise_id===newEx.id).sets,3);
+     assert.deepEqual(current.items.filter(i=>i.exercise_id!==newEx.id),old.items.filter(i=>i.exercise_id!=='calf'));
+     assert.equal(db.sets.length,0); assert.deepEqual(errors,[]); console.log('PASS seated calf: replace only 0/3, preserve remaining rows/sets, no invented series');return;
+   }
    if(qaLegRegression){
      await button('Preparar entrenamiento').waitFor();
      if(!qaLegacyBug){await button('Elegir otra rutina').click();await p.getByRole('button',{name:qaLegB?'Pierna B':'Pierna A',exact:false}).first().click();}
