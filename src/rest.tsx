@@ -172,3 +172,17 @@ export function RestBar() {
     </div>
   ), document.body)
 }
+
+/** Manual countdown uses the same durable clock and never creates working sets. */
+export function ManualRestControl({seconds}:{seconds:number}) {
+  const {remaining,finished,kind,start}=useRest()
+  const active=remaining>0
+  const protectedRest=(active || finished) && kind!=='set'
+  const duration=Number.isFinite(seconds)&&seconds>0 ? Math.round(seconds) : 120
+  const label=duration%60===0 ? `${duration/60} min` : `${duration} s`
+  return <section className="card manual-rest-control" aria-label="Descanso manual">
+    <h3>Descanso</h3>
+    <p className="muted">{protectedRest ? 'El reloj del cambio de lado o método sigue activo.' : active ? 'El reloj sigue contando al cambiar de ejercicio.' : 'Inicia el reloj sin registrar ninguna serie.'}</p>
+    <button type="button" className="ghost" disabled={protectedRest} onClick={()=>start(duration)}>{active?'Reiniciar descanso':'Iniciar descanso'} · {label}</button>
+  </section>
+}

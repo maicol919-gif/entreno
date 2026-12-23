@@ -114,6 +114,24 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(process.env.QA_WORKOUT_NAV==='1'){
+     await button('Preparar entrenamiento').click();await button('120 min').click();await button('Empezar sesión').click();
+     await p.getByRole('button',{name:/Iniciar descanso/}).click();await p.getByRole('timer').waitFor();
+     assert.equal(db.sets.length,0);await p.clock.fastForward(10000);
+     await p.locator('#training-plan').getByRole('button',{name:/^Press de pecho máquina horizontal/}).click();
+     const jump=p.getByLabel('Ir a cualquier ejercicio');await jump.waitFor();
+     assert.match(await p.getByRole('timer').innerText(),/1:[45][0-9]/);
+     const id1=await jump.inputValue();const options=await jump.locator('option').allTextContents();assert(options.length>=2);
+     const id2=await jump.locator('option').nth(1).getAttribute('value');
+     await jump.selectOption(id2);await p.getByLabel('Ir a cualquier ejercicio').waitFor();assert.equal(await p.getByLabel('Ir a cualquier ejercicio').inputValue(),id2);assert.match(await p.getByRole('timer').innerText(),/1:[45][0-9]/);
+     await p.getByLabel('Ir a cualquier ejercicio').selectOption(id1);await p.getByLabel('Carga de la serie 1',{exact:true}).fill('30');await p.getByLabel('Repeticiones de la serie 1',{exact:true}).fill('11');await p.locator('.set select').first().selectOption('2');await p.getByRole('button',{name:'Serie hecha'}).first().click();await p.waitForTimeout(300);
+     assert(db.sets.some(s=>s.exercise_id==='push'&&s.done&&s.load_kg===30&&s.reps===11&&s.rir===2));
+     const recorded=db.sets.filter(s=>s.exercise_id==='push').length;
+     await p.getByLabel('Ir a cualquier ejercicio').selectOption(id2);await p.getByRole('navigation').getByRole('button',{name:'Hoy',exact:true}).click();await p.locator('#training-plan').waitFor();assert(await p.getByRole('timer').isVisible());
+     await p.locator('#training-plan').getByRole('button',{name:/^Press de pecho máquina horizontal/}).click();await p.getByLabel('Carga de la serie 1',{exact:true}).waitFor();
+     assert.equal(await p.getByLabel('Carga de la serie 1',{exact:true}).inputValue(),'30');assert.equal(await p.getByLabel('Repeticiones de la serie 1',{exact:true}).inputValue(),'11');assert.equal(db.sets.filter(s=>s.exercise_id==='push').length,recorded);
+     assert.equal(db.sets.filter(s=>s.done).length,1);assert.deepEqual(errors,[]);console.log('PASS manual rest, direct exercise navigation, Hoy immediate return, retained record, no duplicate sets');return;
+   }
    if(process.env.QA_LINEAR_PRESS==='1'){
      await button('Preparar entrenamiento').click();await button('120 min').click();await button('Empezar sesión').click();
      const old=JSON.parse(JSON.stringify(db.sessions[0].workout_plan));

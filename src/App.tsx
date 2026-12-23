@@ -46,6 +46,8 @@ export default function App() {
   const [recovering, setRecovering] = useState(false)
   const [notificationTarget, setNotificationTarget] = useState<HTMLDivElement | null>(null)
   const [tab, setTab] = useState<Tab>('today')
+  const [todayRequest,setTodayRequest]=useState(0)
+  function selectTab(next:Tab){if(next==='today')setTodayRequest(value=>value+1);setTab(next)}
   const [evolutionView, setEvolutionView] = useState<EvolutionView>('progress')
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export default function App() {
       <RestBar />
       <main>
         <header className="app-header">
-          <a className="brand" href="#inicio" onClick={(event) => { event.preventDefault(); setTab('today') }} aria-label="Entreno, ir a Hoy">
+          <a className="brand" href="#inicio" onClick={(event) => { event.preventDefault(); selectTab('today') }} aria-label="Entreno, ir a Hoy">
             <span className="brand-glyph" aria-hidden="true">E</span>
             <span>ENTRENO<span className="brand-period">.</span><small>FUERZA · PROGRESO</small></span>
           </a>
@@ -90,7 +92,7 @@ export default function App() {
         <UpdateBanner key={auth.user.id} account={auth.user.id} />
         {midnight && <MidnightStatus closed={midnight.closed} retry={midnight.retry} />}
         {showRadarReminder && <div className="screen"><button className="ghost" type="button" onClick={() => {setEvolutionView('radar'); setTab('evolution')}}>Revisar marcas del radar</button></div>}
-        {tab === 'today' && (midnight ? <Today key={midnight.date} notificationTarget={notificationTarget} /> : <p role="status">Comprobando la sesión activa…</p>)}
+        {tab === 'today' && (midnight ? <Today key={midnight.date} notificationTarget={notificationTarget} returnRequest={todayRequest} /> : <p role="status">Comprobando la sesión activa…</p>)}
         {tab === 'evolution' && <>
           <div className="subtabs" aria-label="Vistas de evolución">
             <button className={evolutionView === 'progress' ? 'active' : ''} onClick={() => setEvolutionView('progress')}>Progreso</button>
@@ -103,7 +105,7 @@ export default function App() {
       </main>
       <nav className="tabs">
         {TABS.map(([k, label, icon]) => (
-          <button key={k} className={tab === k ? 'active' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
+          <button key={k} className={tab === k ? 'active' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => selectTab(k)}>
             <TabIcon name={icon} />
             <span>{label}</span>
           </button>

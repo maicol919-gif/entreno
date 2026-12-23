@@ -115,6 +115,7 @@ interface Props {
   onBack: () => void
   onDefer?: () => void
   plannedExerciseIds?: string[]
+  exerciseNavigation?: {current:string; options:{id:string;name:string;done:number;sets:number}[]; onSelect:(id:string)=>void}
   postponed?: {name:string; onResume:()=>void}
   remainingMinutes?: number | null
   durationIsTarget?: boolean
@@ -141,7 +142,7 @@ function ExerciseNoteField({value,onChange,onBlur,disabled}:{
   </>
 }
 
-export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, allowRemoveFromSession=false, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started, practice = false, practiceRows, superset, onWorkingCount }: Props) {
+export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, allowRemoveFromSession=false, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started, practice = false, practiceRows, superset, onWorkingCount, exerciseNavigation }: Props) {
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [mode, setMode] = useState<'normal'|'3/7'>('normal')
   const [activating,setActivating] = useState(false)
@@ -572,6 +573,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   return (
     <div className="screen">
       <button className="link back" disabled={feedbackSaving} onClick={onBack}>← Sesión</button>
+      {exerciseNavigation && <label className="exercise-navigation">Ir a cualquier ejercicio<select aria-label="Ir a cualquier ejercicio" value={exerciseNavigation.current} disabled={feedbackSaving || changing || activating} onChange={event=>exerciseNavigation.onSelect(event.target.value)}>{exerciseNavigation.options.map((option,i)=><option value={option.id} key={option.id}>{i+1}. {option.name} · {option.done}/{option.sets}{option.done>=option.sets?' ✓':''}</option>)}</select></label>}
       {remainingMinutes != null && <span className="workout-time-left">{durationIsTarget ? (remainingMinutes > 0 ? `${remainingMinutes} min hasta el objetivo` : 'Tiempo objetivo alcanzado') : `${remainingMinutes} min restantes`}</span>}
       <div className="exercise-title-actions"><h2>{exercise.name}</h2>
         <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>

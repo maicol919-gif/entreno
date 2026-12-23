@@ -33,7 +33,7 @@ import { suggestDuration, WORKOUT_DURATION_OPTIONS, type RecentDuration } from '
 import { buildGeneralWarmup } from '../lib/generalWarmup'
 import WarmupCard from './WarmupCard'
 import { strengthApproach } from '../lib/strengthApproach'
-import { RestBar, RestProvider, useRest } from '../rest'
+import { RestBar, RestProvider, useRest, ManualRestControl } from '../rest'
 import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
 import { totalLoad } from '../lib/progression'
@@ -216,7 +216,7 @@ function readAck(): string | null {
   }
 }
 
-export default function Today({ notificationTarget }: { notificationTarget: HTMLDivElement | null }) {
+export default function Today({ notificationTarget, returnRequest=0 }: { notificationTarget: HTMLDivElement | null; returnRequest?:number }) {
   const { days, items, exercises, settings, reload } = useData()
   // Los días archivados siguen disponibles para interpretar sesiones antiguas;
   // solo los activos aparecen como opciones para entrenamientos nuevos.
@@ -278,6 +278,13 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [rawSession, setSession] = useState<Session | null>(null)
   const [doneCount, setDoneCount] = useState<Record<string, number>>({})
   const [openItem, setOpenItem] = useState<RoutineItem | null>(null)
+  const latestTodayRequest=useRef(returnRequest)
+  useEffect(()=>{
+    if(returnRequest===latestTodayRequest.current)return
+    latestTodayRequest.current=returnRequest
+    if(openItem){setOpenItem(null);window.requestAnimationFrame(()=>document.getElementById('training-plan')?.scrollIntoView({block:'start'}))}
+    else if(!openCardio && !coreRun && !openFree && !practicePlan)window.scrollTo({top:0})
+  },[returnRequest,openItem])
   const [pendingSoreness, setPendingSoreness] = useState<Session | null>(null)
   const [lastSoreness, setLastSoreness] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
@@ -1096,11 +1103,12 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         onCurl37Started={snapshot ? () => setSession({...session,workout_plan:withCurl37(snapshot,ex.id)}) : undefined}
         restSeconds={Math.max(restSeconds, ex.rest_seconds ?? 0)}
         superset={control && {...control, blocked:!!blockedPair, error:supersetError}}
-        onWorkingCount={control ? count => setDoneCount(previous => ({...previous,[ex.id]:count})) : undefined}
+        onWorkingCount={count => setDoneCount(previous => ({...previous,[ex.id]:count}))}
         remainingMinutes={remaining}
         durationIsTarget={snapshot?.targetMinutes != null}
         onDefer={canMove && !control ? () => { if (!nextItem) return; updateDeferred(session.id, [...new Set([...deferred,openItem.id])]); openWorkoutItem(nextItem) } : undefined}
         plannedExerciseIds={activeItems.map(i=>i.exercise_id)}
+        exerciseNavigation={{current:openItem.id,options:activeItems.flatMap(i=>{const target=exById.get(i.exercise_id);return target?[{id:i.id,name:target.name,done:doneCount[target.id]??0,sets:rxFor(i,target).sets}]:[]}),onSelect:id=>{const target=activeItems.find(i=>i.id===id);if(!target)return;if(exById.get(target.exercise_id)?.muscle_primary==='Abdomen' && sessionId)setCoreSelection({sessionId,mode:'manual'});setOpenItem(target);window.scrollTo({top:0})}}}
         postponed={waiting ? { name:exById.get(waiting.exercise_id)?.name ?? '', onResume:()=>openWorkoutItem(waiting) } : undefined}
         warmup={!snapshot?.preparation && openItem.id===activeItems[0]?.id ? 1 : 0}
         approach={snapshot?.preparation?.approach?.itemId === openItem.id ? snapshot.preparation.approach.plan : undefined}
@@ -1287,6 +1295,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
       {day && session?.status === 'in_progress' && (
         <section id="training-plan" className="hoy-active-session" aria-label="Ejercicios en curso">
+          <ManualRestControl seconds={restSeconds} />
           {snapshot?.preparation && <WarmupCard plan={snapshot.preparation.general} />}
           {snapshot?.guidedCore&&<p className="card" role="status">✓ Core guiado · {cardioDurationLabel(snapshot.guidedCore.seconds)}</p>}
           {activeItems.map((item) => {
