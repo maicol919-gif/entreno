@@ -1,5 +1,6 @@
 import type { Exercise, RoutineItem, SavedWorkout } from '../types'
 import { availableForWorkout } from './sessionDesign'
+import type { Prescription } from './plan'
 
 export const legRoutine = (day: number) => day === 1 || day === 4
 export type Recovery = 'good' | 'not-good' | 'unknown'
@@ -62,3 +63,12 @@ export function keepPrincipalRows(rows: RoutineItem[], anchors: readonly Routine
   })
 }
 export const loadUnit: Record<Exercise['load_type'],string> = {total:'kg',per_side:'kg por lado',per_hand:'kg por mano',plates_per_side_plus_bar:'kg de discos por lado',assistance:'kg de ayuda',bodyweight:'peso corporal'}
+
+/** New leg blocks are independent of the legacy 7-cycle deload. A reduced day must
+ * be driven by explicit current recovery or recent severe soreness, never a counter. */
+export function legBlockPrescription(item: RoutineItem, recovery: Recovery, recentSoreness: number | null): Prescription {
+  const reduced = recovery === 'not-good' || (recovery !== 'good' && recentSoreness != null && recentSoreness >= 7)
+  return {sets:reduced ? Math.max(1,Math.floor(item.sets*.8)) : item.sets,
+    rirTarget:Math.max(reduced ? 3 : 2,item.rir_target), repMin:item.rep_min,repMax:item.rep_max,
+    label:reduced ? 'Descarga por recuperación' : null}
+}

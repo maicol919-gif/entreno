@@ -39,7 +39,7 @@ import { totalLoad } from '../lib/progression'
 import { additionalExerciseOptions, addSessionExercise } from '../lib/addSessionExercise'
 import { isManualExercise, manualExerciseOptions } from '../lib/manualExercise'
 import { cappedCycleMovements, inRotationPool, replaceCappedStrength } from '../lib/cycleRotation'
-import { blockIndex, blockRows, keepPrincipalRows, legPrescription, legRoutine, loadUnit, nextVariant, previousLegStage, principalRows, type BlockSession, type Recovery } from '../lib/trainingBlock'
+import { blockIndex, blockRows, keepPrincipalRows, legBlockPrescription, legPrescription, legRoutine, loadUnit, nextVariant, previousLegStage, principalRows, type BlockSession, type Recovery } from '../lib/trainingBlock'
 import { sessionCoverage } from '../lib/sessionCompletion'
 
 interface CycleSummary {
@@ -468,7 +468,9 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const blockEpoch = closedPlans.find(p=>p.workout_plan?.trainingBlock?.epochCycle!=null)?.workout_plan?.trainingBlock?.epochCycle ?? completed
   const block = blockIndex(Math.max(0,completed-blockEpoch))
   const leg = legRoutine(day?.weekday ?? 0)
-  const recovery = recoveryAnswer?.dayId===dayId && recoveryAnswer.previousId===previous?.id ? recoveryAnswer.value : 'unknown'
+  const recoveryKey = previous?.id ?? 'first'
+  const recovery = recoveryAnswer?.dayId===dayId && recoveryAnswer.previousId===recoveryKey ? recoveryAnswer.value : 'unknown'
+  const legReduced = leg && (recovery==='not-good' || (recovery!=='good' && legCtx.soreness!=null && legCtx.soreness>=7))
   const legStage = previousLegStage(previous,recovery,block)
   const visibleWeek = snapshot?.week ?? week
   const eligible = items.filter(i => i.day_id === dayId && i.start_week <= visibleWeek)
@@ -868,9 +870,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const remaining = remainingMs == null ? targetLeft : Math.ceil(remainingMs / 60000)
 
   function baseRx(item: RoutineItem, ex: Exercise): Prescription {
+    if(leg && ex.muscle_primary !== 'Abdomen') return legBlockPrescription(item,recovery,legCtx.soreness)
     const p = prescribe(item, ex.muscle_primary, week)
-    if(leg && !p.label?.includes('Descarga') && ex.muscle_primary !== 'Abdomen') { p.sets=item.sets;p.rirTarget=Math.max(2,item.rir_target);p.label=null }
-    if(leg && recovery==='not-good' && ex.muscle_primary !== 'Abdomen') { p.sets=Math.max(1,Math.floor(p.sets*.8)); p.rirTarget=Math.max(3,p.rirTarget) }
     if (['Cuádriceps', 'Isquiotibiales', 'Glúteos'].includes(ex.muscle_primary)) p.sets = adjustForSoreness(p.sets, lastSoreness)
     return p
   }
@@ -903,7 +904,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   }
   function calculateTime(target: number | null, prep: SavedWorkout['preparation'], pair?: SavedWorkout['superset'], minimumSets?: Readonly<Record<string, number>>) {
     return wholeWorkout(timeItems,target,plannedCardio,restSeconds,prep && {
-      warmup:prep.general.minutes, superset:pair ?? undefined, minimumSets:{...focusMinimum,...minimumSets},
+      warmup:prep.general.minutes, superset:pair ?? undefined, minimumSets:{...focusMinimum,...minimumSets,...(leg && !session ? Object.fromEntries(timeItems.filter(i=>i.group==='strength').map(i=>[i.id,i.sets])) : {})},
       approach:prep.approach ? {itemId:prep.approach.itemId,seconds:prep.approach.plan.estimatedSeconds} : undefined,
     })
   }
@@ -1123,6 +1124,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
           <h1>{liveFree ? STYLE[liveFree].name : day?.name ?? 'Día de recuperación'}</h1>
           {day && dayId!==SMITH_DAY.id && !session && !liveFree && <>
             <p className="hoy-metrics"><strong>{totalSets} series de fuerza{coreSets>0 ? ` + ${coreSets} opcionales de abdomen` : ''}</strong><strong>≈ {timePlan.totalMin} min en total</strong></p>
+            {legReduced && <p className="muted">Descarga por recuperación: volumen reducido por fatiga o molestia actual.</p>}
             <p className="hoy-cardio-note">Variante {variant} (accesorios){cardio ? ` · Cardio${cardio.optional ? ' opcional' : ''}` : ''}</p>
           </>}
           {!day && !liveFree && <p>Descansa o elige una rutina si te apetece entrenar.</p>}
@@ -1169,7 +1171,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
           <button className="link" disabled={startingSession} onClick={()=>setTodayPanel('routine')}>Volver a rutinas</button>
         </> : <>
 
-          {leg && previous?.workout_plan?.trainingBlock?.legStage!=null && <fieldset><legend>¿Te recuperaste bien de tu última {day?.name}?</legend>{([['good','Sí, recuperado y sin molestias'],['not-good','No, hay molestias o fatiga'],['unknown','No estoy seguro / mantener']] as const).map(([v,label])=><button type="button" className={'levelchip '+(recovery===v?'on':'')} aria-pressed={recovery===v} key={v} onClick={()=>dayId && previous?.id && setRecoveryAnswer({dayId,previousId:previous.id,value:v})}>{label}</button>)}</fieldset>}
+          {leg && <fieldset><legend>{previous ? `¿Te recuperaste bien de tu última ${day?.name}?` : '¿Cómo están tus piernas hoy?'}</legend>{([['good','Sí, recuperado y sin molestias'],['not-good','No, hay molestias o fatiga'],['unknown','No estoy seguro / mantener']] as const).map(([v,label])=><button type="button" className={'levelchip '+(recovery===v?'on':'')} aria-pressed={recovery===v} key={v} onClick={()=>dayId && setRecoveryAnswer({dayId,previousId:recoveryKey,value:v})}>{label}</button>)}</fieldset>}
+          {leg && <p className={legReduced?'warn':'muted'}><strong>{totalSets} series de fuerza.</strong> {legReduced ? 'Descarga por recuperación: se reduce el volumen por molestias o fatiga. Si hay dolor agudo, no fuerces.' : 'La duración no recorta el bloque de pierna; si falta tiempo, prioriza la fuerza y reduce lo opcional.'}</p>}
           <label><input type="checkbox" checked={includeCore} onChange={e=>setIncludeCore(e.target.checked)} /> Añadir abdomen opcional al final</label>
           <p className="muted">Duración objetivo de la sesión</p>
           <div className="timechips" aria-label="Duración objetivo">
@@ -1184,7 +1187,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
             <dl className="whole-time"><dt>Calentamiento</dt><dd>{timePlan.warmup} min</dd><dt>Fuerza · con descansos</dt><dd>{timePlan.strength} min</dd>{timePlan.core > 0 && <><dt>Core</dt><dd>{timePlan.core} min</dd></>}{cardio && <><dt>Cardio · al final</dt><dd>{timePlan.cardio} min</dd><dt>Cambio a cardio</dt><dd>{timePlan.transition} min</dd></>}<dt><strong>Total estimado</strong></dt><dd><strong>{timePlan.totalMin} min</strong></dd></dl>
             {preparation?.approach && <p className="muted">La aproximación y sus pausas están incluidas en Fuerza.</p>}
             {timeMargin > 4 && <p className="muted">El plan queda {timeMargin} min por debajo del objetivo con los ejercicios y el cardio disponibles.</p>}
-            {timePlan.overBudget && timeMargin < -4 && <p className="muted">El plan mínimo supera el objetivo en {-timeMargin} min.</p>}
+            {timePlan.overBudget && timeMargin < -4 && <p className="muted">El plan mínimo supera el objetivo en {-timeMargin} min. {leg ? 'No se han quitado series de pierna ni acortado descansos.' : ''}</p>}
             {!readyStrength && <p className="muted">{cycleCapped.size ? 'No hay una combinación de fuerza disponible sin repetir movimientos más de tres veces en este ciclo.' : 'No hay ejercicios de fuerza disponibles para esta rutina.'}</p>}
             {!!slots?.fallback.length && <p className="muted">Sin variantes de fuerza disponibles: se conserva la rutina base.</p>}
             {!slots?.fallback.length && rotated.unavailable.length > 0 && <p className="muted">Sin variante disponible: {rotated.unavailable.join(', ')}.</p>}

@@ -10,6 +10,11 @@ const qaGym=process.env.QA_GYM==='1';
 const qaCycle=process.env.QA_CYCLE==='1';
 const qaSmith=process.env.QA_SMITH==='1';
 const qaBlock=process.env.QA_BLOCK==='1';
+const qaLegRegression=process.env.QA_LEG_REGRESSION==='1';
+const qaLegB=process.env.QA_LEG_B==='1';
+const qaLegacyBug=process.env.QA_LEG_REPRODUCE==='1';
+const qaLegSuggested=process.env.QA_LEG_SUGGESTED==='1';
+const qaLegReduced=process.env.QA_LEG_REDUCED==='1';
 const qaCore=process.env.QA_CORE==='1';
 const day=focus==='B'?'2026-12-12':'2026-12-05';
 const dayId='d1', baseDate=day+'T13:00:00Z';
@@ -32,14 +37,14 @@ const exercises=[
  ['extend','Extensión de muñeca polea baja','Antebrazo'],
 ]:[]),
 ].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
-if(qaBlock) for(const [id,name,muscle_primary] of [['legp','Prensa de piernas','Cuádriceps'],['legs','Sentadilla Smith','Cuádriceps'],['lege','Extensión de cuádriceps','Cuádriceps'],['calf','Elevación gemelo máquina','Gemelos']]) exercises.push({id,name,muscle_primary,muscles_secondary:[],equipment:'máquina',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:120,fixed_note:null,available:true});
-const days=[{id:dayId,weekday:qaBlock?1:focus?2:3,name:qaBlock?'Pierna A':focus?'Espalda y bíceps':'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
-const items=(qaBlock?exercises.filter(e=>['legp','legs','lege','calf'].includes(e.id)):focus?exercises.filter(e=>['row','lat','curl'].includes(e.id)):exercises.slice(0,6)).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
+if(qaBlock) for(const [id,name,muscle_primary] of (qaLegB?[['curlleg','Curl femoral sentado','Isquiotibiales'],['hip','Hip thrust','Glúteos'],['adduct','Encogimiento aductor','Aductores'],['calf','Elevación gemelo máquina','Gemelos'],['abduct','Abductor máquina','Abductores']]:[['legp','Prensa de piernas','Cuádriceps'],['legs','Sentadilla Smith','Cuádriceps'],['lege','Extensión de cuádriceps','Cuádriceps'],['calf','Elevación gemelo máquina','Gemelos']])) exercises.push({id,name,muscle_primary,muscles_secondary:[],equipment:'máquina',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:120,fixed_note:null,available:true});
+const days=[{id:dayId,weekday:qaBlock?(qaLegB?4:1):focus?2:3,name:qaBlock?(qaLegB?'Pierna B':'Pierna A'):focus?'Espalda y bíceps':'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
+const items=(qaBlock?exercises.filter(e=>(qaLegB?['curlleg','hip','adduct','calf','abduct']:['legp','legs','lege','calf']).includes(e.id)):focus?exercises.filter(e=>['row','lat','curl'].includes(e.id)):exercises.slice(0,6)).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
 const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
 const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:authUser.id,exp:2070000000})).toString('base64url')+'.dummy';
 async function main(){
  const br=await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {headless:true,executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
- const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[],gym_photos:qaGym?[{id:'photo-1',path:'test/photo.jpg',note:'Referencia de prueba',created_at:baseDate}]:[]};
+ const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:qaLegRegression?6:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[],gym_photos:qaGym?[{id:'photo-1',path:'test/photo.jpg',note:'Referencia de prueba',created_at:baseDate}]:[]};
  if(qaGym)db.exercises.find(e=>e.id==='rear').available=false;
  const blockStage=qaBlock && process.env.QA_BLOCK_STAGE==='1';
  const priorItems=items.map(x=>({...x,sets:3}));
@@ -109,6 +114,24 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(qaLegRegression){
+     await button('Preparar entrenamiento').waitFor();
+     if(!qaLegacyBug){await button('Elegir otra rutina').click();await p.getByRole('button',{name:qaLegB?'Pierna B':'Pierna A',exact:false}).first().click();}
+     const expected=qaLegacyBug?(qaLegB?7:8):qaLegReduced?(qaLegB?7:8):12;
+     const calf=qaLegacyBug||qaLegReduced?(qaLegB?1:2):(qaLegB?2:3);
+     assert.match(await p.locator('.hoy-metrics').innerText(),new RegExp(`^${qaLegReduced?12:expected} series de fuerza`));
+     await button('Preparar entrenamiento').click();
+     if(qaLegReduced){await button('No, hay molestias o fatiga').click();await p.getByText(/Descarga por recuperación: se reduce el volumen/).waitFor();}
+     if(!qaLegacyBug && !qaLegSuggested){await button('45 min').click();assert.match(await p.getByText('Fuerza · con descansos',{exact:true}).locator('..').innerText(),/Fuerza/);}
+     await button('Empezar sesión').click();
+     const snapshot=db.sessions[0].workout_plan;
+     assert.equal(snapshot.items.reduce((s,x)=>s+x.sets,0),expected);
+     assert.equal(snapshot.items.find(x=>x.exercise_id==='calf').sets,calf);
+     await p.locator('#training-plan').getByRole('button',{name:/^Elevación gemelo máquina/}).waitFor();
+     assert.match(await p.locator('#training-plan').getByRole('button',{name:/^Elevación gemelo máquina/}).innerText(),new RegExp(`${calf} ×`));
+     assert.deepEqual(errors,[]);
+     console.log(`${qaLegacyBug?'REPRODUCED 4.0.39':'PASS 4.0.40'} Pierna ${qaLegB?'B':'A'}: ${expected} fuerza, ${calf} gemelos, ciclo 7, ${qaLegacyBug||qaLegSuggested?'sugerido':'45 min'}${qaLegReduced?' · mala recuperación explícita':''}`);return;
+   }
    if(qaBlock){
      await button('Preparar entrenamiento').click();
      await button('120 min').click();
