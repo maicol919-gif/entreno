@@ -5,7 +5,7 @@ import { applySwapPreferences, swapPreferences } from '../lib/swapMemory'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
-import { adjustForSoreness, cardioFor, prescribe, toISODate, weekdayOf, type Prescription, type CardioPlan } from '../lib/plan'
+import { adjustForSoreness, cardioFor, prescribe, toISODate, type Prescription, type CardioPlan } from '../lib/plan'
 import { blockFor, itemsForBlock } from '../lib/rotation'
 import { fullVariant } from '../lib/fullRotation'
 import { calendarVariant, canDefer, nextPlanned, orderWorkout, wholeWorkout, workoutCutoff } from '../lib/workoutFlow'
@@ -39,6 +39,7 @@ import { totalLoad } from '../lib/progression'
 import { additionalExerciseOptions, addSessionExercise } from '../lib/addSessionExercise'
 import { isManualExercise, manualExerciseOptions } from '../lib/manualExercise'
 import { cappedCycleMovements, inRotationPool, replaceCappedStrength } from '../lib/cycleRotation'
+import { blockIndex, blockRows, keepPrincipalRows, legPrescription, legRoutine, loadUnit, nextVariant, previousLegStage, principalRows, type BlockSession, type Recovery } from '../lib/trainingBlock'
 import { sessionCoverage } from '../lib/sessionCompletion'
 
 interface CycleSummary {
@@ -254,6 +255,10 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const [closeError, setCloseError] = useState('')
   const [unclosed, setUnclosed] = useState<{ id: string; date: string; dayId: string; count: number }[]>([])
   const [completedByRoutine, setCompletedByRoutine] = useState<Record<string, number>>({})
+  const [closedPlans,setClosedPlans] = useState<BlockSession[]>([])
+  const [recoveryAnswer,setRecoveryAnswer] = useState<{dayId:string; previousId:string; value:Recovery} | null>(null)
+  const [includeCore,setIncludeCore] = useState(false)
+  const [principalPast,setPrincipalPast] = useState<Record<string,import('../types').PastSession | null>>({})
   const [savedSwapPlans,setSavedSwapPlans] = useState<(SavedWorkout | null)[]>([])
   const [recentCore, setRecentCore] = useState<ReadonlySet<string>[]>([])
   const [cycleCapped, setCycleCapped] = useState<ReadonlySet<string>>(new Set())
@@ -355,6 +360,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         (a.started_at??'').localeCompare(b.started_at??'') || a.id.localeCompare(b.id)).map(r=>r.workout_plan as SavedWorkout | null))
     }
     if (!doneError && doneRows) {
+      setClosedPlans(doneRows.filter(r=>r.date<=today && r.day_id && (r.workout_plan as SavedWorkout | null)?.countsForCycle!==false).map(r=>({id:r.id,day_id:r.day_id,workout_plan:r.workout_plan as SavedWorkout | null,sets:r.sets})))
       setLastRoutineDates(latestRoutineDates(doneRows, today))
       setLatestClosedByDay(latestClosedWorkoutByDay(doneRows,today))
       const counts: Record<string,number> = {}
@@ -413,18 +419,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       setSummary(null)
     }
     if (!cur && !touched.current) {
-      // La rutina oficial está asociada al día real; jueves y domingo son descanso.
-      const todayRoutine = routineDays.find((d) => d.calendar_weekday === weekdayOf(now))
-      if (todayRoutine && !(todayRoutine.weekday in base.current.days)) setDayId(todayRoutine.id)
-      else if (todayRoutine) {
-        const next = nextPendingDay(base.lastDay, new Set(Object.keys(base.current.days).map(Number)), routineDays.length || 5)
-        setDayId(routineDays.find((d) => d.weekday === next)?.id ?? todayRoutine.id)
-      }
-      else if (days.every((d) => d.calendar_weekday == null)) {
-        // Compatibilidad hasta que la migración de calendario esté aplicada.
-        const next = nextPendingDay(base.lastDay, new Set(Object.keys(base.current.days).map(Number)), routineDays.length || 5)
-        setDayId(routineDays.find((d) => d.weekday === next)?.id ?? null)
-      } else setDayId(null)
+      const next = nextPendingDay(base.lastDay, new Set(Object.keys(base.current.days).map(Number)), routineDays.length || 5)
+      setDayId(routineDays.find((d) => d.weekday === next)?.id ?? routineDays.find(d=>!(d.weekday in base.current.days))?.id ?? routineDays[0]?.id ?? null)
     }
     if (cur) {
       if (cur.status === 'in_progress' || !touched.current) setDayId((d) => sessionDayKey(cur) ?? d)
@@ -467,24 +463,43 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   }, [refresh, openItem, openCardio, dayId])
 
   const snapshot = session?.workout_plan?.version === 1 ? session.workout_plan : null
-  const variant = snapshot?.variant ?? calendarVariant(session?.date ?? today)
+  const previous = [...closedPlans].reverse().find(p=>p.day_id===dayId)
+  const variant = snapshot?.variant ?? nextVariant(previous?.workout_plan)
+  const blockEpoch = closedPlans.find(p=>p.workout_plan?.trainingBlock?.epochCycle!=null)?.workout_plan?.trainingBlock?.epochCycle ?? completed
+  const block = blockIndex(Math.max(0,completed-blockEpoch))
+  const leg = legRoutine(day?.weekday ?? 0)
+  const recovery = recoveryAnswer?.dayId===dayId && recoveryAnswer.previousId===previous?.id ? recoveryAnswer.value : 'unknown'
+  const legStage = previousLegStage(previous,recovery,block)
   const visibleWeek = snapshot?.week ?? week
   const eligible = items.filter(i => i.day_id === dayId && i.start_week <= visibleWeek)
   const swaps = useMemo(()=>swapPreferences([...savedSwapPlans,snapshot],regularExercises),[savedSwapPlans,snapshot,regularExercises])
   const planCatalog = useMemo(()=>regularExercises.filter(ex=>!swaps.choices.has(ex.id))
     .map(ex=>swaps.preferred.has(ex.id) ? {...ex,preference:Math.max(ex.preference??0,1)} : ex),[regularExercises,swaps])
-  const rotationRows = applySwapPreferences(eligible,swaps,planCatalog)
-  const rotated = fullVariant(rotationRows, planCatalog, variant, swaps.preferred)
+  const sourceRows = blockRows(eligible,exercises,day?.weekday ?? 0)
+  const anchorRows = principalRows(sourceRows,exercises,day?.weekday ?? 0)
+  const anchorIds = new Set(anchorRows.map(r=>r.id))
+  const rotationRows = keepPrincipalRows(applySwapPreferences(sourceRows,swaps,planCatalog), anchorRows,previous?.workout_plan,planCatalog,block)
+  const rotated = fullVariant(rotationRows, planCatalog, variant, swaps.preferred, anchorIds, leg)
   const chosenPlan = applySwapPreferences(rotated.items,swaps,planCatalog)
   const visibleExerciseIds = new Set(eligible.map(i => i.exercise_id))
   const futureIds = new Set(items.filter(i => i.day_id === dayId && i.start_week > visibleWeek && !visibleExerciseIds.has(i.exercise_id)).map(i => i.exercise_id))
   const autoCatalog = planCatalog.filter(ex=>inRotationPool(ex,cycleCapped))
   const wristToAdd = snapshot && session?.status === 'in_progress' && !snapshot.special && !snapshot.freeStyle ? wristSupplement(snapshot.items,exercises,autoCatalog,variant,futureIds) : []
-  const cappedPlan = replaceCappedStrength(chosenPlan,planCatalog,cycleCapped,futureIds)
-  const slots = session ? null : durationSlots(variedCore(cappedPlan, rotationRows, autoCatalog, variant, recentCore, swaps.explicitRank), rotationRows, autoCatalog, day?.weekday ?? 0, variant, futureIds)
+  const cappedPlan = leg ? legPrescription(chosenPlan.filter(r=>autoCatalog.some(ex=>ex.id===r.exercise_id)), sourceRows, exercises, day?.weekday ?? 0, legStage) : replaceCappedStrength(chosenPlan.filter(r=>!anchorIds.has(r.id) || autoCatalog.some(ex=>ex.id===r.exercise_id)),planCatalog,cycleCapped,futureIds)
+  const withCore = variedCore(cappedPlan,rotationRows,autoCatalog,variant,recentCore,swaps.explicitRank)
+  const optionalCore = includeCore ? withCore.filter(r=>exById.get(r.exercise_id)?.muscle_primary==='Abdomen').map(r=>({...r,manuallyAdded:true,optionalCore:true})) : []
+  const strengthPlan = cappedPlan.filter(r=>exById.get(r.exercise_id)?.muscle_primary!=='Abdomen')
+  const slots = session ? null : leg ? {base:[...strengthPlan,...optionalCore], extras:[], fallback:[], focusIds:[]} : durationSlots([...strengthPlan,...optionalCore], rotationRows.filter(r=>exById.get(r.exercise_id)?.muscle_primary!=='Abdomen'), autoCatalog, day?.weekday ?? 0, variant, futureIds)
   const dayItems = snapshot ? ordinaryItems(snapshot.items,snapshot.guidedCore) : (slots ? [...orderWorkout(slots.base, exById), ...slots.extras] : itemsForBlock(eligible, exercises, blockFor(week)).sort((a,b)=>a.position-b.position))
   const extraIds = new Set(slots?.extras.map(i => i.id))
-  const focusMinimum = Object.fromEntries((slots?.focusIds ?? []).map(id => [id, 1]))
+  const focusMinimum = Object.fromEntries([...(slots?.focusIds ?? []),...(slots?.base ?? []).filter(i=>anchorIds.has(i.id)).map(i=>i.id)].map(id => [id, 1]))
+  const principalKey = (snapshot ? Object.values(snapshot.trainingBlock?.anchors ?? {}).filter(id=>snapshot.items.some(r=>r.exercise_id===id && r.sets>0)) : (slots?.base ?? []).filter(r=>anchorIds.has(r.id)).map(r=>r.exercise_id)).join(',')
+  useEffect(()=>{
+    let live=true
+    setPrincipalPast({})
+    if(principalKey) void Promise.all(principalKey.split(',').map(async id=>[id,(await loadPast(id,session?.id).catch(()=>[]))[0] ?? null] as const)).then(entries=>{if(live)setPrincipalPast(Object.fromEntries(entries))})
+    return ()=>{live=false}
+  },[principalKey,session?.id])
 
   const dayExerciseKey = [...new Set([...dayItems.map(i=>i.exercise_id), ...exercises.filter(e=>e.muscle_primary==='Abdomen').map(e=>e.id)])].join(',')
   const sessionId = session?.id ?? null
@@ -597,7 +612,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     setStartingSession(true)
     setStartError('')
     try {
-      const workout_plan: SavedWorkout = { version: 1, variant, items: activeItems.map(i => {
+      const workout_plan: SavedWorkout = { version: 1, variant, trainingBlock:{index:block,epochCycle:blockEpoch,anchors:Object.fromEntries(rotationRows.filter(i=>anchorIds.has(i.id)).map(i=>[i.id,i.exercise_id])),...(leg ? {legStage,recovery} : {})}, items: activeItems.map(i => {
         const rx = rxFor(i, exById.get(i.exercise_id)!)
         return { ...i, sets:rx.sets, rep_min:rx.repMin, rep_max:rx.repMax, rir_target:rx.rirTarget }
       }), maxMinutes:null, targetMinutes:budget, cardioMinutes:timePlan.cardio, cardioOptional:cardio?.optional ?? true, restSeconds:settings.rest_seconds, week, preparation, guidedCoreEnabled:true, ...(plannedPair ? { superset:plannedPair } : {}) }
@@ -607,6 +622,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         controls.current?.close()
       } else if (data) {
         if (preparation) advanceWarmupRotation(dayId, preparation.rotationIndex)
+        setRecoveryAnswer(null)
+        setIncludeCore(false)
         setDoneCount({})
         setCardioMin(0)
         setSession(data as Session)
@@ -852,6 +869,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
 
   function baseRx(item: RoutineItem, ex: Exercise): Prescription {
     const p = prescribe(item, ex.muscle_primary, week)
+    if(leg && !p.label?.includes('Descarga') && ex.muscle_primary !== 'Abdomen') { p.sets=item.sets;p.rirTarget=Math.max(2,item.rir_target);p.label=null }
+    if(leg && recovery==='not-good' && ex.muscle_primary !== 'Abdomen') { p.sets=Math.max(1,Math.floor(p.sets*.8)); p.rirTarget=Math.max(3,p.rirTarget) }
     if (['Cuádriceps', 'Isquiotibiales', 'Glúteos'].includes(ex.muscle_primary)) p.sets = adjustForSoreness(p.sets, lastSoreness)
     return p
   }
@@ -928,13 +947,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   }
   const readyStrength = timeItems.some(i => i.group === 'strength' && (timePlan.sets[i.id] ?? 0) > 0)
   const skippedItems = dayItems.filter(i => !extraIds.has(i.id) && (timePlan.sets[i.id] ?? 0) === 0 )
-  const totalSets = activeItems.reduce((sum,i) => sum+(timePlan.sets[i.id]??0),0)
+  const totalSets = activeItems.filter(i=>exById.get(i.exercise_id)?.muscle_primary!=='Abdomen').reduce((sum,i) => sum+(timePlan.sets[i.id]??0),0)
+  const coreSets = activeItems.filter(i=>exById.get(i.exercise_id)?.muscle_primary==='Abdomen').reduce((sum,i)=>sum+(timePlan.sets[i.id]??0),0)
   const completeIds = new Set(activeItems.filter(i=>(doneCount[i.exercise_id]??0)>=rxFor(i,exById.get(i.exercise_id)!).sets).map(i=>i.id))
   const deferredSet = new Set(deferred)
   const postponed = activeItems.filter(i=>deferredSet.has(i.id) && !completeIds.has(i.id))
   const firstCore = activeItems.find(i=>exById.get(i.exercise_id)?.muscle_primary==='Abdomen')?.id
   function openWorkoutItem(i: RoutineItem) {
-    if (!i.manuallyAdded && showCoreChoice && coreMode !== 'manual' && exById.get(i.exercise_id)?.muscle_primary === 'Abdomen') {
+    if ((!i.manuallyAdded || i.optionalCore) && showCoreChoice && coreMode !== 'manual' && exById.get(i.exercise_id)?.muscle_primary === 'Abdomen') {
       setOpenItem(null)
       window.requestAnimationFrame(() => document.getElementById('session-core')?.scrollIntoView({block:'start'}))
       return
@@ -953,7 +973,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
   const routineNames = Object.fromEntries([...days, ...routineDays].map((d) => [d.weekday, d.name]))
 
   const coverage = sessionCoverage(snapshot ? ordinaryItems(snapshot.items,snapshot.guidedCore) : activeItems.map(i => ({
-    exercise_id: i.exercise_id, sets: rxFor(i, exById.get(i.exercise_id)!).sets,
+    exercise_id: i.exercise_id, sets: rxFor(i, exById.get(i.exercise_id)!).sets, manuallyAdded:i.manuallyAdded,
   })), doneCount)
   const savedPlan = rawSession?.workout_plan
   const savedCoverage = sessionCoverage(ordinaryItems(savedPlan?.items ?? [],savedPlan?.guidedCore), doneCount)
@@ -1055,7 +1075,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         warmup={!snapshot?.preparation && openItem.id===activeItems[0]?.id ? 1 : 0}
         approach={snapshot?.preparation?.approach?.itemId === openItem.id ? snapshot.preparation.approach.plan : undefined}
         onBack={() => setOpenItem(null)}
-        nextName={!nextItem?.manuallyAdded && showCoreChoice && coreMode !== 'manual' && nextEx?.muscle_primary === 'Abdomen' ? 'Core' : (nextEx?.name ?? (!waiting && cardio && cardioMin === 0 ? 'Cardio en cinta' : null))}
+        nextName={(!nextItem?.manuallyAdded || nextItem.optionalCore) && showCoreChoice && coreMode !== 'manual' && nextEx?.muscle_primary === 'Abdomen' ? 'Core' : (nextEx?.name ?? (!waiting && cardio && cardioMin === 0 ? 'Cardio en cinta' : null))}
         onNext={() => {
           window.scrollTo({ top: 0 })
           if (nextItem) openWorkoutItem(nextItem)
@@ -1102,8 +1122,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
           <span className="eyebrow"><i /> {session?.status === 'done' ? 'Entreno completado' : session ? 'Sesión en marcha' : touched.current && day ? 'Rutina elegida' : day ? 'Sugerencia de hoy' : 'Descanso'} · {dateLabel}</span>
           <h1>{liveFree ? STYLE[liveFree].name : day?.name ?? 'Día de recuperación'}</h1>
           {day && dayId!==SMITH_DAY.id && !session && !liveFree && <>
-            <p className="hoy-metrics"><strong>{totalSets} series</strong><strong>≈ {timePlan.totalMin} min en total</strong></p>
-            {cardio && <p className="hoy-cardio-note">Variante {variant} · Incluye cardio{cardio.optional ? ' opcional' : ''}</p>}
+            <p className="hoy-metrics"><strong>{totalSets} series de fuerza{coreSets>0 ? ` + ${coreSets} opcionales de abdomen` : ''}</strong><strong>≈ {timePlan.totalMin} min en total</strong></p>
+            <p className="hoy-cardio-note">Variante {variant} (accesorios){cardio ? ` · Cardio${cardio.optional ? ' opcional' : ''}` : ''}</p>
           </>}
           {!day && !liveFree && <p>Descansa o elige una rutina si te apetece entrenar.</p>}
           <div className="hoy-hero-actions">
@@ -1116,6 +1136,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
         </div>
       </section>
 
+      {!session && day && !liveFree && <p className="muted">Objetivo: 3 sesiones por semana. Completa las 5 rutinas a tu ritmo, en unas dos semanas. Sábado opcional.</p>}
+      {principalKey && day && !liveFree && <section className="card"><h3>Principales · última vez</h3><p className="muted">Mismo ejercicio y primera serie de trabajo. Progresa solo con técnica y reserva suficientes.</p>{principalKey.split(',').map(id=>{const ex=exById.get(id),past=principalPast[id],set=past?.sets[0];return ex ? <p key={id}><strong>{ex.name}</strong><br/>{set ? `${fmtDate(past!.date)} · ${set.load_kg==null ? 'Carga sin registro' : `${set.load_kg} ${loadUnit[ex.load_type]}`} · ${set.reps??'—'} reps${set.rir==null?' · RIR sin registrar':` · RIR ${set.rir>=3?'3+':set.rir}`}${past?.uncomfortable?' · ⚠ molestia previa':''}` : 'Sin registro comparable'}</p> : null})}</section>}
       <RoutineCycle cycle={showSummary ? week : Math.max(1, currentCycleNumber + (settings.week_offset ?? 0))}
         order={showSummary ? completedOrder : cycleOrder} counts={showSummary ? completedCounts : cycleCounts} names={routineNames} onOpen={number=>{
           const day=days.find(d=>d.weekday===number && d.is_active!==false) ?? days.find(d=>d.weekday===number)
@@ -1147,6 +1169,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
           <button className="link" disabled={startingSession} onClick={()=>setTodayPanel('routine')}>Volver a rutinas</button>
         </> : <>
 
+          {leg && previous?.workout_plan?.trainingBlock?.legStage!=null && <fieldset><legend>¿Te recuperaste bien de tu última {day?.name}?</legend>{([['good','Sí, recuperado y sin molestias'],['not-good','No, hay molestias o fatiga'],['unknown','No estoy seguro / mantener']] as const).map(([v,label])=><button type="button" className={'levelchip '+(recovery===v?'on':'')} aria-pressed={recovery===v} key={v} onClick={()=>dayId && previous?.id && setRecoveryAnswer({dayId,previousId:previous.id,value:v})}>{label}</button>)}</fieldset>}
+          <label><input type="checkbox" checked={includeCore} onChange={e=>setIncludeCore(e.target.checked)} /> Añadir abdomen opcional al final</label>
           <p className="muted">Duración objetivo de la sesión</p>
           <div className="timechips" aria-label="Duración objetivo">
             <button type="button" className={'levelchip ' + (manualDuration == null ? 'on' : '')} aria-pressed={manualDuration == null} disabled={startingSession || suggested == null} onClick={() => setBudget(null)}>Sugerido{suggested != null ? ` · ${suggested} min` : ''}</button>
@@ -1252,7 +1276,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
                     </button>}
                   </>}
                 </div>}
-                {(item.manuallyAdded || ex.muscle_primary !== 'Abdomen' || showManualCore) && <button className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => openWorkoutItem(item)}>
+                {((item.manuallyAdded && !item.optionalCore) || ex.muscle_primary !== 'Abdomen' || showManualCore) && <button className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => openWorkoutItem(item)}>
                 <span>
                   <strong>{ex.name}</strong>
                   <small>
@@ -1276,7 +1300,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
             <button type="button" className="ghost" onClick={()=>{
               setAddQuery('');setAddId('');setAddSets('3');setAddError('')
               addDialog.current?.showModal()
-            }}>+ Añadir ejercicio</button>
+            }}>+ Añadir ejercicio / abdomen opcional</button>
             <dialog ref={addDialog} className="notification-sheet hoy-controls hoy-add-exercise" aria-labelledby="add-exercise-title"
               onCancel={event=>{ if (adding.current) event.preventDefault() }}>
               <div className="notification-heading">

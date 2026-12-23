@@ -375,7 +375,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     } catch {setMethodError('No pude iniciar el 3/7. Revisa la conexión y vuelve a intentarlo.')}
     finally {activation.current=false;setActivating(false)}
   }
-  function toggleDone(row: SetRow) {
+  function toggleDone(row: SetRow, unknownRir = false) {
     if (curl37Active) {
       const current=setsRef.current?.find(x=>x.id===row.id)
       if(!current || current.done || setsRef.current?.find(x=>!x.done)?.id!==row.id) return
@@ -410,7 +410,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       saveWorkingSet(row)
       return
     }
-    if (!row.done && row.rir == null) {
+    if (!row.done && current?.rir == null && !unknownRir) {
       setNeedRir(row.id)
       return
     }
@@ -576,7 +576,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>
 
       </div>
-      <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{timed ? `${rx.sets} series por tiempo` : `${rx.sets} × ${rx.repMin}–${rx.repMax} · RIR ${rx.rirTarget}`}</>}</p>
+      <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{timed ? `${rx.sets} series por tiempo` : `${rx.sets} × ${rx.repMin}–${rx.repMax} · RIR objetivo ${rx.rirTarget}`}</>}</p>
       {pending > 0 && <p className="muted">Por sincronizar: {pending} serie(s) pendientes de guardar.</p>}
       {exercise.fixed_note && !/^anota la inclinaci[oó]n del banco/i.test(exercise.fixed_note.trim()) && !timed && <p className="fixed">{exercise.fixed_note}</p>}
       {(flag || last?.uncomfortable) && <section className="card" aria-label="Molestia anterior">
@@ -716,7 +716,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           </div>
         ))}
         </fieldset>
-        {needRir && <p className="err">Indica el RIR (repeticiones que te quedaban) antes de marcar la serie.</p>}
+        {needRir && <div><p className="err">¿Cuántas repeticiones te quedaban? Selecciona el RIR de esta serie.</p><button type="button" className="ghost" onClick={()=>{const row=setsRef.current?.find(r=>r.id===needRir);if(row)toggleDone(row,true)}}>No sé · guardar sin RIR</button></div>}
         {!curl37Active && !superset && <div className="row">
           <button disabled={activating} onClick={addSet}>+ Serie</button>
           {sets && sets.length > 0 && !sets[sets.length - 1].done && sets.length > 1 && (

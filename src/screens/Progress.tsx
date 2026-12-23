@@ -44,7 +44,7 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
   const { exercises, days } = useData()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const [period, setPeriod] = useState<7 | 30 | 90>(7)
+  const [period, setPeriod] = useState<7 | 14 | 30 | 90>(14)
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null)
   const [active, setActive] = useState<{ date: string; sessions?: VolumeSession[] } | null>(null)
   const today = toISODate(new Date())
@@ -104,7 +104,7 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
           <section className="card evolution-range-card">
             <div><span className="eyebrow">TU PERIODO</span><h3>Lee tu progreso con contexto</h3></div>
             <div className="subtabs evolution-range" aria-label="Periodo de análisis">
-              {([7, 30, 90] as const).map((d) => <button key={d} className={period === d ? 'active' : ''} onClick={() => setPeriod(d)}>{d} días</button>)}
+              {([7, 14, 30, 90] as const).map((d) => <button key={d} className={period === d ? 'active' : ''} onClick={() => setPeriod(d)}>{d} días</button>)}
             </div>
             <div className="evolution-kpis">
               <div><strong>{trainingDays}</strong><span>días entrenados</span></div>
@@ -114,7 +114,7 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
           </section>
           <section className="card">
             <h3>Objetivo de masa muscular</h3>
-            <p className="muted">Meta orientativa: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>. Una serie directa cuenta 1 y una indirecta, ½ según los músculos de la ficha. No cuenta el calentamiento.</p>
+            <p className="muted">Meta orientativa: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>. Una serie directa cuenta 1 y una indirecta, ½ según los músculos de la ficha. No cuenta el calentamiento. En 14 días son 24 equivalentes como referencia, no una obligación ni motivo para añadir series.</p>
             <p className="muted">{period === 7 ? 'Últimos 7 días.' : 'Promedio semanal en los últimos ' + period + ' días.'} Toca un grupo para ver qué ejercicios aportan.</p>
             {active?.date === today && (
               <div className="evolution-active-session">

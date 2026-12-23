@@ -5,7 +5,7 @@ export const MUSCLES = ['Pecho','Espalda','Hombros','Trapecio','Bíceps','Tríce
 const knownGroups = new Set<string>(MUSCLES)
 
 /** Today is a local YYYY-MM-DD. Subtract calendar dates, not hours from the current instant. */
-export function muscleVolumePeriodStart(today: string, days: 7 | 30 | 90) {
+export function muscleVolumePeriodStart(today: string, days: 7 | 14 | 30 | 90) {
   const civilDate = new Date(today + 'T00:00:00Z')
   civilDate.setUTCDate(civilDate.getUTCDate() - (days - 1))
   return civilDate.toISOString().slice(0, 10)

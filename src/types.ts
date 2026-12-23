@@ -41,6 +41,7 @@ export interface RoutineItem {
   block: 'A' | 'B' | 'C' | null
   /** Optional work added only to this saved session. */
   manuallyAdded?: boolean
+  optionalCore?: boolean
 }
 
 export interface Session {
@@ -60,6 +61,7 @@ export type SupersetPair = { firstId: string; secondId: string }
 export interface SavedWorkout {
   version: 1
   variant: 'A' | 'B'
+  trainingBlock?: { index: number; epochCycle?: number; anchors: Record<string,string>; legStage?: number; recovery?: import('./lib/trainingBlock').Recovery }
   items: RoutineItem[]
   maxMinutes: number | null
   /** New plans use an estimate, never a timer cutoff. Older plans can still have maxMinutes. */

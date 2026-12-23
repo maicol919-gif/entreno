@@ -9,6 +9,7 @@ const qaVolume=process.env.QA_VOLUME==='1';
 const qaGym=process.env.QA_GYM==='1';
 const qaCycle=process.env.QA_CYCLE==='1';
 const qaSmith=process.env.QA_SMITH==='1';
+const qaBlock=process.env.QA_BLOCK==='1';
 const qaCore=process.env.QA_CORE==='1';
 const day=focus==='B'?'2026-12-12':'2026-12-05';
 const dayId='d1', baseDate=day+'T13:00:00Z';
@@ -31,14 +32,19 @@ const exercises=[
  ['extend','Extensión de muñeca polea baja','Antebrazo'],
 ]:[]),
 ].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
-const days=[{id:dayId,weekday:focus?2:3,name:focus?'Espalda y bíceps':'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
-const items=(focus?exercises.filter(e=>['row','lat','curl'].includes(e.id)):exercises.slice(0,6)).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
+if(qaBlock) for(const [id,name,muscle_primary] of [['legp','Prensa de piernas','Cuádriceps'],['legs','Sentadilla Smith','Cuádriceps'],['lege','Extensión de cuádriceps','Cuádriceps'],['calf','Elevación gemelo máquina','Gemelos']]) exercises.push({id,name,muscle_primary,muscles_secondary:[],equipment:'máquina',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:120,fixed_note:null,available:true});
+const days=[{id:dayId,weekday:qaBlock?1:focus?2:3,name:qaBlock?'Pierna A':focus?'Espalda y bíceps':'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
+const items=(qaBlock?exercises.filter(e=>['legp','legs','lege','calf'].includes(e.id)):focus?exercises.filter(e=>['row','lat','curl'].includes(e.id)):exercises.slice(0,6)).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
 const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
 const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:authUser.id,exp:2070000000})).toString('base64url')+'.dummy';
 async function main(){
  const br=await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {headless:true,executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
  const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[],gym_photos:qaGym?[{id:'photo-1',path:'test/photo.jpg',note:'Referencia de prueba',created_at:baseDate}]:[]};
  if(qaGym)db.exercises.find(e=>e.id==='rear').available=false;
+ const blockStage=qaBlock && process.env.QA_BLOCK_STAGE==='1';
+ const priorItems=items.map(x=>({...x,sets:3}));
+ if(blockStage){db.sessions.push({id:'historic-leg',date:'2026-12-03',day_id:dayId,status:'done',source:'app',started_at:'2026-12-03T13:00:00Z',ended_at:'2026-12-03T14:00:00Z',soreness:0,workout_plan:{version:1,variant:'A',items:priorItems,trainingBlock:{index:0,legStage:0,anchors:Object.fromEntries(priorItems.slice(0,3).map(i=>[i.id,i.exercise_id]))},week:1,maxMinutes:null,cardioMinutes:10,cardioOptional:true,restSeconds:120}});db.sets.push(...priorItems.flatMap(i=>[1,2,3].map(set_number=>({id:'old-'+i.exercise_id+set_number,session_id:'historic-leg',exercise_id:i.exercise_id,set_number,reps:10,load_kg:50,rir:2,is_warmup:false,done:true}))));}
+ const historic=JSON.stringify(db.sessions);
  const writes=[];const reads=[];let serial=0; const mockStart=baseDate;
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
@@ -103,6 +109,29 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(qaBlock){
+     await button('Preparar entrenamiento').click();
+     await button('120 min').click();
+     if(blockStage){await p.getByRole('button',{name:'Sí, recuperado y sin molestias'}).click();await p.getByLabel('Añadir abdomen opcional al final').check();}
+     await button(blockStage?'Repetir rutina':'Empezar sesión').click();
+     await p.getByRole('heading',{name:'Principales · última vez'}).waitFor();
+     const snapshot=db.sessions.find(s=>s.id!=='historic-leg').workout_plan;
+     assert.equal(snapshot.items.filter(x=>!x.manuallyAdded).reduce((s,x)=>s+x.sets,0),blockStage?13:12);
+     assert.equal(snapshot.items.some(x=>['machine','plank','pallof','goblet'].includes(x.exercise_id)&&!x.manuallyAdded),false);
+     if(blockStage){assert(snapshot.items.some(x=>x.optionalCore));assert.equal(JSON.stringify(db.sessions.filter(x=>x.id==='historic-leg')),historic);}
+     assert.equal(Object.keys(snapshot.trainingBlock.anchors).length,3);
+     assert.equal(snapshot.trainingBlock.legStage,blockStage?1:0);
+     assert.equal(snapshot.variant,blockStage?'B':'A');
+     await p.locator('#training-plan').getByRole('button',{name:/^Prensa de piernas/}).click();
+     await p.locator('.set select').first().waitFor();
+     assert.equal(await p.locator('.set select').first().inputValue(),'');
+     await p.getByRole('button',{name:'Serie hecha'}).first().click();
+     await button('No sé · guardar sin RIR').click();
+     await p.waitForTimeout(300);
+     assert.equal(db.sets.find(s=>s.exercise_id==='legp'&&s.done===true&&s.session_id!=='historic-leg').rir,null);
+     assert.deepEqual(errors,[]);
+     console.log('PASS block fixture: 12 force, anchors, no mandatory abdomen, explicit unknown RIR');return;
+   }
    if(process.env.QA_EFFORT_REST==='1'){
      db.sessions.push({id:'historic-effort',date:'2026-12-03',day_id:dayId,status:'done',source:'app',started_at:'2026-12-03T13:00:00Z',ended_at:'2026-12-03T14:00:00Z'});
      db.sets.push(...[1,2,3].map(set_number=>({id:'historic-'+set_number,session_id:'historic-effort',exercise_id:'push',set_number,reps:10,load_kg:50,rir:1,is_warmup:false,done:true})));

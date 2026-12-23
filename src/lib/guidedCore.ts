@@ -73,7 +73,7 @@ export function corePosition(phases: readonly CorePhase[], elapsedMs: number) {
 }
 export function replaceableCore(plan: SavedWorkout, exById: ReadonlyMap<string,Exercise>, counts: Readonly<Record<string,number>>) {
   if(!plan.guidedCoreEnabled || plan.guidedCore)return []
-  const items=plan.items.filter(i=>!i.manuallyAdded && exById.get(i.exercise_id)?.muscle_primary==='Abdomen')
+  const items=plan.items.filter(i=>(!i.manuallyAdded || i.optionalCore) && exById.get(i.exercise_id)?.muscle_primary==='Abdomen')
   if(items.some(i=>counts[i.exercise_id]>0 || plan.superset?.firstId===i.id || plan.superset?.secondId===i.id))return []
   return items
 }
