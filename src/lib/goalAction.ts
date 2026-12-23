@@ -14,8 +14,8 @@ export function goalAction(suggestion: Suggestion, last: PastSession | null, typ
   const comparable = last?.sets.filter(s=>s.load_kg===aim.load_kg && s.reps!=null) ?? []
   const atLimit = rir > 0 && comparable.some(s=>s.rir===0)
   const weight = aim.load_kg == null || type === 'bodyweight' ? '' : ` con ${format(aim.load_kg)}`
-  if (atLimit) return {
-    text:`Recupera margen: mantén la carga y para cuando te queden ${rir} ${rir === 1 ? 'repetición' : 'repeticiones'} en reserva. Haz menos reps si lo necesitas.`,
+  if (atLimit || suggestion.effortLimited) return {
+    text:`Recupera margen: prioriza una técnica estable${reserve}. Repite o ajusta las repeticiones y la carga si lo necesitas.`,
     showTargets:false,
   }
   const average = comparable.length ? Math.round(comparable.reduce((sum,s)=>sum+s.reps!,0)/comparable.length) : null

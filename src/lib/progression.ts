@@ -10,6 +10,7 @@ export interface Suggestion {
   message: string
   referenceOnly?: boolean
   showReason?: boolean
+  effortLimited?: boolean
   targets: Target[]
 }
 
@@ -59,7 +60,13 @@ export function suggest(p: Params): Suggestion {
   const atLoad = load == null ? past : past.filter((s) => s.load_kg === load)
   const reps = atLoad.map((s) => s.reps).filter((r): r is number => r != null)
   const meanReps = reps.length ? Math.round(reps.reduce((a, b) => a + b, 0) / reps.length) : p.repMin
-  const rirOk = atLoad.every((s) => s.rir != null && s.rir >= p.rirTarget)
+  const rirOk = atLoad.length > 0 && atLoad.every((s) => s.rir != null && s.rir >= p.rirTarget)
+  const lowReserve = atLoad.some((s) => s.rir != null && s.rir < p.rirTarget)
+  const unknownReserve = atLoad.some((s) => s.rir == null)
+  // No increases in effort without evidence of adequate reserve.
+  // A low-RIR result can progress by repeating with more margin and better technique.
+  const reserveDeficit = Math.max(0, ...atLoad.map(s => s.rir == null ? 0 : p.rirTarget - s.rir))
+  const safeReps = Math.min(p.repMax, Math.max(1, meanReps - reserveDeficit))
   const allAtTop = reps.length >= p.sets && reps.every((r) => r >= p.repMax)
   const when = p.last.date
 
@@ -84,10 +91,11 @@ export function suggest(p: Params): Suggestion {
       [s.reps == null ? null : s.reps + ' reps', s.rir == null ? null : 'RIR ' + s.rir].filter(Boolean).join(', '),
     ).join('; ')
     const hasReserve = atLoad.every((s) => s.rir != null && s.rir >= p.rirTarget)
-    const reps = Math.min(p.repMax, Math.max(1, meanReps + (hasReserve ? 1 : 0)))
+    const reps = hasReserve ? Math.min(p.repMax, Math.max(1, meanReps + 1)) : Math.min(p.repMax, Math.max(1, meanReps - reserveDeficit))
     return {
       kind: 'repeat',
       showReason: true,
+      effortLimited: lowReserve || unknownReserve,
       message: 'El ' + when + ' ya probaste ' + fmt(nextHarder) + ' ' + unit + ' (' + series
         + '), pero no alcanzaste el mínimo de repeticiones con la reserva objetivo. Hoy repite '
         + fmt(load) + ' ' + unit + ': apunta a ' + reps + ' reps sin bajar de RIR ' + p.rirTarget + '.',
@@ -108,6 +116,17 @@ export function suggest(p: Params): Suggestion {
     }
   }
 
+  if (lowReserve || unknownReserve || !reps.length) {
+    return {
+      kind: 'repeat',
+      showReason: true,
+      effortLimited: true,
+      message: lowReserve
+        ? `La última vez (${when}) faltó reserva. Prioriza una técnica estable y RIR ${p.rirTarget}; haz menos repeticiones o ajusta la carga si lo necesitas.`
+        : `La última vez (${when}) faltaron datos de repeticiones o RIR. Repite con técnica y reserva verificables antes de intentar progresar.`,
+      targets: Array.from({ length: p.sets }, () => ({ reps: safeReps, load_kg: load })),
+    }
+  }
   const reptarget = Math.min(p.repMax, Math.max(p.repMin, meanReps + 1))
   const sets = atLoad.length
   return {

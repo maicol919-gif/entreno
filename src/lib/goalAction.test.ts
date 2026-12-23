@@ -17,6 +17,13 @@ describe('objetivo con una acción visible',()=>{
     expect(goalAction(suggest({...base,last}),last,'total',2,weight)?.text).toContain('Sube el peso a 32 kg y vuelve a 8 reps')
     expect(goalAction(suggest({...base,last,loadType:'assistance'}),last,'assistance',2,weight)?.text).toContain('Baja la ayuda a 28 kg')
   })
+  it('no promete progresión con una reserva inferior a la prevista o sin registrar',()=>{
+    for (const rir of [1, null]) {
+      const last = {...session(10,2),sets:[{set_number:1,reps:10,load_kg:30,rir}]}
+      const s = suggest({...base,last})
+      expect(goalAction(s,last,'total',2,weight)).toMatchObject({text:expect.stringMatching('Recupera margen'),showTargets:false})
+    }
+  })
   it('no empuja a más reps si se llegó al límite o no toca progresar',()=>{
     const last=session(11,0); const s=suggest({...base,last})
     expect(goalAction(s,last,'total',2,weight)).toMatchObject({text:expect.stringMatching('Recupera margen'),showTargets:false})

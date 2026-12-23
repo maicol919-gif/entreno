@@ -4,7 +4,7 @@ import { recoverRestEnd, restRemaining } from './lib/restClock'
 
 const KEY = 'entreno.rest.endsAt'
 const KIND_KEY = 'entreno.rest.kind'
-type RestKind = 'set' | 'side'
+type RestKind = 'set' | 'side' | 'method'
 
 interface RestCtx {
   /** segundos restantes (0 = sin descanso activo) */
@@ -65,7 +65,7 @@ export function beep() {
 export function RestProvider({ children, practice = false }: { children: ReactNode; practice?: boolean }) {
   const [endsAt, setEndsAt] = useState<number | null>(() => practice ? null : readEnd())
   const [kind, setKind] = useState<RestKind>(() => {
-    try { return !practice && readEnd() && localStorage.getItem(KIND_KEY) === 'side' ? 'side' : 'set' }
+    try { const saved = !practice && readEnd() ? localStorage.getItem(KIND_KEY) : null; return saved === 'side' || saved === 'method' ? saved : 'set' }
     catch { return 'set' }
   })
   const [now, setNow] = useState(() => Date.now())
@@ -148,7 +148,7 @@ export function RestProvider({ children, practice = false }: { children: ReactNo
 }
 
 export function RestBar() {
-  const { remaining, finished, kind, add, clear } = useRest()
+  const { remaining, finished, kind, start, add, clear } = useRest()
   if (remaining === 0 && !finished) return null
   const mm = Math.floor(remaining / 60)
   const ss = String(remaining % 60).padStart(2, '0')
@@ -156,8 +156,8 @@ export function RestBar() {
     <div className={`restbar ${finished ? 'done' : ''}`} role="timer" aria-live="off">
       {finished ? (
         <>
-          <div className="restbar-finished"><span>{kind === 'side' ? 'CAMBIO DE LADO' : 'DESCANSO'}</span><strong>{kind === 'side' ? 'Ya puedes hacer el otro lado' : '¡Listo para la siguiente serie!'}</strong></div>
-          <button className="restbar-primary" onClick={clear}>OK</button>
+          <div className="restbar-finished"><span>{kind === 'side' ? 'CAMBIO DE LADO' : 'DESCANSO'}</span><strong>{kind === 'side' ? 'Ya puedes hacer el otro lado' : kind === 'set' ? '¿Listo para la siguiente serie?' : '¡Listo para la siguiente serie!'}</strong></div>
+          <div className="restbar-actions">{kind === 'set' && <button onClick={() => start(30)} aria-label="Descansar 30 segundos más">+30 s</button>}<button className="restbar-primary" onClick={clear}>OK</button></div>
         </>
       ) : (
         <>

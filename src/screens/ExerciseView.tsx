@@ -385,7 +385,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       const pause=curl37Pause(row.set_number), time=Date.now(), end=pause?time+pause*1000:null
       setNow(time);setMethodEnd(end)
       try {if(end) localStorage.setItem(restKey,String(end));else localStorage.removeItem(restKey)} catch { /* el descanso en pantalla sigue funcionando */ }
-      if(pause) startTimer(pause)
+      if(pause) startTimer(pause, 'method')
       return
     }
     if (activating) return

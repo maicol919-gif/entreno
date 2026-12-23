@@ -25,17 +25,27 @@ describe('suggest', () => {
     const r = suggest({ ...base, last: mk([[12, 50, 1], [12, 50, 2], [12, 50, 2]]) })
     expect(r.kind).toBe('repeat')
   })
-  it('repite carga y suma una repetición al promedio', () => {
+  it('reduce el objetivo si alguna serie quedó por debajo de la reserva', () => {
     const r = suggest({ ...base, last: mk([[10, 50, 2], [9, 50, 2], [8, 50, 1]]) })
-    expect(r.targets).toEqual([{ reps: 10, load_kg: 50 }, { reps: 10, load_kg: 50 }, { reps: 10, load_kg: 50 }])
+    expect(r.targets).toEqual(Array(3).fill({ reps: 8, load_kg: 50 }))
+    expect(r.effortLimited).toBe(true)
   })
   it('explica el 25-nov: no salta de 12 a 13 reps ni esconde el intento de 4,5 kg', () => {
     const last = { ...mk([[12, 2.3, 1], [9, 4.5, 0]]), date: '2026-11-25' }
     const r = suggest({ ...base, last, repMin: 10, repMax: 15, loadType: 'per_hand' })
     expect(r.kind).toBe('repeat')
-    expect(r.targets).toEqual(Array(3).fill({ reps: 12, load_kg: 2.3 }))
+    expect(r.targets).toEqual(Array(3).fill({ reps: 11, load_kg: 2.3 }))
     expect(r.message).toContain('4,5 kg por mano (9 reps, RIR 0)')
     expect(r.message).toContain('2,3 kg por mano')
+  })
+  it('mantiene reps con RIR desconocido hasta confirmar la reserva', () => {
+    const r = suggest({ ...base, last: mk([[9, 50, null], [9, 50, 2]]) })
+    expect(r.targets[0]).toEqual({reps:9,load_kg:50})
+    expect(r.effortLimited).toBe(true)
+  })
+  it('permite sumar reps con esfuerzo comparable y suficiente', () => {
+    const r = suggest({ ...base, last: mk([[9, 50, 2], [9, 50, 2], [9,50,3]]) })
+    expect(r.targets[0]).toEqual({reps:10,load_kg:50})
   })
   it('no vuelve a recomendar una carga mayor que ya falló aunque la base esté al tope', () => {
     const r = suggest({ ...base, last: mk([[12, 50, 2], [12, 50, 2], [12, 50, 2], [7, 52.5, 0]]) })
@@ -44,7 +54,7 @@ describe('suggest', () => {
   })
   it('explica la misma decisión cuando menos asistencia significa más esfuerzo', () => {
     const r = suggest({ ...base, loadType: 'assistance', last: mk([[10, 20, 1], [7, 15, 0]]) })
-    expect(r.targets[0]).toEqual({ reps: 10, load_kg: 20 })
+    expect(r.targets[0]).toEqual({ reps: 9, load_kg: 20 })
     expect(r.message).toContain('15 kg de ayuda (7 reps, RIR 0)')
   })
   it('no bloquea la progresión si la carga más exigente ya cumplió reps y reserva', () => {
@@ -68,7 +78,7 @@ describe('suggest', () => {
   })
   it('sin repeticiones registradas usa el rango mínimo', () => {
     const r = suggest({ ...base, last: { session_id: 's', date: '2026-09-29', note: '', sets: [{ reps: null, load_kg: 12.5, rir: 2, set_number: 1 }, { reps: null, load_kg: 12.5, rir: 2, set_number: 2 }] } })
-    expect(r.targets[0]).toEqual({ reps: 9, load_kg: 12.5 })
+    expect(r.targets[0]).toEqual({ reps: 8, load_kg: 12.5 })
   })
   it('en ejercicios con ayuda la carga baja', () => {
     const r = suggest({ ...base, loadType: 'assistance', increment: 6.8, last: mk([[12, 13.6, 2], [12, 13.6, 2], [12, 13.6, 2]]) })

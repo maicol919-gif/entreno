@@ -103,6 +103,36 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(process.env.QA_EFFORT_REST==='1'){
+     db.sessions.push({id:'historic-effort',date:'2026-12-03',day_id:dayId,status:'done',source:'app',started_at:'2026-12-03T13:00:00Z',ended_at:'2026-12-03T14:00:00Z'});
+     db.sets.push(...[1,2,3].map(set_number=>({id:'historic-'+set_number,session_id:'historic-effort',exercise_id:'push',set_number,reps:10,load_kg:50,rir:1,is_warmup:false,done:true})));
+     const previous=JSON.stringify(db.sets);
+     await button('Preparar entrenamiento').click();
+     await button('120 min').click();
+     await button('Repetir rutina').click();
+     await p.locator('#training-plan').getByRole('button',{name:/^Press de pecho máquina horizontal/}).click();
+     await p.getByText('Recupera margen:',{exact:false}).waitFor();
+     assert.equal(await p.getByLabel('Repeticiones de la serie 1',{exact:true}).inputValue(),'9');
+     assert.equal(await p.getByLabel('Carga de la serie 1',{exact:true}).inputValue(),'50');
+     assert.equal(await p.getByLabel('Series objetivo').count(),0);
+     await p.locator('.set select').first().selectOption('2');
+     await p.getByRole('button',{name:'Serie hecha'}).first().click();
+     await p.getByRole('timer').waitFor();
+     await p.clock.fastForward(180000);
+     await p.getByText('¿Listo para la siguiente serie?',{exact:true}).waitFor();
+     assert.equal(await p.getByRole('timer').evaluate(e=>e.scrollWidth>e.clientWidth),false);
+     const count=db.sets.filter(s=>s.done).length;
+     await p.getByRole('button',{name:'Descansar 30 segundos más'}).click();
+     assert.match(await p.getByRole('timer').innerText(),/0:30|0:29/);
+     await p.clock.fastForward(31000);
+     await p.getByRole('button',{name:'Descansar 30 segundos más'}).waitFor();
+     await button('OK').click();
+     assert.equal(db.sets.filter(s=>s.done).length,count);
+     assert.equal(JSON.stringify(db.sets.filter(s=>s.session_id==='historic-effort')),previous);
+     assert.deepEqual(errors,[]);
+     console.log('OK: RIR insuficiente conserva carga, reduce reps, extensión voluntaria sin duplicar registros ni cambiar historial');
+     return;
+   }
    if(process.env.QA_TWO_HILLS==='1' || process.env.QA_CARDIO_CHOICE==='1'){
      if(process.env.QA_CARDIO_CHOICE==='1') db.cardio_logs.push({id:'historic-pain',session_id:null,date:'2026-12-01',kind:'media',minutes:20,rpe:6,speech_test:null,discomfort:true,discomfort_severity:'moderada',resolved_at:null,created_at:'2026-12-01T10:00:00Z',protocol:{phase:0}});
      await button('Preparar entrenamiento').click();
@@ -567,7 +597,7 @@ async function main(){
    await p.evaluate(()=>window.qaVisibility(true));
    await p.clock.fastForward(180000);
    await p.evaluate(()=>window.qaVisibility(false));
-   await p.getByText('¡Listo para la siguiente serie!',{exact:true}).waitFor();
+   await p.getByText('¿Listo para la siguiente serie?',{exact:true}).waitFor();
 
    await button('← Sesión').click();
    assert.match(await trial.locator('button.choice').first().innerText(),/1\//);

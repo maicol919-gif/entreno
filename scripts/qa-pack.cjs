@@ -93,7 +93,7 @@ async function main(){
     await p.clock.fastForward(65_000);
     await p.evaluate(()=>Object.defineProperty(document,'hidden',{configurable:true,get:()=>false}));
     await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-    await txt('¡Listo para la siguiente serie!').waitFor();
+    await txt('¿Listo para la siguiente serie?').waitFor();
     await btn('OK').click();
   });
   await run('cardio: 13:00 ajusta con confirmación, registra los segundos reales',async()=>{
