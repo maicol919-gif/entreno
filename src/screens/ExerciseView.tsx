@@ -1,3 +1,5 @@
+import EffortTimer from './EffortTimer'
+import { bilateralSeconds, clearEffortState, effortInProgress, effortKey, effortState, firstEffortSeconds, forgetEffortFirst, rememberEffortFirst } from '../lib/effortClock'
 import { nominalMachineBase, nominalSuffix, nominalText, nominalMachineNote } from '../lib/nominalLoad'
 import DiscomfortDetails from './DiscomfortDetails'
 import { causeNames, discomfortLevels, discomfortMoments, discomfortReview, discomfortSides, emptyDiscomfort, encodeDiscomfort, hasDiscomfortDetail, readDiscomfort, type Discomfort } from '../lib/discomfort'
@@ -392,6 +394,10 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     }
     if (activating) return
     const current = setsRef.current?.find(r=>r.id===row.id)
+    if(timed && current && !current.done){
+      const side=sideSeconds==null?'single':firstSideRef.current===row.id?'second':'first'
+      if(effortInProgress(effortState(effortKey(sessionId,exercise.id,row.id,side)))){setMethodError('Detén el cronómetro de esfuerzo antes de confirmar.');return}
+    }
     if (sideSeconds != null && current && !current.done) {
       if (setsRef.current?.find(r=>!r.done && !r.is_warmup)?.id !== row.id) return
       const turn = turnFor(setsRef.current)
@@ -400,6 +406,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       if (firstSideRef.current !== row.id) {
         if (timed && (!Number.isInteger(current.reps) || Number(current.reps) <= 0)) { setMethodError('Indica los segundos que hiciste.'); return }
         setMethodError('')
+        if(timed && current.reps!=null)rememberEffortFirst(effortKey(sessionId,exercise.id,row.id,'first'),current.reps)
         rememberFirstSide(row.id)
         startTimer(sideSeconds, 'side')
         return
@@ -409,6 +416,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       if (!row.done && (!Number.isInteger(row.reps) || Number(row.reps) <= 0)) { setMethodError('Indica los segundos que hiciste.'); return }
       setMethodError('')
       if (sideSeconds != null && firstSideRef.current === row.id) rememberFirstSide(null)
+      for(const side of ['single','first','second'] as const)clearEffortState(effortKey(sessionId,exercise.id,row.id,side))
+      forgetEffortFirst(effortKey(sessionId,exercise.id,row.id,'first'))
       saveWorkingSet(row)
       return
     }
@@ -704,12 +713,16 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <h3>Registro {!timed && <span className="muted">({LOAD_LABEL[exercise.load_type]})</span>}</h3>
         {nominalMachineBase(exercise)!=null && <p className="muted">{nominalMachineNote(exercise)}</p>}
         {sideSeconds != null && <p className="exercise-side-guide"><strong>Cambio de lado: {sideSeconds} s.</strong> Haz las {timed ? 'indicaciones de tiempo' : 'repeticiones indicadas'} por lado. Al completar ambos {superset && pairedTurn?.side === 'first' ? 'pasas al otro ejercicio de la superserie.' : 'termina la serie.'}</p>}
+        {timed && (()=>{const row=sets?.find(r=>!r.done&&!r.is_warmup);if(!row)return null;const side=sideSeconds==null?'single':firstSide===row.id?'second':'first';const key=effortKey(sessionId,exercise.id,row.id,side);const first=firstEffortSeconds(effortKey(sessionId,exercise.id,row.id,'first'));return <>
+          <EffortTimer key={key} clockKey={key} series={row.set_number} side={side} disabled={side==='second'&&restKind==='side'&&restRemainingSeconds>0 || !!pairedTurn&&partnerIsNext} onMeasured={seconds=>{const measured=side==='second'?bilateralSeconds(first??row.reps,seconds):seconds;patch(row.id,{reps:measured});setMethodError('')}} />
+          {side==='second'&&first!=null&&<p className="muted">Primer lado: {first} s. Si mides el segundo lado con el cronómetro, se usa el menor tiempo de ambos en el registro por lado.</p>}
+        </>})()}
         <div className={'set head' + (timed ? ' timed' : '')}><span>#</span><span>{timed ? 'Segundos' : 'Reps'}{sideSeconds != null ? '/lado' : ''}</span>{!timed && <><span>Carga</span><span>RIR</span></>}<span /></div>
         <fieldset disabled={activating} style={{border:0,padding:0,margin:0,minWidth:0}}>
         {(sets ?? []).map((r) => (
           <div className={`set ${r.done ? 'done' : ''}${timed ? ' timed' : ''}`} key={r.id}>
             <span>{r.set_number}</span>
-            <input aria-label={`${timed ? 'Segundos' : 'Repeticiones'} de la serie ${r.set_number}`} disabled={curl37Active&&r.done} inputMode="numeric" value={r.reps ?? ''} onChange={(e) => patch(r.id, { reps: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => save(setsRef.current!.find((x) => x.id === r.id)!)} />
+            <input aria-label={`${timed ? 'Segundos' : 'Repeticiones'} de la serie ${r.set_number}`} disabled={curl37Active&&r.done} inputMode="numeric" value={r.reps ?? ''} onChange={(e) => {if(timed){const side=sideSeconds==null?'single':firstSide===r.id?'second':'first';const key=effortKey(sessionId,exercise.id,r.id,side);if(effortState(key).stopped)clearEffortState(key)}patch(r.id, {reps:e.target.value===''?null:Number(e.target.value)})}} onBlur={() => save(setsRef.current!.find((x) => x.id === r.id)!)} />
             {!timed && <><input disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} aria-label={`Carga de la serie ${r.set_number}`} type="text" inputMode="decimal" value={loadDrafts[r.id] ?? (r.load_kg == null ? '' : String(r.load_kg))} onChange={(e) => { const raw = e.target.value; setLoadDrafts((cur) => ({ ...cur, [r.id]: raw })); const value = parsedLoad(raw); if (value !== undefined) patch(r.id, { load_kg: value }) }} onBlur={() => commitLoad(r.id)} />
             <select disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} className={needRir === r.id ? 'bad' : ''} value={r.rir == null ? '' : Math.min(r.rir, 3)} onChange={(e) => patch(r.id, { rir: e.target.value === '' ? null : Number(e.target.value) }, true)}>
               <option value="">RIR</option>

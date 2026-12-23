@@ -14,7 +14,7 @@ export const excludedFromWorkout = (ex: Exercise) => !!ex.avoid_in_plans || isMa
 export const availableForWorkout = (ex: Exercise) => ex.available && !excludedFromWorkout(ex)
 export function corePattern(ex: Exercise): CorePattern | null {
   if (ex.muscle_primary !== 'Abdomen') return null
-  return /pallof|antirrotaci[oó]n|giro ruso/i.test(ex.name) ? 'antirotation' : /plancha|dead[\s_-]*bug|bird[\s_-]+dog|rueda abdominal/i.test(ex.name) ? 'stability' : /crunch|bicicleta|elevaci[oó]n(?:es)? de piernas colgad[oa]/i.test(ex.name) ? 'flexion' : null
+  return /pallof|antirrotaci[oó]n|giro ruso/i.test(ex.name) ? 'antirotation' : /plancha|dead[\s_-]*bug|bird[\s_-]+dog|rueda abdominal/i.test(ex.name) ? 'stability' : /crunch|bicicleta|elevaci[oó]n(?:es)? de piernas (?:colgad[oa]|estiradas en silla romana)/i.test(ex.name) ? 'flexion' : null
 }
 export function coreLabel(ex: Exercise) {
   if (/giro ruso/i.test(ex.name) && ex.muscle_primary === 'Abdomen') return 'Giro controlado'
@@ -230,7 +230,7 @@ const equivalentMovements: Record<string, Array<[string, RegExp]>> = {
   'Aductores': [['aduccion', /aductor|aduccion/]],
   'Trapecio': [['encogimiento', /encogimiento/]],
   'Antebrazo': [['flexion-muneca', /flexion de muneca/], ['extension-muneca', /extension de muneca/], ['rotacion-antebrazo', /rotacion de antebrazo/], ['muneca-neutra', /curl de muneca neutro/]],
-  'Abdomen': [['plancha-lateral', /plancha lateral/], ['plancha-frontal', /^plancha/], ['pallof', /pallof|antirrotacion/], ['crunch', /crunch(?!.*inverso)/]],
+  'Abdomen': [['plancha-lateral', /plancha lateral/], ['plancha-frontal', /^plancha/], ['pallof', /pallof|antirrotacion/], ['crunch', /crunch(?!.*inverso)/], ['elevacion-piernas-estiradas', /elevaciones? de piernas (?:colgad[oa]|estiradas en silla romana)/]],
 }
 export function nearDuplicateKey(ex: Exercise): string {
   const name = movementName(ex)

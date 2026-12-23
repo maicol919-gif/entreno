@@ -6,6 +6,9 @@ export const SEATED_CALF_SEED: Omit<Exercise,'id'> = {name:SEATED_CALF,muscle_pr
 export const LINEAR_LEG_PRESS = 'Prensa lineal inclinada de discos (Linear Leg Press)'
 export const LINEAR_LEG_PRESS_SEED: Omit<Exercise,'id'> = {name:LINEAR_LEG_PRESS,muscle_primary:'Cuádriceps',muscles_secondary:['Glúteos'],equipment:'Máquina de prensa lineal inclinada de discos',load_type:'per_side',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:120,fixed_note:'Registra solo los discos añadidos por lado. La máquina fotografiada indica resistencia inicial 47 kg (103 lb); no sumarla al registro de discos ni asumirla en otra máquina.',available:true}
 
+export const ROMAN_CHAIR_LEGS = 'Elevaciones de piernas estiradas en silla romana'
+export const ROMAN_CHAIR_LEGS_SEED: Omit<Exercise,'id'> = {name:ROMAN_CHAIR_LEGS,muscle_primary:'Abdomen',muscles_secondary:[],equipment:'Estación de elevación de piernas con respaldo y antebrazos Life Fitness',load_type:'bodyweight',bar_kg:0,min_increment_kg:1,rep_min:8,rep_max:15,rest_seconds:60,fixed_note:'Piernas estiradas, antebrazos y espalda apoyados. No confundir con elevaciones colgado de barra ni con elevaciones de rodillas.',available:true,preference:1}
+
 export function replaceUnstartedCalf(plan:SavedWorkout,itemId:string,alternative:Exercise,performed:number):SavedWorkout|null {
   const item=plan.items.find(i=>i.id===itemId)
   if(!item || performed!==0 || !alternative.available || ![SEATED_CALF,LINEAR_LEG_PRESS].includes(alternative.name) || plan.items.some(i=>i.exercise_id===alternative.id))return null

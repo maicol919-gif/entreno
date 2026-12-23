@@ -1,0 +1,4 @@
+import {it,expect} from 'vitest'
+import {emptyEffort,resumeEffort,pauseEffort,stopEffort,effortSeconds,bilateralSeconds,effortInProgress,effortKey,saveEffortState,effortState} from './effortClock'
+it('counts elapsed seconds only while running, then pauses and resumes',()=>{let s=resumeEffort(emptyEffort(),1000);expect(effortSeconds(s,11000)).toBe(10);s=pauseEffort(s,11000);expect(effortSeconds(s,30000)).toBe(10);s=resumeEffort(s,30000);s=stopEffort(s,35000);expect(effortSeconds(s,90000)).toBe(15);expect(effortInProgress(s)).toBe(false)})
+it('separates sides and sessions and records smaller real per-side duration',()=>{expect(bilateralSeconds(20,25)).toBe(20);expect(bilateralSeconds(25,20)).toBe(20);const a=effortKey('s1','plank','r','first'),b=effortKey('s1','plank','r','second');saveEffortState(a,pauseEffort(resumeEffort(emptyEffort(),100),10100));expect(effortSeconds(effortState(a),12000)).toBe(10);expect(effortSeconds(effortState(b),12000)).toBe(0)})

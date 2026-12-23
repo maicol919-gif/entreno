@@ -28,7 +28,7 @@ const exercises=[
 ['machine','Crunch abdominal máquina','Abdomen'],['crunch','Crunch','Abdomen'],
 ['plank','Plancha frontal','Abdomen'],['pallof','Pallof press de pie','Abdomen'],['dead','Dead Bug','Abdomen'],
 ['goblet','Sentadilla goblet sin banco','Cuádriceps'],
-...(qaCore?[['side','Plancha lateral','Abdomen'],['bird','Bird dog','Abdomen']]:[]),
+...(qaCore?[['side','Plancha lateral','Abdomen'],['bird','Bird dog','Abdomen'],['hanging','Elevaciones de piernas colgado','Abdomen']]:[]),
 ...(focus?[
  ['row','Remo Hammer máquina','Espalda'],['rowB','Remo a una mano con mancuerna','Espalda'],
  ['lat','Jalón al pecho','Espalda'],['latB','Jalón al pecho agarre neutro','Espalda'],
@@ -114,6 +114,33 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(process.env.QA_ROMAN_CHAIR==='1'){
+     await button('Preparar entrenamiento').click();await button('120 min').click();await button('Empezar sesión').click();
+     await p.getByRole('button',{name:'+ Añadir ejercicio / abdomen opcional'}).click();await p.locator('dialog.hoy-add-exercise select').selectOption('hanging');await p.getByLabel('Series',{exact:true}).fill('1');await p.getByRole('button',{name:'Añadir a esta sesión'}).click();await p.getByRole('heading',{name:'Elevaciones de piernas colgado',exact:true}).waitFor();await p.getByLabel('Repeticiones de la serie 1',{exact:true}).waitFor();
+     await p.getByRole('navigation').getByRole('button',{name:'Hoy',exact:true}).click();await p.getByRole('button',{name:/Cambiar a elevaciones en silla romana/}).waitFor();
+     const old=JSON.parse(JSON.stringify(db.sessions[0].workout_plan)),oldSets=JSON.stringify(db.sets);
+     await p.getByRole('button',{name:/Cambiar a elevaciones en silla romana/}).click();await p.locator('#training-plan').getByRole('button',{name:/^Elevaciones de piernas estiradas en silla romana/}).waitFor();
+     const newEx=db.exercises.find(e=>e.name==='Elevaciones de piernas estiradas en silla romana');const current=db.sessions[0].workout_plan;const previousRow=old.items.find(i=>i.exercise_id==='hanging'),next=current.items.find(i=>i.exercise_id===newEx.id);
+     assert.equal(newEx.preference,1);assert.equal(newEx.load_type,'bodyweight');assert.equal(next.sets,1);assert.equal(next.rep_min,previousRow.rep_min);assert.equal(next.rep_max,previousRow.rep_max);assert.deepEqual(current.exerciseSwaps.at(-1),{from:'hanging',to:newEx.id});assert.deepEqual(current.items.filter(i=>i.exercise_id!==newEx.id),old.items.filter(i=>i.exercise_id!=='hanging'));assert.equal(JSON.stringify(db.sets),oldSets);assert.deepEqual(errors,[]);console.log('PASS supported straight-leg raise: replace only unstarted, preserve sets and range, explicit future preference');return;
+   }
+   if(process.env.QA_EFFORT_CLOCK==='1'){
+     await button('Preparar entrenamiento').click();await button('120 min').click();await button('Empezar sesión').click();
+     const add=async(id)=>{await p.getByRole('button',{name:'+ Añadir ejercicio / abdomen opcional'}).click();await p.locator('dialog.hoy-add-exercise select').selectOption(id);await p.getByRole('button',{name:'Añadir a esta sesión'}).click();await p.getByRole('heading',{name:id==='plank'?'Plancha frontal':'Plancha lateral',exact:true}).waitFor();};
+     await add('plank');
+     const timer=p.getByRole('timer',{name:'Tiempo de esfuerzo'});await timer.waitFor();
+     await button('Iniciar cronómetro').click();await p.clock.fastForward(11000);await button('Pausar cronómetro').click();const measured=await timer.innerText();await p.clock.fastForward(6000);assert.equal(await timer.innerText(),measured);
+     await p.getByRole('navigation').getByRole('button',{name:'Hoy',exact:true}).click();await p.locator('#training-plan').getByRole('button',{name:/^Plancha frontal/}).click();await timer.waitFor();assert.equal(await timer.innerText(),measured);
+     await button('Reanudar cronómetro').click();await p.clock.fastForward(4000);await button('Detener y usar segundos').click();
+     const input=p.getByLabel('Segundos de la serie 1',{exact:true});const seconds=Number(await input.inputValue());assert(seconds>=15&&seconds<=20);assert.equal(db.sets.filter(s=>s.done).length,0);
+     await p.getByRole('navigation').getByRole('button',{name:'Hoy',exact:true}).click();await p.locator('#training-plan').getByRole('button',{name:/^Plancha frontal/}).click();await input.waitFor();assert.equal(Number(await input.inputValue()),seconds);
+     await p.getByRole('button',{name:'Serie hecha'}).first().click();await p.waitForTimeout(300);assert.equal(db.sets.find(s=>s.exercise_id==='plank'&&s.done).reps,seconds);assert.equal(db.sets.find(s=>s.exercise_id==='plank'&&s.done).rir,null);assert(await p.getByRole('timer').filter({hasText:'DESCANSO'}).isVisible());
+     await p.getByRole('navigation').getByRole('button',{name:'Hoy',exact:true}).click();await add('side');
+     await button('Iniciar cronómetro').click();await p.clock.fastForward(12000);await button('Detener y usar segundos').click();const first=Number(await input.inputValue());
+     await p.getByRole('button',{name:'Primer lado hecho'}).first().click();assert.equal(db.sets.filter(s=>s.exercise_id==='side'&&s.done).length,0);assert.equal(await button('Iniciar cronómetro').isEnabled(),false);
+     await p.clock.fastForward(16000);await button('Iniciar cronómetro').click();await p.clock.fastForward(8000);await button('Detener y usar segundos').click();const lower=Number(await input.inputValue());assert(lower<first&&lower>=8);
+     await p.getByRole('button',{name:'Segundo lado hecho'}).click();await p.waitForTimeout(300);assert.equal(db.sets.find(s=>s.exercise_id==='side'&&s.done).reps,lower);assert.equal(db.sets.find(s=>s.exercise_id==='side'&&s.done).rir,null);
+     await p.getByRole('navigation').getByRole('button',{name:'Hoy',exact:true}).click();await p.locator('#training-plan').getByRole('button',{name:/^Press de pecho máquina horizontal/}).click();await p.getByLabel('Carga de la serie 1',{exact:true}).waitFor();assert.equal(await timer.count(),0);assert.deepEqual(errors,[]);console.log('PASS effort clock: frontal pause/continue/navigation, confirm measured sec only, lateral sides separated, rep exercise no clock');return;
+   }
    if(process.env.QA_WORKOUT_NAV==='1'){
      await button('Preparar entrenamiento').click();await button('120 min').click();await button('Empezar sesión').click();
      await p.getByRole('button',{name:/Iniciar descanso/}).click();await p.getByRole('timer').waitFor();

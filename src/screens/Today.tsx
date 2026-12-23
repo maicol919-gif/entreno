@@ -38,7 +38,7 @@ import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
 import { totalLoad } from '../lib/progression'
 import { additionalExerciseOptions, addSessionExercise } from '../lib/addSessionExercise'
-import { isManualExercise, manualExerciseOptions, SEATED_CALF, SEATED_CALF_SEED, LINEAR_LEG_PRESS_SEED, replaceUnstartedCalf } from '../lib/manualExercise'
+import { isManualExercise, manualExerciseOptions, SEATED_CALF, SEATED_CALF_SEED, LINEAR_LEG_PRESS_SEED, ROMAN_CHAIR_LEGS, ROMAN_CHAIR_LEGS_SEED, replaceUnstartedCalf } from '../lib/manualExercise'
 import { cappedCycleMovements, inRotationPool, replaceCappedStrength } from '../lib/cycleRotation'
 import { blockIndex, blockRows, keepPrincipalRows, legBlockPrescription, legPrescription, legRoutine, loadUnit, nextVariant, previousLegStage, principalRows, type BlockSession, type Recovery } from '../lib/trainingBlock'
 import { sessionCoverage } from '../lib/sessionCompletion'
@@ -117,6 +117,7 @@ function supersetControl(
 }
 
 function WorkoutPractice({ plan, onExit }: { plan: PracticePlan; onExit: () => void }) {
+  const practiceSessionId=useRef('practice:'+Date.now()+':'+Math.random().toString(36).slice(2)).current
   const [tab, setTab] = useState<'warmup' | 'strength' | 'cardio'>('warmup')
   const [open, setOpen] = useState<number | null>(null)
   const [cardioKey, setCardioKey] = useState(0)
@@ -164,7 +165,7 @@ function WorkoutPractice({ plan, onExit }: { plan: PracticePlan; onExit: () => v
       </section>}
     </div>
     {tab === 'strength' && current && <ExerciseView
-      key={current.item.id} practice practiceRows={rows.current} sessionId="practice"
+      key={current.item.id} practice practiceRows={rows.current} sessionId={practiceSessionId}
       exercise={current.exercise} rx={current.rx} flag={current.flag}
       restSeconds={Math.max(plan.restSeconds, current.exercise.rest_seconds ?? 0)}
       approach={plan.preparation?.approach?.itemId === current.item.id ? plan.preparation.approach.plan : undefined}
@@ -860,7 +861,8 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
         if(!alternative){const picked=await supabase.from('exercises').select('*').eq('name',seed.name).maybeSingle();if(picked.error)throw picked.error;alternative=picked.data as Exercise|undefined}
       }
       if(!alternative || alternative.muscle_primary!==seed.muscle_primary || alternative.load_type!==seed.load_type)throw Error('Sin variante')
-      const amended=replaceUnstartedCalf(plan,item.id,alternative,0)
+      const amended=seed.name===ROMAN_CHAIR_LEGS ? amendWorkout(plan,item.id,alternative,0) : replaceUnstartedCalf(plan,item.id,alternative,0)
+      if(amended && seed.name===ROMAN_CHAIR_LEGS){const original=plan.items.find(i=>i.id===item.id)!;amended.items=amended.items.map(i=>i.id===item.id?{...i,rep_min:original.rep_min,rep_max:original.rep_max}:i)}
       if(!amended)throw Error('No disponible')
       const result=await supabase.from('sessions').update({workout_plan:amended}).eq('id',session.id).eq('status','in_progress').eq('workout_plan',JSON.stringify(plan)).select('id')
       if(result.error||result.data?.length!==1)throw Error('Cambio simultáneo')
@@ -1328,7 +1330,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
                   </small>
                 </span>
                 <span className="count">{done}/{rx.sets}</span>
-              </button>}{snapshot && ex.muscle_primary==='Gemelos' && ex.name!==SEATED_CALF && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item)}>Cambiar a gemelo sentado en máquina de discos</button>{addError&&<p role="alert">{addError}</p>}</>}{snapshot && ex.name==='Prensa de piernas' && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item,LINEAR_LEG_PRESS_SEED)}>Cambiar a prensa lineal inclinada de discos</button>{addError&&<p role="alert">{addError}</p>}</>}</Fragment>
+              </button>}{snapshot && ex.muscle_primary==='Gemelos' && ex.name!==SEATED_CALF && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item)}>Cambiar a gemelo sentado en máquina de discos</button>{addError&&<p role="alert">{addError}</p>}</>}{snapshot && ex.name==='Prensa de piernas' && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item,LINEAR_LEG_PRESS_SEED)}>Cambiar a prensa lineal inclinada de discos</button>{addError&&<p role="alert">{addError}</p>}</>}{snapshot && /^Elevaciones de piernas colgad[oa]/i.test(ex.name) && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item,ROMAN_CHAIR_LEGS_SEED)}>Cambiar a elevaciones en silla romana · piernas estiradas</button>{addError&&<p role="alert">{addError}</p>}</>}</Fragment>
             )
           })}
           {snapshot && !confirmFinish && wristToAdd.length > 0 && <section className="card">

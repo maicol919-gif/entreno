@@ -996,3 +996,7 @@ label { color: #a4b1ad; }
 .discomfort-moments button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .discomfort-optional summary{cursor:pointer;line-height:44px}
 .discomfort-optional>div{display:grid;gap:.35rem;padding-top:.4rem}
+
+/* Effort stopwatch is visually distinct from the green rest bar. */
+.effort-timer .clock { font-size: 2.4rem; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.effort-timer .row { flex-wrap: wrap; gap: .5rem; }

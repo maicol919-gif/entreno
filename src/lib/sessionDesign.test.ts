@@ -337,3 +337,10 @@ describe('rotación de core basada en series realizadas', () => {
     expect(histories.map(ids=>[...ids])).toEqual([[side.id],[wheel.id],[twist.id]])
   })
 })
+
+it('recognizes supported straight-leg raise as a distinct core exercise and same movement for rotation',async()=>{
+ const { ROMAN_CHAIR_LEGS_SEED }=await import('./manualExercise')
+ const {corePattern,nearDuplicateKey,availableForWorkout}=await import('./sessionDesign')
+ const ex={...ROMAN_CHAIR_LEGS_SEED,id:'roman'}, hanging={...ex,id:'hanging',name:'Elevaciones de piernas colgado'}
+ expect(corePattern(ex)).toBe('flexion');expect(nearDuplicateKey(ex)).toBe(nearDuplicateKey(hanging));expect(availableForWorkout(ex)).toBe(true)
+})

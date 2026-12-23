@@ -1,5 +1,5 @@
 import { SIDE_PLANK } from '../lib/addSessionExercise'
-import { BENCH_KNEE_ELBOW, DECLINE_CRUNCH, ONE_ARM_PREACHER, SEATED_CALF, LINEAR_LEG_PRESS } from '../lib/manualExercise'
+import { BENCH_KNEE_ELBOW, DECLINE_CRUNCH, ONE_ARM_PREACHER, SEATED_CALF, LINEAR_LEG_PRESS, ROMAN_CHAIR_LEGS } from '../lib/manualExercise'
 import { BAR_FOREARM } from '../lib/barForearm'
 import { apexForearm } from '../lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from '../lib/exerciseNames'
@@ -32,6 +32,12 @@ export const GUIDES: Record<string, Guide> = {
     setup: "Arrodíllate sobre una colchoneta y coloca la rueda bajo los hombros. Aprieta abdomen y glúteos.",
     steps: ["Lleva la rueda adelante solo hasta donde puedas mantener el tronco firme.", "Vuelve despacio sin sentarte sobre los talones antes de recuperar la rueda."],
     errors: ["Arquear la zona lumbar", "Dejarte caer para ganar recorrido"],
+  },
+  [ROMAN_CHAIR_LEGS]: {
+    setup:'Apoya antebrazos en los soportes, espalda contra el respaldo y sujeta las empuñaduras. Mantén piernas estiradas sin bloquear rígidamente las rodillas.',
+    steps:['Estabiliza hombros y pelvis, eleva las piernas con control sin balancearte ni tirar de los brazos.','Sube solo hasta donde puedas mantener la espalda apoyada sin dolor; exhala al elevar.','Baja lentamente sin arquear la zona lumbar; registra repeticiones completas.'],
+    errors:['Balancearte','Arquear la zona lumbar','Forzar altura o continuar si hay dolor','Doblar las rodillas para convertirlo en otra variante'],
+    query:'captains chair straight leg raise supported back technique',
   },
   "Elevaciones de piernas colgado": {
     setup: "Agarra una barra fija con las manos aproximadamente al ancho de los hombros. Empieza quieto.",
