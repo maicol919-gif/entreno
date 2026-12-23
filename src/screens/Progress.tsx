@@ -1,3 +1,4 @@
+import { nominalSuffix, nominalMachineBase, nominalMachineNote } from '../lib/nominalLoad'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
@@ -191,7 +192,7 @@ function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises:
   const fmtDay = (date:string) => new Date(date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'})
   const notation = (load:number,reps:number,rir:number) => {
     const unit = ex?.load_type==='assistance' ? 'kg de ayuda' : ex?.load_type==='per_hand' ? 'kg por mano' : ex?.load_type==='per_side' ? 'kg por lado' : ex?.load_type==='plates_per_side_plus_bar' ? 'kg en discos por lado' : 'kg'
-    return `${load.toLocaleString('es-ES')} ${unit} × ${reps} · RIR ${rir}`
+    return `${load.toLocaleString('es-ES')} ${unit}${nominalSuffix(ex,load)} × ${reps} · RIR ${rir}`
   }
   const direction = metric === 'rir' ? 'El RIR se muestra como contexto del esfuerzo; no se interpreta por sí solo como mejora.' : ex?.load_type === 'assistance' && metric === 'load' ? 'En asistencia, menos kg significa menos ayuda.' : 'Compara la misma variante y equipo a lo largo del tiempo.'
   return <section className="card exercise-progress-card">
@@ -205,7 +206,7 @@ function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises:
     {points.length > 0 ? <>
       <ProgressLineChart points={points} unit={unit} />
       <div className="progress-chart-insight"><strong>{points.length > 1 ? `${points.length} sesiones registradas` : 'Primer dato de este periodo'}</strong><span>{points.length > 1 ? `${points[0].value}${unit} → ${points[points.length - 1].value}${unit}` : `${points[0].value}${unit}`}</span></div>
-      <p className="muted">{direction}</p>
+      <p className="muted">{direction}</p>{nominalMachineBase(ex)!=null && <p className="muted">El gráfico conserva los discos añadidos, sin base. {nominalMachineNote(ex)}</p>}
     </> : <p className="muted">No hay registros de {metric === 'rir' ? 'RIR' : metric === 'load' ? 'carga' : 'repeticiones'} para este ejercicio en el periodo.</p>}
     {comparison && <aside className="progress-chart-insight comparison-insight" aria-label="Comparación de rendimiento">
       <strong>Comparación de rendimiento</strong>

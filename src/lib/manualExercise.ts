@@ -3,9 +3,12 @@ import type { Exercise, SavedWorkout } from '../types'
 export const SEATED_CALF = 'Gemelo sentado en máquina de discos (Calf Raise)'
 export const SEATED_CALF_SEED: Omit<Exercise,'id'> = {name:SEATED_CALF,muscle_primary:'Gemelos',muscles_secondary:[],equipment:'Máquina de discos sentada',load_type:'per_side',bar_kg:0,min_increment_kg:2.5,rep_min:10,rep_max:15,rest_seconds:90,fixed_note:'Registra solo los kg de discos añadidos por lado; 15 kg/lado son 30 kg añadidos en total. La máquina fotografiada indica resistencia inicial 43 kg, no sumarla al registro de discos ni asumirla en otra máquina.',available:true}
 
+export const LINEAR_LEG_PRESS = 'Prensa lineal inclinada de discos (Linear Leg Press)'
+export const LINEAR_LEG_PRESS_SEED: Omit<Exercise,'id'> = {name:LINEAR_LEG_PRESS,muscle_primary:'Cuádriceps',muscles_secondary:['Glúteos'],equipment:'Máquina de prensa lineal inclinada de discos',load_type:'per_side',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:120,fixed_note:'Registra solo los discos añadidos por lado. La máquina fotografiada indica resistencia inicial 47 kg (103 lb); no sumarla al registro de discos ni asumirla en otra máquina.',available:true}
+
 export function replaceUnstartedCalf(plan:SavedWorkout,itemId:string,alternative:Exercise,performed:number):SavedWorkout|null {
   const item=plan.items.find(i=>i.id===itemId)
-  if(!item || performed!==0 || !alternative.available || alternative.name!==SEATED_CALF || plan.items.some(i=>i.exercise_id===alternative.id))return null
+  if(!item || performed!==0 || !alternative.available || ![SEATED_CALF,LINEAR_LEG_PRESS].includes(alternative.name) || plan.items.some(i=>i.exercise_id===alternative.id))return null
   return {...plan,items:plan.items.map(i=>i.id===itemId?{...i,exercise_id:alternative.id,rep_min:alternative.rep_min,rep_max:alternative.rep_max}:i)}
 }
 
@@ -15,7 +18,7 @@ export const BENCH_KNEE_ELBOW = 'Rodilla al codo en banco'
 
 type ManualSeed = Omit<Exercise, 'id'>
 const manualSeeds: readonly ManualSeed[] = [
-  SEATED_CALF_SEED,
+  SEATED_CALF_SEED, LINEAR_LEG_PRESS_SEED,
   { name: ONE_ARM_PREACHER, muscle_primary:'Bíceps', muscles_secondary:[],
     equipment:'Mancuerna y banco inclinado', load_type:'per_hand', bar_kg:0, min_increment_kg:2,
     rep_min:8, rep_max:12, rest_seconds:60, fixed_note:null, available:true },

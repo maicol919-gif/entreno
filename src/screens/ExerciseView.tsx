@@ -1,3 +1,4 @@
+import { nominalMachineBase, nominalSuffix, nominalText, nominalMachineNote } from '../lib/nominalLoad'
 import DiscomfortDetails from './DiscomfortDetails'
 import { causeNames, discomfortLevels, discomfortMoments, discomfortReview, discomfortSides, emptyDiscomfort, encodeDiscomfort, hasDiscomfortDetail, readDiscomfort, type Discomfort } from '../lib/discomfort'
 import { sideChangeSeconds } from '../lib/unilateral'
@@ -521,7 +522,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const last = past[0]
   const previousDiscomfort = flag?.reason ?? last?.discomfort_reason ?? null
   const suggestedWeight = sugg?.targets[0]?.load_kg
-  const formatWeight = (kg: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(kg) + ' ' + LOAD_LABEL[exercise.load_type]
+  const formatWeight = (kg: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(kg) + ' ' + LOAD_LABEL[exercise.load_type] + nominalSuffix(exercise,kg)
   const firstWork = sets?.find(row => !row.is_warmup)
   const warmupReference = flag || last?.uncomfortable || discomfortReason ? null
     : firstWork?.load_kg ?? (sugg?.kind === 'new' && firstWork && !firstWork.done && loadDrafts[firstWork.id] === undefined ? ref?.kg ?? null : null)
@@ -699,6 +700,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {superset.error && <p className="err" role="alert">{superset.error}</p>}
         </div>}
         <h3>Registro {!timed && <span className="muted">({LOAD_LABEL[exercise.load_type]})</span>}</h3>
+        {nominalMachineBase(exercise)!=null && <p className="muted">{nominalMachineNote(exercise)}</p>}
         {sideSeconds != null && <p className="exercise-side-guide"><strong>Cambio de lado: {sideSeconds} s.</strong> Haz las {timed ? 'indicaciones de tiempo' : 'repeticiones indicadas'} por lado. Al completar ambos {superset && pairedTurn?.side === 'first' ? 'pasas al otro ejercicio de la superserie.' : 'termina la serie.'}</p>}
         <div className={'set head' + (timed ? ' timed' : '')}><span>#</span><span>{timed ? 'Segundos' : 'Reps'}{sideSeconds != null ? '/lado' : ''}</span>{!timed && <><span>Carga</span><span>RIR</span></>}<span /></div>
         <fieldset disabled={activating} style={{border:0,padding:0,margin:0,minWidth:0}}>
@@ -712,6 +714,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 3 ? '3+' : n}</option>)}
             </select></>}
             <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id) || (!r.done && !!pairedTurn && (partnerIsNext || r.id!==pairedRow)) || (sideSeconds != null && !r.done && (sets?.find(x=>!x.done && !x.is_warmup)?.id!==r.id || (firstSide === r.id && restKind === 'side' && restRemainingSeconds > 0)))} onClick={() => toggleDone(r)} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:sideSeconds != null && !r.done ? (firstSide===r.id ? 'Segundo lado hecho' : 'Primer lado hecho') : 'Serie hecha'}>{sideSeconds != null && !r.done ? (firstSide===r.id ? '2/2' : '1/2') : '✓'}</button>
+            {nominalMachineBase(exercise)!=null && <small className="muted" style={{gridColumn:'1 / -1',textAlign:'right'}}>{nominalText(exercise,loadDrafts[r.id]!==undefined ? parsedLoad(loadDrafts[r.id]) : r.load_kg)}</small>}
             {sideSeconds != null && !r.done && sets?.find(x=>!x.done && !x.is_warmup)?.id === r.id && <span className="exercise-side-stage">{firstSide === r.id ? 'Ahora completa el otro lado' : 'Marca cuando termines el primer lado'}</span>}
           </div>
         ))}
@@ -800,7 +803,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {past.slice(1, 5).map((p) => (
             <div key={p.session_id} className="pastrow">
               <p className="muted">{fmtDate(p.date)}</p>
-              <p>{fmtSets(p.sets)}</p>
+              <p>{fmtSets(p.sets,nominalMachineBase(exercise)!=null ? formatWeight : undefined)}</p>
               {p.note && <p className="note">“{p.note}”</p>}
             </div>
           ))}

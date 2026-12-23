@@ -1,5 +1,5 @@
 import { SIDE_PLANK } from '../lib/addSessionExercise'
-import { BENCH_KNEE_ELBOW, DECLINE_CRUNCH, ONE_ARM_PREACHER, SEATED_CALF } from '../lib/manualExercise'
+import { BENCH_KNEE_ELBOW, DECLINE_CRUNCH, ONE_ARM_PREACHER, SEATED_CALF, LINEAR_LEG_PRESS } from '../lib/manualExercise'
 import { BAR_FOREARM } from '../lib/barForearm'
 import { apexForearm } from '../lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from '../lib/exerciseNames'
@@ -349,6 +349,12 @@ export const GUIDES: Record<string, Guide> = {
     setup: 'Máquina de aductores: ajusta el rango para que empieces cómodo (no muy abierto).',
     steps: ['Cierra las piernas controlado.', 'Pausa 1 s.', 'Abre en 2–3 s sin soltar la tensión.'],
     errors: ['Abrir demasiado el rango inicial', 'Rebotar'],
+  },
+  [LINEAR_LEG_PRESS]: {
+    setup:'Ajusta el respaldo y los topes de seguridad. Apoya espalda y pelvis, pies enteros sobre la plataforma, con rodillas alineadas con los pies.',
+    steps:['Libera los seguros tras comprobar el control del carro. Baja despacio hasta un rango cómodo y sin despegar la pelvis.', 'Empuja la plataforma de forma controlada, sin bloquear las rodillas.', 'Registra solo los kg de discos añadidos por lado; asegura los topes al terminar.'],
+    errors:['Redondear la zona lumbar','Levantar talones','Cerrar las rodillas o bloquearlas','Forzar profundidad dolorosa'],
+    query:'linear inclined plate loaded leg press technique',
   },
   [SEATED_CALF]: {
     setup: 'Siéntate, rodillas flexionadas cerca de 90°, almohadillas sobre los muslos y antepiés apoyados con talones libres. Ajusta el tope para liberar el seguro sin esfuerzo brusco.',

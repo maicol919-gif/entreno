@@ -1,3 +1,4 @@
+import { nominalMachineBase, nominalSuffix, nominalMachineNote } from '../lib/nominalLoad'
 import { useEffect, useState } from 'react'
 import DiscomfortDetails from './DiscomfortDetails'
 import HistoryCardio from './HistoryCardio'
@@ -101,7 +102,7 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
   const values = metric === 'load' ? tops : metric === 'reps' ? reps : rir
   const units = { total:'kg', per_hand:'kg por mano', per_side:'kg por lado', plates_per_side_plus_bar:'kg de discos por lado', assistance:'kg de ayuda', bodyweight:'kg adicionales' } satisfies Record<Exercise['load_type'],string>
   const formatSummary = (s: PastSession) => previousSetSummary(s.sets,
-    kg => new Intl.NumberFormat('es-ES', {maximumFractionDigits:2}).format(kg)+' '+units[ex.load_type],
+    kg => new Intl.NumberFormat('es-ES', {maximumFractionDigits:2}).format(kg)+' '+units[ex.load_type]+nominalSuffix(ex,kg),
     isometricCore(ex.name))
 
 
@@ -109,6 +110,7 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
     <div className="screen">
       <button className="link back" onClick={onBack}>← Historial</button>
       <h2>{ex.name}</h2>
+      {nominalMachineBase(ex)!=null && <p className="muted">{nominalMachineNote(ex)}</p>}
       {past?.[0]&&<section className="card"><h3>Última vez</h3><span className="muted">{fmtDate(past[0].date)}{past[0].method ? ' · Método '+past[0].method : ''}</span><p>{formatSummary(past[0])}</p></section>}
       {error&&<p className="err" role="alert">{error}</p>}
       {past === null && <p>Cargando…</p>}

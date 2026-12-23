@@ -1,3 +1,4 @@
+import { nominalMachineBase, nominalSuffix } from '../lib/nominalLoad'
 import { holdWorkoutUpdate, useWorkoutUpdateHold } from '../lib/updateSafety'
 import ClosedWorkoutEditor from './ClosedWorkoutEditor'
 import { compareClosedWorkout, latestClosedWorkoutByDay, type ClosedWorkoutRef } from '../lib/closedWorkout'
@@ -37,7 +38,7 @@ import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
 import { totalLoad } from '../lib/progression'
 import { additionalExerciseOptions, addSessionExercise } from '../lib/addSessionExercise'
-import { isManualExercise, manualExerciseOptions, SEATED_CALF, SEATED_CALF_SEED, replaceUnstartedCalf } from '../lib/manualExercise'
+import { isManualExercise, manualExerciseOptions, SEATED_CALF, SEATED_CALF_SEED, LINEAR_LEG_PRESS_SEED, replaceUnstartedCalf } from '../lib/manualExercise'
 import { cappedCycleMovements, inRotationPool, replaceCappedStrength } from '../lib/cycleRotation'
 import { blockIndex, blockRows, keepPrincipalRows, legBlockPrescription, legPrescription, legRoutine, loadUnit, nextVariant, previousLegStage, principalRows, type BlockSession, type Recovery } from '../lib/trainingBlock'
 import { sessionCoverage } from '../lib/sessionCompletion'
@@ -835,8 +836,8 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
     } finally { adding.current=false;setAddBusy(false) }
   }
 
-  async function swapSeatedCalf(item:RoutineItem) {
-    if(!session || session.status!=='in_progress' || !snapshot || adding.current || exById.get(item.exercise_id)?.muscle_primary!=='Gemelos')return
+  async function swapSeatedCalf(item:RoutineItem, seed:Omit<Exercise,'id'>=SEATED_CALF_SEED) {
+    if(!session || session.status!=='in_progress' || !snapshot || adding.current || exById.get(item.exercise_id)?.muscle_primary!==seed.muscle_primary)return
     adding.current=true;setAddBusy(true);setAddError('')
     try {
       const current=await supabase.from('sessions').select('workout_plan').eq('id',session.id).eq('status','in_progress').maybeSingle()
@@ -844,14 +845,14 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       if(current.error || !plan || plan.version!==1 || !plan.items.some(i=>i.id===item.id&&i.exercise_id===item.exercise_id))throw Error('Sesión modificada')
       const count=await supabase.from('sets').select('id',{head:true,count:'exact'}).eq('session_id',session.id).eq('exercise_id',item.exercise_id).eq('done',true)
       if(count.error || count.count!==0)throw Error('Hay series registradas')
-      let alternative=exercises.find(e=>e.name===SEATED_CALF)
+      let alternative=exercises.find(e=>e.name===seed.name)
       if(!alternative){
-        const created=await supabase.from('exercises').upsert(SEATED_CALF_SEED,{onConflict:'user_id,name',ignoreDuplicates:true}).select('*').maybeSingle()
+        const created=await supabase.from('exercises').upsert(seed,{onConflict:'user_id,name',ignoreDuplicates:true}).select('*').maybeSingle()
         if(created.error)throw created.error
         alternative=created.data as Exercise|undefined
-        if(!alternative){const picked=await supabase.from('exercises').select('*').eq('name',SEATED_CALF).maybeSingle();if(picked.error)throw picked.error;alternative=picked.data as Exercise|undefined}
+        if(!alternative){const picked=await supabase.from('exercises').select('*').eq('name',seed.name).maybeSingle();if(picked.error)throw picked.error;alternative=picked.data as Exercise|undefined}
       }
-      if(!alternative)throw Error('Sin variante')
+      if(!alternative || alternative.muscle_primary!==seed.muscle_primary || alternative.load_type!==seed.load_type)throw Error('Sin variante')
       const amended=replaceUnstartedCalf(plan,item.id,alternative,0)
       if(!amended)throw Error('No disponible')
       const result=await supabase.from('sessions').update({workout_plan:amended}).eq('id',session.id).eq('status','in_progress').eq('workout_plan',JSON.stringify(plan)).select('id')
@@ -1167,7 +1168,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
       </section>
 
       {!session && day && !liveFree && <p className="muted">Objetivo: 3 sesiones por semana. Completa las 5 rutinas a tu ritmo, en unas dos semanas. Sábado opcional.</p>}
-      {principalKey && day && !liveFree && <section className="card"><h3>Principales · última vez</h3><p className="muted">Mismo ejercicio y primera serie de trabajo. Progresa solo con técnica y reserva suficientes.</p>{principalKey.split(',').map(id=>{const ex=exById.get(id),past=principalPast[id],set=past?.sets[0];return ex ? <p key={id}><strong>{ex.name}</strong><br/>{set ? `${fmtDate(past!.date)} · ${set.load_kg==null ? 'Carga sin registro' : `${set.load_kg} ${loadUnit[ex.load_type]}`} · ${set.reps??'—'} reps${set.rir==null?' · RIR sin registrar':` · RIR ${set.rir>=3?'3+':set.rir}`}${past?.uncomfortable?' · ⚠ molestia previa':''}` : 'Sin registro comparable'}</p> : null})}</section>}
+      {principalKey && day && !liveFree && <section className="card"><h3>Principales · última vez</h3><p className="muted">Mismo ejercicio y primera serie de trabajo. Progresa solo con técnica y reserva suficientes.</p>{principalKey.split(',').map(id=>{const ex=exById.get(id),past=principalPast[id],set=past?.sets[0];return ex ? <p key={id}><strong>{ex.name}</strong><br/>{set ? `${fmtDate(past!.date)} · ${set.load_kg==null ? 'Carga sin registro' : `${set.load_kg} ${loadUnit[ex.load_type]}${nominalSuffix(ex,set.load_kg)}`} · ${set.reps??'—'} reps${set.rir==null?' · RIR sin registrar':` · RIR ${set.rir>=3?'3+':set.rir}`}${past?.uncomfortable?' · ⚠ molestia previa':''}` : 'Sin registro comparable'}</p> : null})}</section>}
       <RoutineCycle cycle={showSummary ? week : Math.max(1, currentCycleNumber + (settings.week_offset ?? 0))}
         order={showSummary ? completedOrder : cycleOrder} counts={showSummary ? completedCounts : cycleCounts} names={routineNames} onOpen={number=>{
           const day=days.find(d=>d.weekday===number && d.is_active!==false) ?? days.find(d=>d.weekday===number)
@@ -1318,7 +1319,7 @@ export default function Today({ notificationTarget }: { notificationTarget: HTML
                   </small>
                 </span>
                 <span className="count">{done}/{rx.sets}</span>
-              </button>}{snapshot && ex.muscle_primary==='Gemelos' && ex.name!==SEATED_CALF && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item)}>Cambiar a gemelo sentado en máquina de discos</button>{addError&&<p role="alert">{addError}</p>}</>}</Fragment>
+              </button>}{snapshot && ex.muscle_primary==='Gemelos' && ex.name!==SEATED_CALF && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item)}>Cambiar a gemelo sentado en máquina de discos</button>{addError&&<p role="alert">{addError}</p>}</>}{snapshot && ex.name==='Prensa de piernas' && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item,LINEAR_LEG_PRESS_SEED)}>Cambiar a prensa lineal inclinada de discos</button>{addError&&<p role="alert">{addError}</p>}</>}</Fragment>
             )
           })}
           {snapshot && !confirmFinish && wristToAdd.length > 0 && <section className="card">
@@ -1520,7 +1521,7 @@ function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardi
       <p className="workout-simple-story">{story}</p>
     </section>
     <details className="workout-review-details"><summary>Ver detalle de series</summary>
-      {rows.map((row) => <div className="workout-review-exercise" key={row.exerciseId}><strong>{row.name}</strong><span>{fmtSets(row.sets.filter((set) => !set.is_warmup).map((set, i) => ({ ...set, set_number: i + 1 }))) || 'Sin series efectivas registradas'}</span>{row.highlight && <small>{row.highlight}</small>}</div>)}
+      {rows.map((row) => <div className="workout-review-exercise" key={row.exerciseId}><strong>{row.name}</strong><span>{fmtSets(row.sets.filter((set) => !set.is_warmup).map((set, i) => ({ ...set, set_number: i + 1 })),nominalMachineBase(exercises.find(e=>e.id===row.exerciseId))!=null ? kg=>`${kg} kg/lado${nominalSuffix(exercises.find(e=>e.id===row.exerciseId),kg)}` : undefined) || 'Sin series efectivas registradas'}</span>{row.highlight && <small>{row.highlight}</small>}</div>)}
     </details>
   </div>
 }

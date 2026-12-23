@@ -114,6 +114,22 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(process.env.QA_LINEAR_PRESS==='1'){
+     await button('Preparar entrenamiento').click();await button('120 min').click();await button('Empezar sesión').click();
+     const old=JSON.parse(JSON.stringify(db.sessions[0].workout_plan));
+     await p.getByRole('button',{name:'Cambiar a prensa lineal inclinada de discos'}).click();
+     await p.getByRole('button',{name:/Prensa lineal inclinada de discos/}).waitFor();
+     const current=db.sessions[0].workout_plan, newEx=db.exercises.find(e=>e.name==='Prensa lineal inclinada de discos (Linear Leg Press)');
+     assert.equal(newEx.load_type,'per_side');assert.equal(current.items.find(i=>i.exercise_id===newEx.id).sets,3);
+     assert.deepEqual(current.items.filter(i=>i.exercise_id!==newEx.id),old.items.filter(i=>i.exercise_id!=='legp'));
+     assert.equal(db.sets.length,0);
+     await p.getByRole('button',{name:/Prensa lineal inclinada de discos/}).click();
+     const input=p.getByLabel('Carga de la serie 1',{exact:true});await input.fill('25');await input.blur();
+     await p.getByText('97 kg nominales (base 47 kg)',{exact:true}).first().waitFor();
+     await p.locator('.set select').first().selectOption('2');await p.getByRole('button',{name:'Serie hecha'}).first().click();await p.waitForTimeout(300);
+     assert.equal(db.sets.find(s=>s.exercise_id===newEx.id&&s.done===true).load_kg,25);
+     assert.deepEqual(errors,[]);console.log('PASS linear press 0/3 replacement, nominal 97, 25/kg side stored, no other plan changes');return;
+   }
    if(process.env.QA_SEATED_CALF==='1'){
      await button('Preparar entrenamiento').click();await button('120 min').click();await button('Empezar sesión').click();
      await p.getByRole('button',{name:'Cambiar a gemelo sentado en máquina de discos'}).waitFor();
@@ -123,7 +139,17 @@ async function main(){
      const current=db.sessions[0].workout_plan, newEx=db.exercises.find(e=>e.name==='Gemelo sentado en máquina de discos (Calf Raise)');
      assert.equal(newEx.load_type,'per_side');assert.equal(current.items.find(i=>i.exercise_id===newEx.id).sets,3);
      assert.deepEqual(current.items.filter(i=>i.exercise_id!==newEx.id),old.items.filter(i=>i.exercise_id!=='calf'));
-     assert.equal(db.sets.length,0); assert.deepEqual(errors,[]); console.log('PASS seated calf: replace only 0/3, preserve remaining rows/sets, no invented series');return;
+     assert.equal(db.sets.length,0); assert.deepEqual(errors,[]);
+     if(process.env.QA_NOMINAL_CALF==='1'){
+       await p.getByRole('button',{name:/Gemelo sentado en máquina de discos/}).click();
+       const input=p.getByLabel('Carga de la serie 1',{exact:true});await input.fill('15');await input.blur();
+       await p.getByText('73 kg nominales (base 43 kg)',{exact:true}).first().waitFor();
+       await p.locator('.set select').first().selectOption('2');await p.getByRole('button',{name:'Serie hecha'}).first().click();
+       await p.waitForTimeout(300);
+       const saved=db.sets.find(s=>s.exercise_id===newEx.id&&s.done===true);assert.equal(saved.load_kg,15);assert.equal(saved.rir,2);
+       assert.deepEqual(errors,[]);console.log('PASS nominal visual: 15 kg per side stored, 73 nominal displayed, no base added to historical value');
+     }
+     console.log('PASS seated calf: replace only 0/3, preserve remaining rows/sets, no invented series');return;
    }
    if(qaLegRegression){
      await button('Preparar entrenamiento').waitFor();

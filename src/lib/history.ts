@@ -53,9 +53,9 @@ export function fmtDate(iso: string): string {
   return d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
-export function fmtSets(sets: PastSession['sets']): string {
+export function fmtSets(sets: PastSession['sets'], formatLoad?: (kg:number)=>string): string {
   return sets
-    .map((s) => `${s.reps ?? '–'}×${s.load_kg ?? '–'}${s.rir != null ? ` (RIR ${s.rir >= 3 ? '3+' : s.rir})` : ''}`)
+    .map((s) => `${s.reps ?? '–'}×${s.load_kg==null ? '–' : formatLoad ? formatLoad(s.load_kg) : s.load_kg}${s.rir != null ? ` (RIR ${s.rir >= 3 ? '3+' : s.rir})` : ''}`)
     .join(' · ')
 }
 

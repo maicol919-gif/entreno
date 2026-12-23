@@ -1,3 +1,4 @@
+import { nominalSuffix } from '../lib/nominalLoad'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
@@ -126,7 +127,7 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
       return <details key={key} className="closed-workout-exercise">
         <summary>{ex.name} · {items.filter(row=>!row.is_warmup).length} series</summary>
         <ol className="closed-workout-list">{items.map(row=><li key={row.id}>
-          <span>{row.is_warmup?'Aproximación':'Serie '+row.set_number}: {row.reps??'—'} {time?closedTimedSeriesLabels(ex.name).unit:'reps'}{row.load_kg!=null&&!time?` · ${viewNumber(row.load_kg)} ${LOAD_LABEL[ex.load_type]}`:''}{row.rir!=null&&!time?` · RIR ${row.rir}`:''}</span>
+          <span>{row.is_warmup?'Aproximación':'Serie '+row.set_number}: {row.reps??'—'} {time?closedTimedSeriesLabels(ex.name).unit:'reps'}{row.load_kg!=null&&!time?` · ${viewNumber(row.load_kg)} ${LOAD_LABEL[ex.load_type]}${nominalSuffix(ex,row.load_kg)}`:''}{row.rir!=null&&!time?` · RIR ${row.rir}`:''}</span>
           <button type="button" className="link" disabled={saving} aria-label={`Editar ${ex.name}, serie ${row.set_number}`} onClick={()=>{setAdding(false);setError('');setEditing({row,reps:viewNumber(row.reps),load:viewNumber(row.load_kg),rir:viewNumber(row.rir)})}}>Editar</button>
           {editing?.row.id===row.id&&<div className="history-cardio-form">
             <label>{time?closedTimedSeriesLabels(ex.name).input:'Repeticiones'}<input inputMode="numeric" disabled={saving} value={editing.reps} onChange={e=>setEditing({...editing,reps:e.target.value})} /></label>
