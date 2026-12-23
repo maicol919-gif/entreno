@@ -9,6 +9,7 @@ import HistoryTab from './screens/History'
 import SettingsTab from './screens/Settings'
 import Progress from './screens/Progress'
 import PhysicalRadar from './screens/PhysicalRadar'
+import AppleHealth from './screens/AppleHealth'
 import { parseRadar, reminderDue, radarDateAfter } from './lib/physicalRadar'
 import ExerciseLibrary from './screens/ExerciseLibrary'
 import { RestBar, RestProvider, useRest } from './rest'
@@ -17,7 +18,7 @@ import UpdateBanner from './UpdateBanner'
 import PasswordRecovery from './screens/PasswordRecovery'
 
 type Tab = 'today' | 'evolution' | 'settings'
-type EvolutionView = 'progress' | 'history' | 'library' | 'radar'
+type EvolutionView = 'progress' | 'history' | 'library' | 'radar' | 'health'
 
 const TABS: [Tab, string, string][] = [
   ['today', 'Hoy', 'home'],
@@ -97,9 +98,10 @@ export default function App() {
           <div className="subtabs" aria-label="Vistas de evolución">
             <button className={evolutionView === 'progress' ? 'active' : ''} onClick={() => setEvolutionView('progress')}>Progreso</button>
             <button className={evolutionView === 'history' ? 'active' : ''} onClick={() => setEvolutionView('history')}>Historial</button>
+            <button className={evolutionView === 'health' ? 'active' : ''} onClick={() => setEvolutionView('health')}>Salud</button>
             <button className={evolutionView === 'library' ? 'active' : ''} onClick={() => setEvolutionView('library')}>Ejercicios</button>
           </div>
-          {evolutionView === 'progress' ? <Progress onRadar={() => setEvolutionView('radar')} /> : evolutionView === 'radar' ? <PhysicalRadar key={auth.user.id} account={auth.user.id} onExit={() => setEvolutionView('progress')} /> : evolutionView === 'history' ? <HistoryTab /> : <ExerciseLibrary />}
+          {evolutionView === 'progress' ? <Progress onRadar={() => setEvolutionView('radar')} /> : evolutionView === 'radar' ? <PhysicalRadar key={auth.user.id} account={auth.user.id} onExit={() => setEvolutionView('progress')} /> : evolutionView === 'history' ? <HistoryTab /> : evolutionView === 'health' ? <AppleHealth key={auth.user.id} /> : <ExerciseLibrary />}
         </>}
         {tab === 'settings' && <SettingsTab />}
       </main>
