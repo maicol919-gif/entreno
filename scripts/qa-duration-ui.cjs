@@ -44,7 +44,7 @@ const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.inva
 const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:authUser.id,exp:2070000000})).toString('base64url')+'.dummy';
 async function main(){
  const br=await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {headless:true,executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
- const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:qaLegRegression?6:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[],gym_photos:qaGym?[{id:'photo-1',path:'test/photo.jpg',note:'Referencia de prueba',created_at:baseDate}]:[]};
+ const db={health_daily_metrics:[],exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:qaLegRegression?6:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[],gym_photos:qaGym?[{id:'photo-1',path:'test/photo.jpg',note:'Referencia de prueba',created_at:baseDate}]:[]};
  if(qaGym)db.exercises.find(e=>e.id==='rear').available=false;
  const blockStage=qaBlock && process.env.QA_BLOCK_STAGE==='1';
  const priorItems=items.map(x=>({...x,sets:3}));
@@ -91,9 +91,9 @@ async function main(){
    if(method==='POST'){
       const input=q.postDataJSON(), rows=Array.isArray(input)?input:[input];
       result=rows.map(x=>name==='sessions'?{id:'s'+(++serial),source:'app',day_id:null,status:'in_progress',started_at:mockStart,ended_at:null,...x}:name==='sets'?{id:'set'+(++serial),done:false,rir:null,is_warmup:false,...x}:name==='exercises'?{id:'row'+(++serial),available:true,...x}:{id:'row'+(++serial),...x});
-      writes.push([name,method,rows]); table.push(...result);
+      writes.push([name,method,rows]); if(name==='health_daily_metrics'){for(const row of rows){const pos=table.findIndex(r=>['user_id','day','metric','source'].every(k=>r[k]===row[k]));if(pos===-1)table.push(row);else table[pos]=row;}}else table.push(...result);
    } else if(method==='DELETE'){
-      writes.push([name,method,result]);
+      writes.push([name,method,result]);if(name==='health_daily_metrics')table.splice(0,table.length);
    } else if(method==='PATCH'){
       const data=q.postDataJSON();writes.push([name,method,data]); const ids=result.map(x=>x.id);
       result=table.filter(x=>ids.includes(x.id)).map(x=>Object.assign(x,data));
@@ -114,6 +114,16 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(process.env.QA_HEALTH==='1'){
+     const xml='<HealthData><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Merge - private name" unit="count" value="200" startDate="2026-12-05 10:00:00 +0100" endDate="2026-12-05 10:05:00 +0100"/><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Merge - private name" unit="count" value="200" startDate="2026-12-05 10:00:00 +0100" endDate="2026-12-05 10:05:00 +0100"/><Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Merge - private name" unit="count/min" value="73" startDate="2026-12-05 10:00:00 +0100" endDate="2026-12-05 10:00:00 +0100"/><Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone" unit="count" value="400" startDate="2026-12-05 10:00:00 +0100" endDate="2026-12-05 10:05:00 +0100"/></HealthData>';
+     const z=require('fflate').zipSync({'apple_health_export/export.xml':Buffer.from(xml),'other.xml':Buffer.from('ignored')});
+     await p.getByRole('navigation').getByRole('button',{name:'Salud',exact:true}).click();
+     await p.getByRole('heading',{name:'Salud',exact:true}).waitFor();await p.getByText('No hay métricas guardadas en este período.').waitFor();
+     const beforeHealthWrites=writes.length; const prepare=async(format)=>{await p.getByLabel('Pasos',{exact:true}).check();await p.locator('input[type=file]').setInputFiles({name:format==='zip'?'export.zip':'export.xml',mimeType:format==='zip'?'application/zip':'application/xml',buffer:format==='zip'?Buffer.from(z):Buffer.from(xml)});await button('Preparar vista previa').click();await p.getByText('0 métricas diarias seleccionadas.',{exact:true}).waitFor();await p.getByLabel(/Merge ·/).check();await p.getByText('1 métricas diarias seleccionadas.',{exact:true}).waitFor();assert.equal(await button('Guardar métricas seleccionadas').isEnabled(),false);await p.getByLabel(/Autorizo guardar/).check();await button('Guardar métricas seleccionadas').click();await p.getByText(/1 métricas diarias guardadas/).waitFor();await p.getByText('Procesando…',{exact:true}).waitFor({state:'hidden'});};
+     await prepare('zip');assert.equal(db.health_daily_metrics.length,1);assert.equal(db.health_daily_metrics[0].value,200);assert.equal(db.health_daily_metrics[0].metric,'steps');assert(!JSON.stringify(db.health_daily_metrics).includes('private name'));
+     await prepare('xml');assert.equal(db.health_daily_metrics.length,1);assert.equal(db.health_daily_metrics[0].value,200);
+     await p.getByLabel(/Confirmo que quiero borrar/).check();assert.equal(await button('Eliminar datos de Salud').isEnabled(),true);await button('Eliminar datos de Salud').scrollIntoViewIfNeeded();await button('Eliminar datos de Salud').tap();await p.getByText(/Se eliminaron las métricas importadas/).waitFor();assert.equal(db.health_daily_metrics.length,0);assert(writes.slice(beforeHealthWrites).every(([name])=>name==='health_daily_metrics'));assert.deepEqual(errors,[]);console.log('PASS health mobile zip/xml local preview, consent, source and metric select, dedup/upsert, delete only health');return;
+   }
    if(process.env.QA_ROMAN_CHAIR==='1'){
      await button('Preparar entrenamiento').click();await button('120 min').click();await button('Empezar sesión').click();
      await p.getByRole('button',{name:'+ Añadir ejercicio / abdomen opcional'}).click();await p.locator('dialog.hoy-add-exercise select').selectOption('hanging');await p.getByLabel('Series',{exact:true}).fill('1');await p.getByRole('button',{name:'Añadir a esta sesión'}).click();await p.getByRole('heading',{name:'Elevaciones de piernas colgado',exact:true}).waitFor();await p.getByLabel('Repeticiones de la serie 1',{exact:true}).waitFor();
@@ -868,6 +878,6 @@ async function main(){
    console.table(rows);
    console.log('PASS mobile preview and saved cardio agree after the workout target has passed');
    assert.deepEqual(errors,[]);
- } catch(e) { if(qaSmith)console.error(await p.locator('body').innerText(),{writes,errors});throw e } finally {await br.close()}
+ } catch(e) { if(qaSmith||process.env.QA_HEALTH==='1')console.error(await p.locator('body').innerText(),{writes,errors});throw e } finally {await br.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

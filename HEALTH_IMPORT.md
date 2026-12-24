@@ -1,0 +1,7 @@
+# Salud · 4.0.45
+
+Galaxy Watch → Merge → Apple Salud → Entreno. La PWA no tiene acceso nativo a HealthKit. El flujo inicial es manual y gratuito: exportar todos los datos de Salud desde el perfil de la app iOS a Archivos, abrir Entreno > Salud, seleccionar métricas y fechas, elegir ZIP/XML, preparar vista previa local, seleccionar las fuentes y consentir el guardado. No se sube el archivo, las rutas, notas médicas, metadatos de dispositivo ni otros datos de salud. RLS de propietario; métricas agregadas separadas del historial de fuerza/cardio. Las filas coincidentes por usuario/día/métrica/fuente se actualizan sin duplicarse. Debe usarse un export completo, no un archivo parcial. Fuentes independientes, pulso medio de muestras y sueño por fecha local. Registros acumulativos ambiguos por solapamiento se omiten con aviso. Límite archivo 48 MB, XML descomprimido 80 MB. No se cambia automáticamente carga, intensidad ni entrenamiento según estas métricas.
+
+La sincronización automática necesita acceso autorizado a Salud desde iPhone (Atajos o HealthKit nativo). No existe esa autorización ni una app nativa compilada/firmada/prueba en este desarrollo; esta versión no promete sincronización en segundo plano. No crear un webhook anónimo ni almacenar un token de Supabase persistente en Atajos; una siguiente fase requerirá un método de autenticación revocable, consentimiento de métricas y prueba con el dispositivo.
+
+Fuente: https://support.apple.com/es-es/guide/iphone/iph5ede58c3d/ios

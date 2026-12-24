@@ -1,3 +1,7 @@
+## 4.0.45
+
+- Apartado Salud con importación privada y voluntaria Apple Salud ZIP/XML, vista previa local, consentimiento de métricas/fechas/fuentes, deduplicación, consulta y eliminación aislada por cuenta. Sin sincronización automática ni cambios en el historial.
+
 ## 4.0.34
 
 - Variante voluntaria «Dos cuestas» en Cardio → Cambiar, con recuperación entre subidas y los mismos límites de intensidad, tiempo y registro de la caminata inclinada habitual.

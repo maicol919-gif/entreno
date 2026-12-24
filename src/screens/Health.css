@@ -1,0 +1,14 @@
+.health-screen .card {display:grid;gap:12px}
+.health-screen p,.health-screen li{line-height:1.55}
+.health-screen ol{padding-left:1.25rem}
+.health-screen label{display:grid;gap:6px;min-width:0}
+.health-screen fieldset{margin:0;padding:12px;border:1px solid var(--line);border-radius:12px;display:grid;gap:12px;min-width:0}
+.health-screen label.health-check{display:flex;align-items:flex-start;gap:10px}
+.health-screen input[type=checkbox]{width:20px;height:20px;flex:none;margin-top:3px;accent-color:var(--accent)}
+.health-screen input[type=file],.health-screen input[type=date],.health-screen select{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+.health-list{list-style:none;padding:0;max-height:420px;overflow:auto;display:grid;gap:8px;margin:0}
+.health-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.health-list li small{display:block;color:var(--muted);overflow-wrap:anywhere}
+.health-list li b{white-space:nowrap}
+
+.health-screen button {scroll-margin-bottom:130px}
