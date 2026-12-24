@@ -1,0 +1,10 @@
+import type {HealthMetric} from './healthImport'
+export const healthSyncRecipes:Record<HealthMetric,{status:'pilot'|'verify'|'manual',field:string,method:string,guard:string}>={
+  steps:{status:'pilot',field:'steps',method:'Pasos · suma de valores de un solo día y una sola fuente (Merge).',guard:'Ordenar por inicio; si faltan muestras, se cruzan medianoche o hay solapamientos, no enviar la métrica.'},
+  resting_heart_rate:{status:'verify',field:'resting_heart_rate',method:'Frecuencia cardíaca en reposo · media de muestras del tipo reposo, en latidos/min.',guard:'No usar la mínima del pulso normal; quitar duplicados exactos y confirmar tipo y unidad en iPhone.'},
+  average_heart_rate:{status:'verify',field:'average_heart_rate',method:'Frecuencia cardíaca · media aritmética de las muestras del día, en latidos/min.',guard:'Una sola fuente, sin duplicados exactos. Es media de muestras, no media ponderada de todo el día.'},
+  active_energy_kcal:{status:'verify',field:'active_energy_kcal',method:'Energía activa / calorías activas · suma en kcal (no energía basal ni total).',guard:'Convertir kJ a kcal si fuera necesario; omitir la métrica si los intervalos se solapan o cruzan medianoche.'},
+  exercise_minutes:{status:'verify',field:'exercise_minutes',method:'Minutos de ejercicio de Apple Salud · suma del valor en minutos.',guard:'No sumar duración de entrenamientos, ni estimar a partir de pasos o calorías. Ordenar intervalos y omitir si se solapan.'},
+  sleep_minutes:{status:'manual',field:'sleep_minutes',method:'Sueño: unir intervalos dormido (incluidas fases), por fecha local.',guard:'Excluir despierto y en cama; no sumar intervalos superpuestos. Mantener ZIP/XML hasta validar la unión y el cruce medianoche.'},
+  workout_count:{status:'manual',field:'workout_count',method:'Contar entrenamientos reales registrados como Workout/HKWorkout, no minutos de ejercicio.',guard:'No confundir con muestras de actividad. Mantener ZIP/XML hasta comprobar lectura específica de entrenamientos en el iPhone.'},
+}

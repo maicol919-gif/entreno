@@ -27,6 +27,7 @@ grant select,insert,update,delete on public.health_daily_metrics to authenticate
 create policy own on public.health_daily_metrics for all to authenticated using (auth.uid()=user_id) with check(auth.uid()=user_id);
 `);
 await db.exec(readFileSync(new URL('../supabase/migrations/20261224012210_health_sync_owner_write_only_revocable.sql',import.meta.url),'utf8'));
+await db.exec(readFileSync(new URL('../supabase/migrations/20261224013439_health_sync_attempt_status.sql',import.meta.url),'utf8'));
 const activate=async(role,uid='')=>{await db.exec('reset role');await q('select set_config(\'request.jwt.claim.sub\',$1,false)',[uid]);await db.exec('set role '+role)};
 const issue=async(h,m)=>scalar('select public.issue_health_sync_credential($1,$2)',[h,m]);
 const list=async()=>scalar('select public.list_health_sync_credentials()');
@@ -58,6 +59,7 @@ await cooldown(H);
 check('idempotent retry', (await ingest(H,payload)).status===200);await db.exec('reset role');check('retry timestamp same',(await scalar('select updated_at::text from public.health_daily_metrics'))===timestamp);
 await cooldown(H);
 check('reject out of scope, atomic', (await ingest(H,{version:1,days:[{day:date,metrics:{steps:999,workout_count:1}}]})).status===400);await db.exec('reset role');check('no partial write', (await scalar('select value from public.health_daily_metrics'))===123);
+await activate('authenticated',A);const afterError=(await list())[0];check('own attempt metadata records failed authorized attempt without revealing payload or hash',Date.parse(afterError.last_attempt_at)>=Date.parse(afterError.last_used_at)&&!('token_hash' in afterError)&&!('user_id' in afterError));await activate('authenticated',B);check('owner B cannot view attempt metadata',(await list()).length===0);
 await cooldown(H);check('reject injected owner',(await ingest(H,{...payload,user_id:B})).status===400);
 await cooldown(H);check('reject duplicated day',(await ingest(H,{version:1,days:[payload.days[0],payload.days[0]]})).status===400);
 await cooldown(H);check('reject invalid number',(await ingest(H,{version:1,days:[{day:date,metrics:{steps:-1}}]})).status===400);

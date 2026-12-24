@@ -69,6 +69,9 @@ export default function Health({account}:{account:string}){
     if(!deleteConfirm||busy)return
     setBusy(true);setDeleteMessage('')
     try{
+      const status=await supabase.rpc('list_health_sync_credentials')
+      if(status.error||!Array.isArray(status.data))throw Error('credential status unavailable')
+      if(status.data.some((c:{revoked_at:string|null;expires_at:string})=>!c.revoked_at&&Date.parse(c.expires_at)>Date.now())){setDeleteMessage('Revoca primero la credencial de sincronización activa en Atajos; así no volverán a importarse datos.');return}
       const {error}=await supabase.from('health_daily_metrics').delete().eq('user_id',account)
       if(error)throw error
       setDeleteMessage('Se eliminaron las métricas importadas de Salud. Tu historial de Entreno no cambia.');setDeleteConfirm(false);await read()
@@ -105,7 +108,7 @@ export default function Health({account}:{account:string}){
       </fieldset>}
       {busy&&<p role="status">Procesando…</p>}{message&&<p role="status">{message}</p>}</>}
     </section>
-    <HealthSync/>
+    <HealthSync onRefresh={()=>void read()}/>
     <section className="card"><button type="button" className="ghost" aria-expanded={showPrivacy} onClick={()=>setShowPrivacy(v=>!v)}>Privacidad y eliminación</button>{showPrivacy&&<><h3>Privacidad</h3><p>Si dejas de usar la integración, revoca primero la credencial automática para que no vuelvan a importarse datos. Puedes eliminar las métricas sin afectar tus entrenamientos.</p>
     <label className="health-check"><input type="checkbox" disabled={busy} checked={deleteConfirm} onChange={e=>setDeleteConfirm(e.target.checked)}/>Confirmo que quiero borrar todas las métricas de Salud importadas.</label>
     <button type="button" className="ghost" disabled={!deleteConfirm||busy} onClick={()=>void remove()}>Eliminar datos de Salud</button>{deleteMessage&&<p role="status">{deleteMessage}</p>}</>}

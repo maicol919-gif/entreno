@@ -38,3 +38,9 @@ body:has(.health-screen) main{padding-bottom:calc(190px + env(safe-area-inset-bo
 html:has(.health-screen){scroll-behavior:auto}
 .health-screen button{touch-action:manipulation;transition:none}
 .health-screen button:active{transform:none}
+.health-sync-status{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.health-sync-status small{color:var(--muted);font-size:.77rem;line-height:1.35}
+.health-sync-recipes{display:grid;gap:8px}
+.health-sync-recipes article{display:grid;gap:5px;border:1px solid var(--line);padding:10px;border-radius:12px;font-size:.81rem}
+.health-sync-recipes article small{color:var(--accent);line-height:1.3}
+.health-sync-recipes article p{margin:0}

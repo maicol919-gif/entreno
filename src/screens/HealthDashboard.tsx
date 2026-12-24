@@ -18,7 +18,7 @@ export default function HealthDashboard({rows,start,end}:{rows:HealthDailyMetric
   const y=(value:number)=>spread>0?height-pad-(value-series.min!)/spread*(height-pad*2):height/2
   if(!source)return <p>No hay métricas guardadas en este período.</p>
   return <div className="health-dashboard">
-    <div className="health-dashboard-source"><label>Fuente de datos<select value={source} onChange={e=>setPickedSource(e.target.value)}>{options.map(s=><option key={s}>{s==='apple_health_shortcut'?'Atajo iPhone':s}</option>)}</select></label><p className="muted">Última fecha registrada: <strong>{newest}</strong></p></div>
+    <div className="health-dashboard-source"><label>Fuente de datos<select value={source} onChange={e=>setPickedSource(e.target.value)}>{options.map(s=><option key={s}>{s==='apple_health_shortcut'?'Atajo iPhone':s}</option>)}</select></label><p className="muted">Última fecha registrada: <strong>{newest}</strong>{options.length>1?' · '+options.length+' fuentes independientes':''}</p>{options.includes('apple_health_shortcut')&&source!=='apple_health_shortcut'&&<button type="button" className="ghost" onClick={()=>setPickedSource('apple_health_shortcut')}>Ver datos del Atajo iPhone</button>}</div>
     <div className="health-summary" aria-label="Último registro por métrica">
       {summary.map(({metric:m,latest})=><button type="button" className={'health-tile'+(metric===m?' selected':'')} aria-pressed={metric===m} key={m} onClick={()=>setPickedMetric(m)}>
         <span>{healthLabels[m][0]}</span><strong>{latest?formatHealth(latest):'Sin datos'}</strong><small>{latest?shortDate(latest.day)+(latest.day===end?' · hoy':' · último dato'):'No registrado en este período'}</small>

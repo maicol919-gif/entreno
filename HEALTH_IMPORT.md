@@ -21,3 +21,13 @@ https://developer.apple.com/documentation/healthkit/hkerror/errordatabaseinacces
 https://support.apple.com/guide/shortcuts-mac/apd455c82f02/mac .
 
 Prueba local SQL: `node scripts/qa-health-sync-sql.mjs`.
+
+## 4.0.48 · Activación simplificada
+
+El Atajo puede enviar un objeto plano de un día: day (fecha local yyyy-MM-dd de ayer) y steps (número). La API transforma ese cuerpo al formato v1 canónico y conserva todas las validaciones anteriores de propietario, fecha, alcance, límites y deduplicación. Los otros campos planos permitidos son resting_heart_rate, average_heart_rate, active_energy_kcal, exercise_minutes, sleep_minutes y workout_count; se omiten cuando no se obtiene una medida válida. Cada campo debe ser numérico, no un texto. No se acepta source ni user_id, ni el envío de muestras crudas o identificadores.
+
+El piloto todavía requiere creación en iPhone, permiso de Salud por tipo, selección de fuente Merge y comprobación con el valor manual de la misma fecha. Ordenar las muestras y no enviar indicadores acumulativos si sus intervalos se solapan o atraviesan medianoche. Para pulso y reposo se dispone de recetas por muestra (no equivalentes a una media ponderada del día), energía y ejercicio por fuente única. El sueño requiere unión de intervalos dormidos y comprobación de cruce de fecha; la lectura específica de Workout no está demostrada. Por eso sueño y entrenamientos quedan en ZIP/XML y no se autoriza su envío desde la interfaz de Atajos todavía. Los demás tipos requieren prueba en dispositivo antes de su activación efectiva.
+
+Se muestra último intento autorizado y última recepción confirmada sin exponer claves ni valores, y se vuelve a cargar el panel al comprobar conexión. Las respuestas HTTP erróneas se interpretan en la guía. Se bloquea el borrado de Salud mientras una credencial activa podría repoblar datos. No se altera el historial de fuerza ni cardio.
+
+Referencias: https://support.apple.com/es-es/108779 (prioridad de fuentes); https://developer.apple.com/documentation/healthkit/hkstatistics (estadísticas); https://developer.apple.com/documentation/healthkit/hkcategoryvaluesleepanalysis (sueño).

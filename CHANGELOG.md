@@ -1,3 +1,7 @@
+## 4.0.48
+
+- Atajos simplificado: JSON plano de un día y recetas por métrica con límites de validación. Estado de último intento autorizado y recepción, actualización del panel, guardas de borrado y separación de fuentes. Sueño y entrenamientos siguen manuales hasta comprobar lectura y unión de intervalos.
+
 ## 4.0.47
 
 - Panel Salud con resumen de la última fecha por métrica, evolución diaria separada por fuente y ausencias sin ceros. Preparación segura de sincronización vía Atajos de iPhone con credencial revocable y caducidad; queda pendiente la primera ejecución autorizada del iPhone.
