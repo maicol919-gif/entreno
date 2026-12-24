@@ -2,18 +2,13 @@ import { useEffect, useState } from 'react'
 import { loadHealthExport } from '../lib/healthArchive'
 import { supabase } from '../lib/supabase'
 import { HEALTH_METRICS, parseAppleHealthXml, type HealthMetric, type HealthDailyMetric } from '../lib/healthImport'
+import HealthDashboard from './HealthDashboard'
+import HealthSync from './HealthSync'
+import {healthLabels as labels,formatHealth as format} from '../lib/healthDashboard'
 import './Health.css'
 
-const labels: Record<HealthMetric, [string,string]> = {
-  steps:['Pasos','pasos'], resting_heart_rate:['Pulso en reposo','lpm'], average_heart_rate:['Pulso medio de muestras','lpm'],
-  sleep_minutes:['Sueño registrado','min'], active_energy_kcal:['Energía activa','kcal'], exercise_minutes:['Tiempo de ejercicio','min'], workout_count:['Entrenamientos registrados','sesiones'],
-}
 const dayAt = (offset: number) => {const d = new Date();d.setDate(d.getDate()+offset);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 const rowKey = (r: HealthDailyMetric) => [r.day,r.metric,r.source].join('|')
-const format = (r: HealthDailyMetric) => r.metric==='sleep_minutes' || r.metric==='exercise_minutes'
-  ? (r.value>=60? Math.floor(r.value/60)+' h '+Math.round(r.value%60)+' min':Math.round(r.value)+' min')
-  : new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(r.value)+' '+labels[r.metric][1]
-
 export default function Health({account}:{account:string}){
   const [selected,setSelected]=useState<HealthMetric[]>([])
   const [start,setStart]=useState(dayAt(-29)), [end,setEnd]=useState(dayAt(0))
@@ -22,7 +17,8 @@ export default function Health({account}:{account:string}){
   const [sources,setSources]=useState<string[]>([]), [warnings,setWarnings]=useState<string[]>([])
   const [saved,setSaved]=useState<HealthDailyMetric[]>([]), [busy,setBusy]=useState(false), [loading,setLoading]=useState(true)
   const [message,setMessage]=useState(''), [loadError,setLoadError]=useState(''), [confirm,setConfirm]=useState(false)
-  const [viewDays,setViewDays]=useState(30), [viewMetric,setViewMetric]=useState<HealthMetric|'all'>('all')
+  const [viewDays,setViewDays]=useState(30)
+  const [showImport,setShowImport]=useState(true), [showPrivacy,setShowPrivacy]=useState(false)
   const [deleteConfirm,setDeleteConfirm]=useState(false), [deleteMessage,setDeleteMessage]=useState('')
   const previewRows = (preview??[]).filter(r=>sources.includes(r.source)&&r.day>=start&&r.day<=end&&selected.includes(r.metric))
   const validRange=start && end && start<=end && end<=dayAt(0)
@@ -79,21 +75,17 @@ export default function Health({account}:{account:string}){
     }catch{setDeleteMessage('No se pudo confirmar la eliminación. Inténtalo de nuevo.')}
     finally{setBusy(false)}
   }
-  const visible=saved.filter(r=>viewMetric==='all'||r.metric===viewMetric)
   const previewSources=[...new Set((preview??[]).map(r=>r.source))].sort()
   return <section className="screen health-screen">
     <h2>Salud</h2>
-    <p className="muted">Galaxy Watch → Merge → Apple Salud → Entreno. Consulta las métricas autorizadas desde tu cuenta en el móvil o PC.</p>
-    <aside className="card"><h3>Importación privada</h3><p>El archivo se analiza en tu dispositivo. Solo se guardan las métricas diarias, fechas y fuentes que confirmes; no se envía el archivo original, etiquetas de dispositivo ni otros datos de Salud. Esta primera conexión es manual, no sincroniza automáticamente ni modifica tus entrenamientos.</p></aside>
-    <section className="card">
-      <h3>Mis datos de Salud</h3>
-      <label>Período <select value={viewDays} onChange={e=>setViewDays(Number(e.target.value))}><option value={7}>7 días</option><option value={30}>30 días</option><option value={90}>90 días</option><option value={365}>365 días</option></select></label>
-      <label>Métrica <select value={viewMetric} onChange={e=>setViewMetric(e.target.value as HealthMetric|'all')}><option value="all">Todas</option>{HEALTH_METRICS.map(m=><option key={m} value={m}>{labels[m][0]}</option>)}</select></label>
-      {loading?<p role="status">Cargando datos…</p>:loadError?<><p role="alert">{loadError}</p><button className="ghost" onClick={()=>void read()}>Reintentar</button></>:visible.length?<ul className="health-list" aria-label="Métricas guardadas">{visible.map(r=><li key={rowKey(r)}><div><strong>{labels[r.metric][0]}</strong><small>{r.day} · {r.source}</small></div><b>{format(r)}</b></li>)}</ul>:<p>No hay métricas guardadas en este período.</p>}
-      <p className="muted">El sueño se agrupa por fecha local y el pulso medio es la media de muestras disponibles, no del día completo. Las fuentes se muestran por separado para evitar sumar el mismo dato dos veces. Son estimaciones del dispositivo, no diagnósticos ni criterios automáticos de carga o recuperación.</p>
+    <p className="muted">Galaxy Watch → Merge → Apple Salud → Entreno</p>
+    <section className="card health-overview">
+      <div className="health-overview-head"><h3>Mis datos de Salud</h3><label>Período <select value={viewDays} onChange={e=>setViewDays(Number(e.target.value))}><option value={7}>7 días</option><option value={30}>30 días</option><option value={90}>90 días</option><option value={365}>365 días</option></select></label></div>
+      {loading?<p role="status">Cargando datos…</p>:loadError?<><p role="alert">{loadError}</p><button className="ghost" onClick={()=>void read()}>Reintentar</button></>:<HealthDashboard rows={saved} start={dayAt(1-viewDays)} end={dayAt(0)}/>}
     </section>
     <section className="card">
-      <h3>Importar Apple Salud</h3>
+      <button type="button" className="ghost" aria-expanded={showImport} onClick={()=>setShowImport(v=>!v)}>{showImport?'Ocultar importación':'Importar / actualizar datos'}</button>
+      {showImport&&<><h3>Importar Apple Salud</h3><p className="muted">Importación privada manual. El archivo se analiza en tu dispositivo; solo se guardan las métricas que confirmes. No se envía el archivo original ni se modifican tus entrenamientos.</p>
       <ol><li>En iPhone abre Salud, toca tu perfil y selecciona Exportar todos los datos de salud.</li><li>Guarda el ZIP completo en Archivos y selecciónalo aquí. No hace falta enviarlo a nadie.</li></ol>
       <fieldset disabled={busy}><legend>1. ¿Qué quieres importar?</legend>
       {HEALTH_METRICS.map(m=><label className="health-check" key={m}><input type="checkbox" checked={selected.includes(m)} onChange={e=>{invalidate();setSelected(old=>e.target.checked?[...old,m]:old.filter(k=>k!==m))}}/>{labels[m][0]}</label>)}
@@ -111,11 +103,12 @@ export default function Health({account}:{account:string}){
         <label className="health-check"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>Autorizo guardar estas métricas en mi cuenta privada de Entreno. Las coincidencias de fecha, métrica y fuente se reemplazan por los valores de este archivo.</label>
         <button disabled={!confirm||!previewRows.length||busy} onClick={()=>void upload()}>Guardar métricas seleccionadas</button>
       </fieldset>}
-      {busy&&<p role="status">Procesando…</p>}{message&&<p role="status">{message}</p>}
+      {busy&&<p role="status">Procesando…</p>}{message&&<p role="status">{message}</p>}</>}
     </section>
-    <section className="card"><h3>Privacidad</h3><p>Si dejas de usar la integración, elimina todas las métricas importadas sin afectar tus entrenamientos.</p>
+    <HealthSync/>
+    <section className="card"><button type="button" className="ghost" aria-expanded={showPrivacy} onClick={()=>setShowPrivacy(v=>!v)}>Privacidad y eliminación</button>{showPrivacy&&<><h3>Privacidad</h3><p>Si dejas de usar la integración, revoca primero la credencial automática para que no vuelvan a importarse datos. Puedes eliminar las métricas sin afectar tus entrenamientos.</p>
     <label className="health-check"><input type="checkbox" disabled={busy} checked={deleteConfirm} onChange={e=>setDeleteConfirm(e.target.checked)}/>Confirmo que quiero borrar todas las métricas de Salud importadas.</label>
-    <button type="button" className="ghost" disabled={!deleteConfirm||busy} onClick={()=>void remove()}>Eliminar datos de Salud</button>{deleteMessage&&<p role="status">{deleteMessage}</p>}
+    <button type="button" className="ghost" disabled={!deleteConfirm||busy} onClick={()=>void remove()}>Eliminar datos de Salud</button>{deleteMessage&&<p role="status">{deleteMessage}</p>}</>}
     </section>
   </section>
 }

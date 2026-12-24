@@ -1,3 +1,7 @@
+## 4.0.47
+
+- Panel Salud con resumen de la última fecha por métrica, evolución diaria separada por fuente y ausencias sin ceros. Preparación segura de sincronización vía Atajos de iPhone con credencial revocable y caducidad; queda pendiente la primera ejecución autorizada del iPhone.
+
 ## 4.0.46
 
 - Reconoce exportaciones ZIP localizadas de Apple Salud (incluida exportación.xml), valida la raíz HealthData y excluye CDA clínico, rutas y archivos ambiguos. Límites de extracción y pruebas de regresión.

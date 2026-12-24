@@ -12,3 +12,29 @@
 .health-list li b{white-space:nowrap}
 
 .health-screen button {scroll-margin-bottom:130px}
+.health-overview-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.health-overview-head label{font-size:.76rem;color:var(--muted)}
+.health-dashboard{display:grid;gap:12px}
+.health-dashboard-source{display:grid;gap:5px}
+.health-dashboard-source label,.health-dashboard-source p{font-size:.8rem;margin:0}
+.health-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.health-summary .health-tile{text-align:left;display:flex;flex-direction:column;align-items:start;gap:4px;padding:9px 10px;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:11px;min-width:0;color:var(--text);min-height:84px}
+.health-summary .health-tile.selected{border-color:var(--accent);background:rgba(var(--accent-rgb),.07)}
+.health-tile span{font-size:.74rem;line-height:1.15;color:var(--muted);font-weight:600}
+.health-tile strong{font-size:clamp(.95rem,4vw,1.22rem);line-height:1.15;font-weight:800;overflow-wrap:anywhere}
+.health-tile small{font-size:.67rem;color:var(--muted);line-height:1.2}
+.health-graph{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.health-graph svg{display:block;width:100%;height:auto;color:var(--muted)}
+.health-graph-range{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:.78rem}
+.health-graph p,.health-explain{font-size:.78rem;margin:0}
+@media(min-width:650px){.health-summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.health-sync-guide{display:grid;gap:8px;font-size:.85rem}
+.health-sync-guide code,.health-sync-guide pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;min-width:0}
+.health-secret{display:grid;gap:8px;padding:12px;border:1px solid var(--accent);border-radius:12px;min-width:0}
+.health-secret input{width:100%;min-width:0}
+/* Maintain stable document height as controls receive/release focus on mobile. */
+body:has(.health-screen) main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+.health-screen{animation:none}
+html:has(.health-screen){scroll-behavior:auto}
+.health-screen button{touch-action:manipulation;transition:none}
+.health-screen button:active{transform:none}
