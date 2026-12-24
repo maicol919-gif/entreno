@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { unzipSync, strFromU8 } from 'fflate'
+import { loadHealthExport } from '../lib/healthArchive'
 import { supabase } from '../lib/supabase'
 import { HEALTH_METRICS, parseAppleHealthXml, type HealthMetric, type HealthDailyMetric } from '../lib/healthImport'
 import './Health.css'
@@ -8,31 +8,11 @@ const labels: Record<HealthMetric, [string,string]> = {
   steps:['Pasos','pasos'], resting_heart_rate:['Pulso en reposo','lpm'], average_heart_rate:['Pulso medio de muestras','lpm'],
   sleep_minutes:['Sueño registrado','min'], active_energy_kcal:['Energía activa','kcal'], exercise_minutes:['Tiempo de ejercicio','min'], workout_count:['Entrenamientos registrados','sesiones'],
 }
-const MAX_INPUT = 48*1024*1024
-const MAX_XML = 80*1024*1024
 const dayAt = (offset: number) => {const d = new Date();d.setDate(d.getDate()+offset);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 const rowKey = (r: HealthDailyMetric) => [r.day,r.metric,r.source].join('|')
 const format = (r: HealthDailyMetric) => r.metric==='sleep_minutes' || r.metric==='exercise_minutes'
   ? (r.value>=60? Math.floor(r.value/60)+' h '+Math.round(r.value%60)+' min':Math.round(r.value)+' min')
   : new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(r.value)+' '+labels[r.metric][1]
-
-async function loadHealthExport(file: File): Promise<string> {
-  if(file.size>MAX_INPUT) throw new Error('El archivo supera 48 MB. Extrae export.xml del ZIP si es posible o usa una exportación más pequeña.')
-  if(file.name.toLowerCase().endsWith('.zip')){
-    const input=new Uint8Array(await file.arrayBuffer());let count=0
-    const entries=unzipSync(input,{filter:entry=>{
-      const isXml=/(^|\/)export\.xml$/i.test(entry.name)
-      if(!isXml) return false
-      if(++count>1 || entry.originalSize>MAX_XML) throw new Error('ZIP con varias exportaciones o XML mayor de 80 MB. Extrae un export.xml válido.')
-      return true
-    }})
-    const values=Object.values(entries)
-    if(values.length!==1 || values[0].length>MAX_XML) throw new Error('No se encontró un export.xml válido dentro del ZIP.')
-    return strFromU8(values[0])
-  }
-  if(file.name.toLowerCase().endsWith('.xml')) return file.text()
-  throw new Error('Selecciona el ZIP o export.xml de Apple Salud.')
-}
 
 export default function Health({account}:{account:string}){
   const [selected,setSelected]=useState<HealthMetric[]>([])

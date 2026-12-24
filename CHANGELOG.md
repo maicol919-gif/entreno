@@ -1,3 +1,7 @@
+## 4.0.46
+
+- Reconoce exportaciones ZIP localizadas de Apple Salud (incluida exportación.xml), valida la raíz HealthData y excluye CDA clínico, rutas y archivos ambiguos. Límites de extracción y pruebas de regresión.
+
 ## 4.0.45
 
 - Apartado Salud con importación privada y voluntaria Apple Salud ZIP/XML, vista previa local, consentimiento de métricas/fechas/fuentes, deduplicación, consulta y eliminación aislada por cuenta. Sin sincronización automática ni cambios en el historial.
