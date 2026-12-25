@@ -17,7 +17,7 @@ describe('explicit exercise options from reels', () => {
   it('reuses the available account entry, excludes variants from auto plans and retains unilateral behavior', () => {
     const curl = manual(ONE_ARM_PREACHER), crunch = manual(DECLINE_CRUNCH)
     expect(manualExerciseOptions(plan,[curl,crunch],'predicador')[0]?.exercise).toBe(curl)
-    expect(manualExerciseOptions(plan,[{...crunch,available:false}],'crunch')).toEqual([])
+    expect(manualExerciseOptions(plan,[{...crunch,available:false}],'crunch declinado')).toEqual([])
     expect([curl,crunch].map(availableForWorkout)).toEqual([false,false])
     expect([curl.name,crunch.name].map(sideChangeSeconds)).toEqual([15,null])
   })
@@ -37,7 +37,7 @@ describe('explicit exercise options from reels', () => {
     const updated = addSessionExercise(plan,crunch,'day',2)!
     expect(plan.items).toEqual([])
     expect(updated.items).toEqual([expect.objectContaining({exercise_id:crunch.id,manuallyAdded:true,sets:2})])
-    expect(manualExerciseOptions(updated,[{...crunch,name:crunch.name.toUpperCase()}],'crunch')).toEqual([])
+    expect(manualExerciseOptions(updated,[{...crunch,name:crunch.name.toUpperCase()}],'crunch declinado')).toEqual([])
   })
 })
 
@@ -53,4 +53,15 @@ it('seated calf substitution keeps the original slot, other items and series, on
   expect(base.items[0]).toEqual(a)
   expect(replaceUnstartedCalf(base,'a',newEx,1)).toBeNull()
   expect(newEx.load_type).toBe('per_side')
+})
+
+it('conserva las tres opciones de core como manuales y no altera rutinas', async()=>{
+  const {REVERSE_CRUNCH,VERTICAL_SCISSORS,SEATED_PEDAL}=await import('./manualExercise')
+  for(const name of [REVERSE_CRUNCH,VERTICAL_SCISSORS,SEATED_PEDAL]){
+    const ex=manual(name)
+    expect(availableForWorkout(ex)).toBe(false)
+    expect(ex.load_type).toBe('bodyweight')
+    expect(manualExerciseOptions({...plan,items:[{...addSessionExercise(plan,ex,'day',2)!.items[0]}]},[ex],name)).toEqual([])
+  }
+  expect(plan.items).toEqual([])
 })

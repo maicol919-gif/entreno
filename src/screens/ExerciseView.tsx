@@ -588,6 +588,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>
 
       </div>
+      {canAdjustEquipment && <EquipmentSettings key={exercise.id + String(practice)} exercise={exercise} practice={practice}/> }
       <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{timed ? `${rx.sets} series por tiempo` : `${rx.sets} × ${rx.repMin}–${rx.repMax} · RIR objetivo ${rx.rirTarget}`}</>}</p>
       {pending > 0 && <p className="muted">Por sincronizar: {pending} serie(s) pendientes de guardar.</p>}
       {exercise.fixed_note && !/^anota la inclinaci[oó]n del banco/i.test(exercise.fixed_note.trim()) && !timed && <p className="fixed">{exercise.fixed_note}</p>}
@@ -701,7 +702,10 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           {curl37Active&&<p role="status">{sets?.filter(r=>r.done).length ?? 0}/10 miniseries{methodRest>0?' · Descanso '+Math.floor(methodRest/60)+':'+String(methodRest%60).padStart(2,'0'):''}</p>}
         </section>
       )}
-      {canAdjustEquipment && <EquipmentSettings key={exercise.id + String(practice)} exercise={exercise} practice={practice}/> }
+      {!curl37Active && exercise.muscle_primary==='Cuádriceps' && /extensi[oó]n.*(?:cu[aá]driceps|pierna)/i.test(exercise.name) && <details className="card exercise-context-card workout-fold">
+        <summary><span><strong>Repertorio opcional · 3/7</strong><small>Solo para un día de prueba, no cambia el plan</small></span><span className="workout-fold-icon" aria-hidden="true">⌄</span></summary>
+        <div className="workout-fold-content"><p>Si eliges probarlo en lugar de las series habituales, empieza con una sola ronda de extensión de cuádriceps, carga moderada y 3, 4, 5, 6 y 7 repeticiones, con 15 s entre miniseries. Detente si pierdes técnica, aparece dolor o no conservas margen.</p><p className="muted">No es una recomendación automática: no se añade volumen ni se cambia el principal. El registro especial 3/7 actual solo está disponible para el curl; no registres las miniseries como series normales ni como un récord comparable. La extensión es preferible a probarlo primero en hack.</p></div>
+      </details>}
       {methodError&&<p className="err" role="alert">{methodError}</p>}
       <section className="card">
         {superset && <div className="superset-option exercise-superset">

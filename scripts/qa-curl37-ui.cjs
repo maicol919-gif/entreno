@@ -105,6 +105,8 @@ async function main(){
       await complete(i);
       if(i===5) await p.getByRole('status').filter({hasText:/2:([23]\d)/}).waitFor();
     }
+    // La última miniserie se refleja optimistamente; espera confirmación de persistencia.
+    for(let i=0;i<100 && db.sets.filter(r=>r.exercise_id==='push'&&r.done).length<10;i++) await new Promise(resolve=>setTimeout(resolve,25));
     assert.equal(db.sets.filter(r=>r.exercise_id==='push'&&r.done).length,10);
     await p.getByRole('status').filter({hasText:'10/10 miniseries'}).waitFor();
     assert.equal(await p.getByRole('status').filter({hasText:/10\/10 miniseries · Descanso/}).count(),0);

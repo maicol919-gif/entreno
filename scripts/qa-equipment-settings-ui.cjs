@@ -94,6 +94,9 @@ async function main(){
    const panel=p.getByRole('region',{name:'Ajustes de máquina'});
    await p.getByLabel('Repeticiones de la serie 1',{exact:true}).waitFor();
    const previousWrites=writes.length;
+   assert.equal(await panel.locator('select').count(),0);
+   const layout=await panel.evaluate(el=>({panel:el.getBoundingClientRect().top,title:document.querySelector('.exercise-title-actions').getBoundingClientRect().bottom,record:document.querySelector('fieldset').getBoundingClientRect().top,height:el.getBoundingClientRect().height}));
+   assert.ok(layout.panel-layout.title < 35 && layout.panel < layout.record && layout.height < 95,JSON.stringify(layout));
    assert.equal(await panel.locator('input').count(),0);
    await panel.getByRole('button',{name:'Guardar mi primer ajuste'}).click();
    await panel.getByLabel('Asiento',{exact:true}).selectOption('4');
@@ -122,6 +125,7 @@ async function main(){
    assert.equal(await panel.getByLabel('Asiento',{exact:true}).count(),0);
    assert.equal(await panel.getByLabel('Respaldo',{exact:true}).count(),0);
    assert.equal(await panel.locator('input').count(),0);
+   await ctx.setOffline(true);
    await panel.getByLabel('Altura de polea',{exact:true}).selectOption('Baja');
    await panel.getByLabel('Accesorio',{exact:true}).selectOption('Asa individual');
    await panel.getByRole('button',{name:'Guardar',exact:true}).click();
@@ -129,16 +133,42 @@ async function main(){
    assert.match(await panel.innerText(),/Accesorio\s+Asa individual/);
    const v3=await p.evaluate(()=>JSON.parse(localStorage.getItem('entreno.equipment.v3.lateral')));
    assert.deepEqual(v3,{pulley:'Baja',handle:'Asa individual'});
+   await ctx.setOffline(false);
+   assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('entreno.equipment.v3.push'))),{seat:'4',back:'2'});
    assert.deepEqual(writes.slice(cableWrites).map(([table,method])=>[table,method]),[]);
    if(process.env.QA_SCREENSHOT) await panel.screenshot({path:process.env.QA_SCREENSHOT});
    await button('← Sesión').click();
    await plan.getByRole('button',{name:/^Press de pecho máquina horizontal/}).click();
    const first=p.locator('fieldset .set').first();
+   assert.equal(await first.getByRole('combobox').inputValue(),'');
    await first.getByLabel('Carga de la serie 1',{exact:true}).fill('80');
-   await first.getByRole('combobox').selectOption('2');
    await first.getByRole('button',{name:'Serie hecha'}).click();
+   await p.getByText('¿Cuántas repeticiones te quedaban?',{exact:false}).waitFor();
+   assert.equal(db.sets.find(row=>row.exercise_id==='push'&&row.set_number===1).rir,null);
+   await button('No sé · guardar sin RIR').click();
    await p.waitForFunction(()=>document.querySelector('fieldset .set button.check.on') !== null);
+   const second=p.locator('fieldset .set').nth(1);
+   await second.getByLabel('Carga de la serie 2',{exact:true}).fill('80');
+   await second.getByRole('combobox').selectOption('2');
+   await second.getByRole('button',{name:'Serie hecha'}).click();
+   await p.waitForFunction(()=>document.querySelectorAll('fieldset .set button.check.on').length===2);
+   await p.waitForTimeout(300);
+   assert.equal(db.sets.find(row=>row.exercise_id==='push'&&row.set_number===1).rir,null);
+   assert.equal(db.sets.find(row=>row.exercise_id==='push'&&row.set_number===2).rir,2);
+
    assert.equal(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('entreno.comparison.'))),false);
+   await button('← Sesión').click();
+   await button('+ Añadir ejercicio / abdomen opcional').click();
+   const dialog=p.getByRole('dialog',{name:'Añadir ejercicio'});
+   const frozen=JSON.stringify(db.sessions[0].workout_plan.items);
+   const writesBefore=writes.length;
+   for (const name of ['Crunch inverso','Tijeras verticales tumbado','Pedaleo sentado con apoyo']) {
+     await dialog.getByRole('searchbox').fill(name);
+     assert.equal(await dialog.getByRole('option',{name,exact:true}).count(),1);
+   }
+   assert.equal(JSON.stringify(db.sessions[0].workout_plan.items),frozen);
+   assert.equal(writes.length,writesBefore);
+   await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
    assert.deepEqual(errors,[]);
    console.log('OK: selección contextual, cancelación, persistencia, histórico conservado y 0 escrituras de sesión.');
  } finally { await br.close(); }

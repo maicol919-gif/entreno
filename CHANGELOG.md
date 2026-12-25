@@ -1,3 +1,9 @@
+## 4.0.49
+
+- Ajustes contextuales compactos al inicio del ejercicio, edición voluntaria y persistencia local por variante.
+- Tres opciones manuales de core y guía opcional 3/7 para extensión de cuádriceps sin modificar la rutina ni el historial.
+- Documentación para ampliar el atajo de Salud existente teniendo en cuenta la rotación de credenciales.
+
 ## 4.0.48
 
 - Atajos simplificado: JSON plano de un día y recetas por métrica con límites de validación. Estado de último intento autorizado y recepción, actualización del panel, guardas de borrado y separación de fuentes. Sueño y entrenamientos siguen manuales hasta comprobar lectura y unión de intervalos.

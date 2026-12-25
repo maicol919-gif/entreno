@@ -290,7 +290,8 @@ it('respeta el último cambio explícito de crunch en ambas variantes y tras dos
   const reverse=swapPreferences([original,{...original,exerciseSwaps:[{from:machine.id,to:altCable.id}]}],all)
   expect(reverse.mainFor(machine.id)).toBe(altCable.id)
   expect(variedCore(day,day,all.filter(e=>!reverse.choices.has(e.id)),'A',repeated,reverse.explicitRank).at(-1)?.exercise_id).toBe(altCable.id)
-  expect(variedCore(day,day,eligible.map(e=>e.id===machine.id?{...e,available:false}:e),'B',repeated,prefs.explicitRank).at(-1)?.exercise_id).toBe(otherFlexion.id)
+  // El crunch inverso pasa al repertorio manual; no debe rellenar una sesión automáticamente.
+  expect(variedCore(day,day,eligible.map(e=>e.id===machine.id?{...e,available:false}:e),'B',repeated,prefs.explicitRank).map(i=>i.exercise_id)).not.toContain(otherFlexion.id)
 })
 
 describe('rotación de core basada en series realizadas', () => {

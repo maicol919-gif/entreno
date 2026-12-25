@@ -1,5 +1,5 @@
 import { SIDE_PLANK } from '../lib/addSessionExercise'
-import { BENCH_KNEE_ELBOW, DECLINE_CRUNCH, ONE_ARM_PREACHER, SEATED_CALF, LINEAR_LEG_PRESS, ROMAN_CHAIR_LEGS } from '../lib/manualExercise'
+import { BENCH_KNEE_ELBOW, DECLINE_CRUNCH, ONE_ARM_PREACHER, SEATED_CALF, LINEAR_LEG_PRESS, ROMAN_CHAIR_LEGS, REVERSE_CRUNCH, VERTICAL_SCISSORS, SEATED_PEDAL } from '../lib/manualExercise'
 import { BAR_FOREARM } from '../lib/barForearm'
 import { apexForearm } from '../lib/apexForearm'
 import { GOBLET_SQUAT_NAME } from '../lib/exerciseNames'
@@ -377,6 +377,21 @@ export const GUIDES: Record<string, Guide> = {
     setup: 'Tumbado, rodillas flexionadas, manos al lado de la cabeza (sin tirar del cuello).',
     steps: ['Enrolla el tronco llevando las costillas hacia la pelvis.', 'Exhala arriba, pausa 1 s.', 'Baja lento.'],
     errors: ['Tirar del cuello', 'Subir con el impulso de las piernas'],
+  },
+  [REVERSE_CRUNCH]: {
+    setup:'Túmbate boca arriba con rodillas flexionadas, brazos apoyados al lado del cuerpo.',
+    steps:['Acerca las rodillas al pecho y enrolla suavemente la pelvis sin impulso.', 'Baja lentamente hasta el punto en que mantengas el control lumbar.'],
+    errors:['Balancear las piernas','Forzar la zona lumbar','Levantar el cuello'],
+  },
+  [VERTICAL_SCISSORS]: {
+    setup:'Túmbate boca arriba, brazos apoyados y piernas elevadas; conserva un rango cómodo.',
+    steps:['Alterna una pierna más alta y la otra más baja sin perder el control de la pelvis.', 'Reduce la amplitud o flexiona ligeramente las rodillas si notas tensión lumbar; detente si aparece dolor.'],
+    errors:['Arquear la zona lumbar','Bajar ambas piernas demasiado','Moverte por impulso'],
+  },
+  [SEATED_PEDAL]: {
+    setup:'Siéntate sobre un banco estable y apoya las manos a los lados, sin cargar los hombros.',
+    steps:['Con el tronco estable alterna flexión y extensión de las piernas como un pedaleo suave.', 'Mantén un recorrido pequeño al principio y detente si aparecen molestias en espalda, cadera u hombros.'],
+    errors:['Balancear el tronco','Forzar el recorrido','Encoger los hombros'],
   },
   'Abdominales estilo bicicleta': {
     setup: 'Tumbado, lumbar pegada al suelo, manos tras la cabeza.',

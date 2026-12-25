@@ -31,3 +31,14 @@ El piloto todavía requiere creación en iPhone, permiso de Salud por tipo, sele
 Se muestra último intento autorizado y última recepción confirmada sin exponer claves ni valores, y se vuelve a cargar el panel al comprobar conexión. Las respuestas HTTP erróneas se interpretan en la guía. Se bloquea el borrado de Salud mientras una credencial activa podría repoblar datos. No se altera el historial de fuerza ni cardio.
 
 Referencias: https://support.apple.com/es-es/108779 (prioridad de fuentes); https://developer.apple.com/documentation/healthkit/hkstatistics (estadísticas); https://developer.apple.com/documentation/healthkit/hkcategoryvaluesleepanalysis (sueño).
+
+## Ampliar el atajo de pasos ya instalado (iPhone)
+No borres Entreno Salud ni la automatización que ya funciona. No cambies la configuración de pasos hasta verificar las nuevas métricas.
+
+1. Duplica el atajo Entreno Salud como prueba. Conserva la fecha de ayer, filtro origen Merge y cálculo de pasos. Antes de enviar nada, verifica las nuevas métricas con Mostrar resultado.
+2. En el duplicado, añade búsqueda de energía activa (kcal): suma intervalos válidos sin solapamientos ni cruces de medianoche. Para frecuencia cardíaca (lpm), media aritmética de las muestras del día, eliminando duplicados exactos. Ambas de Merge, ayer; omite la métrica si no hay muestras. No combines fuentes.
+3. Solo cuando los cálculos coincidan con Salud, en Entreno → Salud → Sincronización automática marca Pasos, Energía activa y Frecuencia cardiaca. Crea una nueva credencial **solo entonces**. El servicio revoca la anterior automáticamente; conserva la configuración del atajo original, no su credencial revocada.
+4. En el POST existente pega la nueva credencial y envía un solo diccionario JSON plano por fecha local con `day`, `steps`, `active_energy_kcal` y `average_heart_rate`. Incluye solo los valores verificados y presentes. Ejecuta el duplicado manualmente y verifica el campo accepted y las cifras en Salud de Entreno.
+5. Tras una recepción correcta cambia solo la acción Ejecutar atajo en la automatización existente al duplicado. Si la prueba falla, pega la nueva credencial (incluye pasos) en el atajo original para recuperar la recepción de pasos sin cambiar la automatización.
+
+No habilites sueño, pulso en reposo, minutos o entrenamientos hasta verificar cada tipo de muestra y su origen real en el iPhone. No compartas la credencial.

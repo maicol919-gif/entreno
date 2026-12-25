@@ -36,34 +36,30 @@ export default function EquipmentSettings({ exercise, practice }: { exercise: Ex
 
   if (!fields.length && !previous.length && !legacy) return null
 
-  return <section className="card exercise-note-card equipment-settings" aria-labelledby={headingId}>
+  return <section className="equipment-settings equipment-inline" aria-labelledby={headingId}>
     <div className="exercise-equipment-header">
-      <h3 id={headingId}>Ajustes de máquina</h3>
-      {!draft && savedFields.length > 0 && <button type="button" className="link" onClick={() => { setDraft({...values}); setNotice('') }}>Editar ajuste</button>}
+      <div className="equipment-line-summary">
+        <h3 id={headingId}>Ajustes de máquina</h3>
+        {!draft && <span className="equipment-summary-values">{savedFields.length ? savedFields.map(f => <span key={f.id}>{f.label} <strong>{f.options.find(o => o.value === values[f.id])?.label}</strong></span>) : fields.length ? <span>Opcional · sin configurar</span> : <span>Solo ajustes anteriores</span>}</span>}
+      </div>
+      {!draft && fields.length>0 && <button type="button" className="link equipment-edit-button" aria-label={savedFields.length?'Editar ajuste':'Guardar mi primer ajuste'} aria-expanded={false} onClick={() => {setDraft({...values});setNotice('')}}>{savedFields.length?'Editar':'+ Ajustar'}</button>}
     </div>
-    {draft ? <form onSubmit={save} aria-label="Editar ajustes del ejercicio">
-      <small className="muted">Selecciona la posición real de los mandos; deja sin registrar los que no utilices.</small>
-      {fields.map(f => <label key={f.id}>{f.label}
+    {draft && <form onSubmit={save} aria-label="Editar ajustes del ejercicio">
+      <small className="muted">Selecciona solo los mandos que utilices. No necesitas rellenarlos todos.</small>
+      <div className="equipment-grid">{fields.map(f => <label key={f.id}>{f.label}
         <select aria-label={f.label} value={draft[f.id] ?? ''} onChange={e => { setDraft({...draft, [f.id]: e.target.value}); setError('') }}>
           <option value="">Sin registrar</option>
           {f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-      </label>)}
+      </label>)}</div>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row"><button type="submit">Guardar</button><button type="button" className="link" onClick={() => { setDraft(null); setError('') }}>Cancelar</button></div>
-    </form> : <>
-      {savedFields.length > 0 ? <ul className="equipment-presets">
-        {savedFields.map(f => <li key={f.id}><strong>{f.label}</strong><span>{f.options.find(o => o.value === values[f.id])?.label}</span></li>)}
-      </ul> : fields.length > 0 ? <>
-        <p className="muted">Recuerda tus posiciones para la próxima vez.</p>
-        <button type="button" onClick={() => { setDraft({}); setNotice('') }}>Guardar mi primer ajuste</button>
-      </> : null}
-    </>}
+      <small className="muted">{practice ? 'Modo prueba: no se guarda.' : 'Guardado por variante en este dispositivo.'}</small>
+    </form>}
     {(previous.length > 0 || legacy) && <details><summary>Ajustes anteriores (conservados)</summary>
       <ul className="equipment-presets">{previous.map(preset => <li key={stationKey(preset.station)}><div><strong>{preset.station}</strong><p>{preset.adjustment}</p></div></li>)}</ul>
       {legacy && <p>{legacy}</p>}
     </details>}
     {notice && <small role="status">{notice}</small>}
-    <small className="muted">{practice ? 'Modo prueba: no se guarda.' : 'Guardado por ejercicio en este dispositivo.'}</small>
   </section>
 }

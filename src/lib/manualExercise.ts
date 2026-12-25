@@ -18,10 +18,15 @@ export function replaceUnstartedCalf(plan:SavedWorkout,itemId:string,alternative
 export const ONE_ARM_PREACHER = 'Curl predicador a un brazo con mancuerna'
 export const DECLINE_CRUNCH = 'Crunch en banco declinado con pies sujetos'
 export const BENCH_KNEE_ELBOW = 'Rodilla al codo en banco'
+export const REVERSE_CRUNCH = 'Crunch inverso'
+export const VERTICAL_SCISSORS = 'Tijeras verticales tumbado'
+export const SEATED_PEDAL = 'Pedaleo sentado con apoyo'
 
 type ManualSeed = Omit<Exercise, 'id'>
 const manualSeeds: readonly ManualSeed[] = [
   SEATED_CALF_SEED, LINEAR_LEG_PRESS_SEED,
+  ...[REVERSE_CRUNCH, VERTICAL_SCISSORS, SEATED_PEDAL].map((name):ManualSeed=>({name,muscle_primary:'Abdomen',muscles_secondary:[],equipment:name===SEATED_PEDAL?'Banco plano estable':'Peso corporal',load_type:'bodyweight',bar_kg:0,min_increment_kg:1,rep_min:8,rep_max:12,rest_seconds:45,fixed_note:'Alternativa ocasional de core: sustituye otro movimiento si quieres variar. No añade series automáticamente. Hazlo lento, con rango cómodo y sin dolor lumbar.',available:true})),
+
   { name: ONE_ARM_PREACHER, muscle_primary:'Bíceps', muscles_secondary:[],
     equipment:'Mancuerna y banco inclinado', load_type:'per_hand', bar_kg:0, min_increment_kg:2,
     rep_min:8, rep_max:12, rest_seconds:60, fixed_note:null, available:true },
