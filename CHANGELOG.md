@@ -1,3 +1,7 @@
+## 4.0.50 — Guía 3D del giro de barra en polea baja
+
+- Nueva animación original con vista general y detalle del agarre, basada en el tercer ejercicio del reel de Alaksfit (9–14 s). Se mantiene el nombre histórico y los registros. La guía distingue el giro de barra con dedos y muñecas de la pronación/supinación.
+
 ## 4.0.49
 
 - Ajustes contextuales compactos al inicio del ejercicio, edición voluntaria y persistencia local por variante.

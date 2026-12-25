@@ -1118,5 +1118,15 @@
     "width": 512,
     "height": 512,
     "variantNote": "Con el respaldo casi vertical y las palmas enfrentadas, mueve ambos brazos a la vez."
+  },
+  {
+    "guideName": "Rotación de antebrazo con barra en polea baja",
+    "aliases": [],
+    "video": "giro-barra-polea-baja-v1.mp4",
+    "poster": "giro-barra-polea-baja-v1.webp",
+    "description": "Guía 3D del movimiento observado en el reel: la barra rueda hacia los dedos y regresa a las palmas al cerrar la mano y flexionar la muñeca.",
+    "variantNote": "Polea baja, barra bilateral y palmas arriba. El detalle muestra el agarre; no es una rotación completa de pronación/supinación. Nombre histórico conservado.",
+    "width": 576,
+    "height": 824
   }
 ]

@@ -29,14 +29,16 @@ export const BAR_FOREARM = [
   },
   {
     "name": "Rotación de antebrazo con barra en polea baja",
-    "setup": "Frente a la polea baja, utiliza una barra de agarre libre, sin atar las manos. Mantén los codos cerca del tronco.",
+    "setup": "Variante del reel de Alaksfit: frente a la polea baja, usa la barra con las dos palmas hacia arriba y los codos cerca del tronco. El nombre histórico se conserva; el movimiento es rodar la barra con dedos y muñecas, no girar las palmas hacia abajo.",
     "steps": [
-      "Cambia la orientación de las palmas con control y vuelve despacio.",
-      "Usa solo el rango que permita tu agarre sin forzar la muñeca. Registra la carga indicada en la polea."
+      "Deja que la barra ruede de forma controlada hacia los dedos, sin perder el contacto ni soltarla.",
+      "Cierra los dedos sobre la barra y flexiona las muñecas para recuperarla hacia las palmas, con un recorrido cómodo. Los codos pueden acompañar ligeramente, sin tirar con los hombros.",
+      "Regresa despacio, mantén las palmas arriba y usa una carga ligera. Registra la carga indicada en la polea."
     ],
     "errors": [
-      "Forzar el giro con una barra que no se mueve",
-      "Mover el hombro para compensar"
+      "Soltar la barra o forzar el giro del antebrazo",
+      "Convertir el gesto en un curl con impulso o mover los hombros",
+      "Continuar si aparece dolor"
     ]
   },
   {
