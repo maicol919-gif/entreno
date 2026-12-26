@@ -156,15 +156,15 @@ async function run(width){
   assert.match(await p.locator('#muscle-equivalent-description').innerText(),/series equivalentes por músculo y semana/);
   console.log('VOLUME LABEL',accessibleName.trim().split('\n')[0]);
   await button('Historial').click(); await inspect('Historial');
-  const historySearch=p.getByRole('searchbox',{name:'Buscar en el historial'});await historySearch.fill('noexisteqa');await p.getByText('No hay coincidencias',{exact:true}).waitFor();await button('Limpiar búsqueda').click();assert.equal(await historySearch.inputValue(),'');
+  const historySearch=p.getByRole('searchbox',{name:'Buscar en el historial'});await historySearch.fill('noexisteqa');await p.getByText('No hay coincidencias',{exact:true}).waitFor();await button('Limpiar búsqueda').click();await p.waitForFunction(()=>document.querySelector('.history-search input')?.value==='');assert.equal(await historySearch.inputValue(),'');
   await p.locator('button.exrow').first().click(); await inspect('DetalleHistorial');
   await button('Ejercicios').click();
   await p.getByRole('textbox',{name:'Buscar ejercicio'}).fill('Rotación de antebrazo con barra en polea baja');
-  const availability=p.getByRole('checkbox',{name:'Solo ejercicios disponibles'});await availability.uncheck();await button('Limpiar filtros').click();assert.equal(await availability.isChecked(),true);await p.getByRole('textbox',{name:'Buscar ejercicio'}).fill('Rotación de antebrazo con barra en polea baja');
+  const availability=p.getByRole('checkbox',{name:'Solo ejercicios disponibles'});await availability.uncheck();await button('Limpiar filtros').click();await p.waitForFunction(()=>document.querySelector('.exercise-library-toggle input')?.checked===true);assert.equal(await availability.isChecked(),true);await p.getByRole('textbox',{name:'Buscar ejercicio'}).fill('Rotación de antebrazo con barra en polea baja');
   const card=p.locator('.exercise-library-card'); await card.locator('.exercise-library-heading').click(); await inspect('BibliotecaGuia');
   await button('Salud').click();await inspect('Salud');
   await button('Ajustes').click();await inspect('Ajustes');
-  await p.locator('.settings-advanced > summary').click();const cycleInput=p.getByLabel('Corrección del número de ciclo');assert.equal(await button('Revisar y guardar').isEnabled(),false);await p.getByRole('button',{name:'−1 ciclo',exact:true}).click();assert.equal(await cycleInput.inputValue(),'-1');await p.getByRole('button',{name:'Volver al cálculo automático',exact:true}).click();assert.equal(await cycleInput.inputValue(),'0');await p.locator('.settings-advanced > summary').click();
+  await p.locator('.settings-advanced > summary').click();const cycleInput=p.getByLabel('Corrección del número de ciclo');assert.equal(await button('Revisar y guardar').isEnabled(),false);await p.getByRole('button',{name:'−1 ciclo',exact:true}).click();await p.waitForFunction(()=>document.querySelector('#cycle-adjustment')?.value==='-1');assert.equal(await cycleInput.inputValue(),'-1');await p.getByRole('button',{name:'Volver al cálculo automático',exact:true}).click();await p.waitForFunction(()=>document.querySelector('#cycle-adjustment')?.value==='0');assert.equal(await cycleInput.inputValue(),'0');await p.locator('.settings-advanced > summary').click();
   await p.getByText('Equipo y fotos',{exact:true}).click(); await p.getByRole('button',{name:'Borrar',exact:true}).waitFor(); await inspect('EquipoFotos');
   const upload=p.getByLabel('Subir fotos del gimnasio',{exact:true});
   await upload.focus(); assert.equal(await upload.evaluate(el=>document.activeElement===el),true,'photo upload focusable');
