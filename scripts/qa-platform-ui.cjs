@@ -59,7 +59,11 @@ async function main(){
     await page.getByRole('button',{name:'Buscar actualización',exact:true}).click()
     await page.getByText('Hay una actualización. Usa el aviso de la parte superior cuando sea seguro.',{exact:true}).waitFor()
     await page.getByText(/Puedes actualizar cuando termines el entreno/).waitFor()
-    assert.equal(await page.getByRole('button',{name:'Actualizar ahora',exact:true}).count(),0)
+    const updateButton=page.getByRole('button',{name:'Actualizar ahora',exact:true})
+    await updateButton.waitFor()
+    await updateButton.click()
+    await page.getByText(/Puedes actualizar cuando termines el entreno/).waitFor()
+    assert.equal(await updateButton.count(),1,'update button remains visible even when an actual workout prevents reload')
     assert.equal(await page.evaluate(async()=>window.qaNoReload&&await caches.has('nutricion-qa-cache')),true)
     // A genuinely active session today blocks, even when a legacy open
     // session exists. After today's synthetic session completes, the old

@@ -181,7 +181,7 @@ export default function UpdateBanner({ account }: { account?: string }) {
           : ready ? 'Lista para instalar. No se recarga sola.'
           : 'Esperando confirmar que no haya un entreno en curso.'}
       </p>
-      {!held && ready && !applying && <button className="link" type="button" onClick={() => void apply()}>Actualizar ahora</button>}
+      <button className="link" type="button" disabled={applying} onClick={() => void apply()}>Actualizar ahora</button>
     </section>
   )
 }

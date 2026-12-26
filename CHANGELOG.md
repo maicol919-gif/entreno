@@ -1,3 +1,8 @@
+## 4.0.58 — Botón de actualización visible y acceso directo
+
+- El botón «Actualizar ahora» se muestra siempre que hay una versión disponible. Pulsarlo vuelve a comprobar de forma segura si hay una sesión actual, series pendientes, cardio en curso o una transición activa; nunca recarga interrumpiendo el entrenamiento.
+- El acceso alternativo `/entreno/demos/actualizar.html` abre el mismo build de cada publicación fuera del caché de navegación de la PWA. No limpia almacenamiento, no cierra sesión ni modifica registros.
+
 ## 4.0.57 — Actualización sin bloqueo por sesiones antiguas
 
 - La protección de la actualización consulta sesiones abiertas de la fecha local actual. Una sesión histórica que quedó abierta ya no oculta el botón indefinidamente. Los entrenamientos de hoy, el cardio en curso, las escrituras locales pendientes, los cambios concurrentes y la conexión no confirmada siguen bloqueando la recarga. No se cierra, edita ni borra ninguna sesión histórica para desbloquear la actualización.

@@ -2,7 +2,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { readFileSync } from 'node:fs'
+import { readFileSync, copyFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 
 // identificador único de esta compilación: la app lo compara con version.json para saber si hay una versión nueva
 const BUILD_ID = Date.now().toString(36)
@@ -36,6 +37,19 @@ export default defineConfig(({command,mode}) => {
   base: '/entreno/',
   plugins: [
     react(),
+    {
+      // This ordinary same-origin entry is expressly outside the Workbox
+      // navigation fallback and precache. A browser stuck on a historical
+      // cached shell can load the exact current build without clearing
+      // app storage, signing out or modifying workout data.
+      name: 'emit-uncached-recovery-entry',
+      writeBundle(output) {
+        if (!output.dir) throw new Error('No se pudo localizar el build de Entreno.')
+        const directory = join(output.dir, 'demos')
+        mkdirSync(directory, { recursive: true })
+        copyFileSync(join(output.dir, 'index.html'), join(directory, 'actualizar.html'))
+      },
+    },
     {
       name: 'emit-version-json',
       generateBundle() {
