@@ -16,12 +16,12 @@ export default function EffortTimer({clockKey,series,side,disabled,onMeasured}:{
   const seconds=effortSeconds(state,now),running=state.startedAt!=null
   const time=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`
   return <section className="card effort-timer" aria-label="Cronómetro de esfuerzo">
-    <h3>Cronómetro de esfuerzo · Serie {series}{side==='first'?' · Primer lado':side==='second'?' · Segundo lado':''}</h3>
+    <h3>Tiempo de la serie {series}{side==='first'?' · Primer lado':side==='second'?' · Segundo lado':''}</h3>
     <div role="timer" aria-label="Tiempo de esfuerzo" className="clock">{time}</div>
-    <p className="muted">Mide el esfuerzo, no el descanso. Si sales del ejercicio, queda en pausa para retomarlo.</p>
+    <p className="muted">Mide solo el tiempo de ejercicio. Si sales, el cronómetro se pausa.</p>
     <div className="row">
       {!state.stopped && <button type="button" className="ghost" disabled={disabled} onClick={()=>update(running?pauseEffort(state,Date.now()):resumeEffort(state,Date.now()))}>{running?'Pausar cronómetro':seconds>0?'Reanudar cronómetro':'Iniciar cronómetro'}</button>}
-      {!state.stopped && <button type="button" className="primary" disabled={disabled||seconds<1} onClick={()=>{const next=stopEffort(state,Date.now());update(next);onMeasured(effortSeconds(next,Date.now()))}}>Detener y usar segundos</button>}
+      {!state.stopped && <button type="button" className="primary" disabled={disabled||seconds<1} onClick={()=>{const next=stopEffort(state,Date.now());update(next);onMeasured(effortSeconds(next,Date.now()))}}>Detener y usar tiempo</button>}
       {state.stopped&&<button type="button" className="ghost" disabled={disabled} onClick={()=>onMeasured(seconds)}>Usar {seconds} s</button>}
       {(seconds>0||running||state.stopped)&&<button type="button" className="link" disabled={disabled} onClick={()=>{clearEffortState(clockKey);update(emptyEffort())}}>Reiniciar cronómetro</button>}
     </div>

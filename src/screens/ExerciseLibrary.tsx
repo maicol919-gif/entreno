@@ -19,9 +19,11 @@ export default function ExerciseLibrary() {
   const equipmentTypes = useMemo(() => ['Todos', ...new Set(exercises.map(libraryEquipment).sort())], [exercises])
   const groups = useMemo(() => exerciseLibraryGroups(exercises, { query, muscle, equipment, availableOnly }), [exercises, query, muscle, equipment, availableOnly])
 
-  return <div className="screen">
+  const hasFilters=query!==''||muscle!=='Todos'||equipment!=='Todos'||!availableOnly
+  const clearFilters=()=>{setQuery('');setMuscle('Todos');setEquipment('Todos');setAvailableOnly(true);setOpen(null)}
+  return <div className="screen library-screen">
     <h2>Biblioteca de ejercicios</h2>
-    <p className="muted">Una ficha por movimiento. Ábrela para ver la técnica u otra variante; puedes buscarla por nombre o equipo.</p>
+    <p className="muted">Busca por nombre, músculo o equipo. Abre un ejercicio para ver su técnica y animación.</p>
     <section className="card exercise-library-filters">
       <input aria-label="Buscar ejercicio" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar ejercicio, músculo o equipo…" />
       <div className="exercise-library-filter-row">
@@ -30,9 +32,9 @@ export default function ExerciseLibrary() {
       </div>
       <label className="exercise-library-toggle"><input type="checkbox" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} /> Solo ejercicios disponibles</label>
     </section>
-    <p className="muted">{groups.length} {groups.length === 1 ? 'ficha' : 'fichas'}</p>
+    <div className="library-result-bar"><p className="muted" role="status">{groups.length} {groups.length === 1 ? 'ficha' : 'fichas'}</p>{hasFilters&&<button className="link" onClick={clearFilters}>Limpiar filtros</button>}</div>
     {groups.map(group => <LibraryCard key={group.key} group={group} expanded={open === group.key} onToggle={() => setOpen(open === group.key ? null : group.key)} />)}
-    {groups.length === 0 && <section className="card"><p>No hay ejercicios que coincidan con esos filtros.</p><button className="link" onClick={() => { setQuery(''); setMuscle('Todos'); setEquipment('Todos') }}>Limpiar filtros</button></section>}
+    {groups.length === 0 && <section className="card evolution-empty"><strong>No encontramos ejercicios</strong><p>Prueba otra palabra o restablece los filtros.</p>{availableOnly&&<button className="link" onClick={()=>setAvailableOnly(false)}>Mostrar también los no disponibles</button>}</section>}
   </div>
 }
 

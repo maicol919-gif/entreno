@@ -53,7 +53,7 @@ export default function Login() {
           <div className="login-points"><span><i /> Tu historial, siempre contigo</span><span><i /> Tu ritmo, tus datos</span></div>
         </section>
         <form className="card login" onSubmit={submit}>
-          <div className="login-form-head"><span className="eyebrow">ESPACIO PERSONAL</span><h2>{mode === 'reset' ? 'Recupera el acceso' : mode === 'up' ? 'Crea tu cuenta' : 'Qué bueno verte.'}</h2><p className="muted">{mode === 'reset' ? 'Te enviaremos un enlace seguro a tu correo.' : 'Entra para continuar donde lo dejaste.'}</p></div>
+          <div className="login-form-head"><span className="eyebrow">ESPACIO PERSONAL</span><h2>{mode === 'reset' ? 'Recupera el acceso' : mode === 'up' ? 'Crea tu cuenta' : 'Inicia sesión'}</h2><p className="muted">{mode === 'reset' ? 'Te enviaremos un enlace de recuperación a tu correo.' : mode === 'up' ? 'Crea tu espacio personal de entrenamiento.' : 'Continúa donde lo dejaste.'}</p></div>
         <label>
           Correo
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />

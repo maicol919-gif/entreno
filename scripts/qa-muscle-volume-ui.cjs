@@ -115,7 +115,7 @@ async function main(){
 
    // Actual entry point: Evolución > Progreso. Synthetic rows only, no production calls.
    await button('Evolución').click();
-   await p.getByRole('heading',{name:'Objetivo de masa muscular'}).waitFor();
+   await p.getByRole('heading',{name:'Series por grupo muscular'}).waitFor();
    await p.getByText('Sesión en curso · Pecho, hombros y tríceps',{exact:true}).waitFor();
    const muscle=(name,total)=>p.getByRole('button',{name:name+' '+total+' / 12',exact:true});
    const card=(name,total)=>muscle(name,total).locator('..');

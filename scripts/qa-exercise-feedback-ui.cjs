@@ -98,8 +98,8 @@ async function main(){
    await button('Segundo lado hecho').click();
    assert.equal(await p.locator('.set.done').count(),1);
    assert.match(await p.getByRole('timer').innerText(),/DESCANSO/);
-   const practiceEquipment=p.getByRole('region',{name:'Ajustes de máquina'});
-   await practiceEquipment.getByRole('button',{name:'Guardar mi primer ajuste'}).click();
+   const practiceEquipment=p.getByRole('region',{name:'Ajustes del equipo'});
+   await practiceEquipment.getByRole('button',{name:'Configurar ajustes del equipo'}).click();
    await practiceEquipment.getByLabel('Respaldo',{exact:true}).selectOption('5');
    await practiceEquipment.getByRole('button',{name:'Guardar',exact:true}).click();
    assert.equal(await p.evaluate(()=>localStorage.getItem('entreno.equipment.v3.push')),null);
@@ -112,10 +112,10 @@ async function main(){
    await button('Empezar sesión').click();
    const plan=p.locator('#training-plan');
    await plan.getByRole('button',{name:unilateral}).click();
-   const equipment=p.getByRole('region',{name:'Ajustes de máquina'});
+   const equipment=p.getByRole('region',{name:'Ajustes del equipo'});
    await equipment.getByText('Ajustes anteriores (conservados)',{exact:true}).click();
    await equipment.getByText('Respaldo 2',{exact:true}).waitFor();
-   await equipment.getByRole('button',{name:'Guardar mi primer ajuste'}).click();
+   await equipment.getByRole('button',{name:'Configurar ajustes del equipo'}).click();
    await equipment.getByLabel('Respaldo',{exact:true}).selectOption('3');
    await equipment.getByRole('button',{name:'Guardar',exact:true}).click();
    await p.reload();
@@ -124,10 +124,10 @@ async function main(){
    assert.equal(await p.evaluate(()=>localStorage.getItem('entreno.equipment.v1.push')),'Respaldo 2');
    assert.equal(writes.some(([table])=>table==='session_exercise_notes'),false);
    if(process.env.ENTRENO_QA_EQUIPMENT_SCREENSHOT) await equipment.screenshot({path:process.env.ENTRENO_QA_EQUIPMENT_SCREENSHOT});
-   await button('← Sesión').click();
+   await button('← Volver a la sesión').click();
    await plan.getByRole('button',{name:/Press banca inclinado mancuernas/}).click();
    assert.equal(await equipment.getByText('Ajustes anteriores (conservados)').count(),0);
-   await equipment.getByRole('button',{name:'Guardar mi primer ajuste'}).click();
+   await equipment.getByRole('button',{name:'Configurar ajustes del equipo'}).click();
    assert.equal(await equipment.getByLabel('Inclinación del banco').count(),1);
    assert.equal(await equipment.getByLabel('Respaldo',{exact:true}).count(),0);
    assert.deepEqual(errors,[]);

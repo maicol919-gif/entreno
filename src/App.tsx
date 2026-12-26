@@ -161,13 +161,13 @@ export default function App() {
             <span>ENTRENO<span className="brand-period">.</span><small>FUERZA · PROGRESO</small></span>
           </a>
           {tab === 'today' ? <div className="notification-slot" ref={setNotificationTarget} />
-            : <span className={'online-chip' + (online ? '' : ' offline')}><i aria-hidden="true" /> {online ? 'RED DISPONIBLE' : 'SIN CONEXIÓN'}</span>}
+            : null}
         </header>
-        {!online && <p className="connection-notice" role="status">Sin conexión. No se puede confirmar la sincronización con el servidor hasta recuperar la red.</p>}
+        {!online && <p className="connection-notice" role="status">Sin conexión. Comprueba el estado de guardado antes de cerrar la app.</p>}
         <UpdateBanner key={auth.user.id} account={auth.user.id} />
         <ExercisePendingStatus />
         {midnight && <MidnightStatus closed={midnight.closed} retry={midnight.retry} />}
-        {showRadarReminder && <div className="screen"><button className="ghost" type="button" onClick={() => selectEvolution('radar')}>Revisar marcas del radar</button></div>}
+        {showRadarReminder && <div className="screen"><button className="ghost" type="button" onClick={() => selectEvolution('radar')}>Revisar marcas físicas</button></div>}
         {tab === 'today' && (midnight ? <Today key={midnight.date} notificationTarget={notificationTarget} returnRequest={todayRequest} /> : <p role="status">Comprobando la sesión activa…</p>)}
         {tab === 'evolution' && <>
           <div className="subtabs" role="group" aria-label="Vistas de evolución">

@@ -135,7 +135,7 @@ async function main(){
       await video.waitFor();
       assert.equal((await video.getAttribute('src')).split('/').pop(),slug+'.mp4');
       await verifyLoop(video);
-      await button('← Sesión').click();
+      await button('← Volver a la sesión').click();
    }
    await button('Salir de la prueba').click();
    assert.deepEqual(writes,[]);

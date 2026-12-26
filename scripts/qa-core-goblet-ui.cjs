@@ -88,7 +88,7 @@ async function main(){
     assert.equal(await rows.filter({hasText:/Crunch|Plancha|Pallof|Dead Bug/}).count(),0);
     assert.equal(writes.filter(([table,command])=>table==='exercises'&&command==='POST').length,1);
     await rows.filter({hasText:'Sentadilla Smith'}).click();
-    await p.getByRole('button',{name:'Cambiar',exact:true}).click();
+    await p.getByRole('button',{name:'Cambiar ejercicio',exact:true}).click();
     const gobletGuide=p.getByRole('button',{name:'Guía de Sentadilla goblet sin banco',exact:true});
     if(await gobletGuide.count()===0) await p.getByText('Más variantes de este movimiento',{exact:true}).click();
     await gobletGuide.click();

@@ -159,7 +159,7 @@ async function main(){
    }
    await button('Cómo hacerlo').tap();
    await p.locator('.exercise-short-guide').getByText(phase==='curl'?/parte alta del brazo sobre el respaldo/:phase==='bench'?/Apoya ambos antebrazos sobre un banco/:/Sujeta los pies en los rodillos/).waitFor();
-   await button('← Sesión').tap();
+   await button('← Volver a la sesión').tap();
    await chooser.tap();
    await dialog.getByRole('searchbox').fill(searchTerm);
    assert.equal(await dialog.getByRole('option',{name,exact:true}).count(),0);

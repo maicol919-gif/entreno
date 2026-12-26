@@ -32,8 +32,8 @@ export default function WorkoutNotifications({ mount, sessions, exercises, onFin
   const panelId = useId()
   const titleId = useId()
   const selected = sessions.find((session) => session.id === selectedId)
-  const label = sessions.length === 0 ? 'Notificaciones'
-    : 'Notificaciones: ' + sessions.length + (sessions.length === 1 ? ' pendiente' : ' pendientes')
+  const label = sessions.length === 0 ? 'Sesiones pendientes'
+    : 'Sesiones pendientes: ' + sessions.length
 
   const groups = review.status === 'ready' ? reviewGroups(review.sets, exercises) : []
 
@@ -87,20 +87,21 @@ export default function WorkoutNotifications({ mount, sessions, exercises, onFin
     }
   }
 
+  if (!sessions.length && !busy) return null
   return createPortal(<>
     <button className="notification-bell" type="button" aria-label={label} aria-haspopup="dialog" aria-controls={panelId}
       onClick={() => { select(null); panel.current?.showModal() }}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
         <path d="M18 8a6 6 0 0 0-12 0c0 6-2 7-2 9h16c0-2-2-3-2-9m-8 12a2 2 0 0 0 4 0" />
       </svg>
-      {sessions.length > 0 && <span className="notification-count" aria-hidden="true">{sessions.length}</span>}
+      <span className="pending-session-label">Pendientes</span>{sessions.length > 0 && <span className="notification-count" aria-hidden="true">{sessions.length}</span>}
     </button>
     <dialog id={panelId} ref={panel} className="notification-sheet" aria-labelledby={titleId}
       onCancel={(event) => { if (saving.current) event.preventDefault() }}>
       <div className="notification-handle" aria-hidden="true" />
       <div className="notification-heading">
-        {selected ? <button className="notification-back" type="button" disabled={busy} onClick={() => select(null)}>‹ Notificaciones</button> : <h2 id={titleId} ref={title} tabIndex={-1}>Notificaciones</h2>}
-        <button className="notification-dismiss" aria-label="Cerrar notificaciones" type="button"
+        {selected ? <button className="notification-back" type="button" disabled={busy} onClick={() => select(null)}>‹ Sesiones pendientes</button> : <h2 id={titleId} ref={title} tabIndex={-1}>Sesiones pendientes</h2>}
+        <button className="notification-dismiss" aria-label="Cerrar sesiones pendientes" type="button"
           disabled={busy} onClick={() => panel.current?.close()}>×</button>
       </div>
       {selected ? <>
@@ -169,7 +170,7 @@ export default function WorkoutNotifications({ mount, sessions, exercises, onFin
             </button>
           </li>)}
         </ul>
-      </> : <p className="muted notification-empty">No tienes notificaciones pendientes.</p>}
+      </> : <p className="muted notification-empty">No tienes sesiones pendientes.</p>}
     </dialog>
   </>, mount)
 }

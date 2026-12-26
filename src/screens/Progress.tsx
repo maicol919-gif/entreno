@@ -12,6 +12,7 @@ import { remainingMuscleVolume, selectedVolumeSession, type VolumeSession } from
 import { reviewMuscleVolume } from '../lib/muscleVolumeTrends'
 import { toISODate } from '../lib/plan'
 import type { Exercise } from '../types'
+import RecordedLineChart, { chartNumber } from './RecordedLineChart'
 import OutdoorCardio, { type OutdoorCardioRecord } from './OutdoorCardio'
 
 interface Row {
@@ -50,6 +51,7 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
   const { exercises, days } = useData()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [readRetry,setReadRetry]=useState(0)
   const [period, setPeriod] = useState<7 | 14 | 30 | 90>(14)
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null)
   const [active, setActive] = useState<{ date: string; sessions?: VolumeSession[] } | null>(null)
@@ -58,9 +60,9 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
   useEffect(() => {
     let current = true
     setErr(null)
-    loadAllSets(today).then(data=>{if(current)setRows(data)}).catch((e) => {if(current)setErr(String(e.message ?? e))})
+    loadAllSets(today).then(data=>{if(current)setRows(data)}).catch(() => {if(current)setErr('No se pudo cargar tu progreso. Comprueba la conexión e inténtalo de nuevo.')})
     return ()=>{current=false}
-  }, [today])
+  }, [today,readRetry])
 
   useEffect(() => {
     let current = true
@@ -101,31 +103,31 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
   }, [active, rows, exById, today, running])
   const fmt = (n: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(n)
 
-  if (err) return <div className="screen"><p className="err">{err}</p></div>
+  if (err) return <div className="screen"><h2>Progreso</h2><section className="card"><p className="err" role="alert">{err}</p><button onClick={()=>setReadRetry(n=>n+1)}>Reintentar</button></section></div>
 
   return (
     <div className="screen">
-      <h2>Progreso</h2><button className="ghost" type="button" onClick={onRadar}>Radar personal</button>
+      <div className="screen-heading"><h2>Progreso</h2><button className="ghost" type="button" onClick={onRadar}>Radar personal</button></div>
       {rows === null && <p>Cargando…</p>}
 
       {rows && (
         <>
           <section className="card evolution-range-card">
-            <div><span className="eyebrow">TU PERIODO</span><h3>Lee tu progreso con contexto</h3></div>
+            <div><h3>Resumen de entrenamiento</h3></div>
             <div className="subtabs evolution-range" aria-label="Periodo de análisis">
-              {([7, 14, 30, 90] as const).map((d) => <button key={d} className={period === d ? 'active' : ''} onClick={() => setPeriod(d)}>{d} días</button>)}
+              {([7, 14, 30, 90] as const).map((d) => <button key={d} className={period === d ? 'active' : ''} aria-pressed={period===d} onClick={() => setPeriod(d)}>{d} días</button>)}
             </div>
             <div className="evolution-kpis">
               <div><strong>{trainingDays}</strong><span>días entrenados</span></div>
               <div><strong>{doneSets}</strong><span>series de trabajo</span></div>
-              <div><strong>{(Math.round((doneSets / period) * 7 * 10) / 10).toFixed(1)}</strong><span>series / semana</span></div>
+              <div><strong>{chartNumber(Math.round((doneSets / period) * 7 * 10) / 10)}</strong><span>series / semana</span></div>
             </div>
           </section>
           <section className="card">
-            <h3>Objetivo de masa muscular</h3>
-            <p className="muted" id="muscle-equivalent-description">Tu referencia: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>. Estimamos 1 por serie directa y ½ por trabajo indirecto relevante; el calentamiento no cuenta. No es una medida exacta ni un mínimo obligatorio. No sumes los grupos: una serie puede contribuir a varios músculos.</p>
-            <p className="muted">{period === 7 ? 'Últimos 7 días.' : 'Promedio semanal en los últimos ' + period + ' días.'} Toca un grupo para ver qué ejercicios aportan y cuántas series directas e indirectas has registrado en el periodo.</p>
-            {active?.date === today && (
+            <h3>Series por grupo muscular</h3>
+            <p className="muted" id="muscle-equivalent-description">Referencia: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>, no una obligación.</p>
+            <p className="muted">{period === 7 ? 'Últimos 7 días.' : 'Promedio semanal en los últimos ' + period + ' días.'} Toca un músculo para ver sus ejercicios.</p>
+            {active?.date === today && (running || !active.sessions) && (
               <div className="evolution-active-session">
                 {running ? <>
                   <strong>Sesión en curso · {runningTitle}</strong>
@@ -169,6 +171,7 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
                 </div>
               )
             })}
+            <details className="recorded-chart-data"><summary>Cómo se calculan las series</summary><p className="muted">Contamos 1 por serie directa y ½ por trabajo indirecto relevante. El calentamiento no cuenta. La estimación no es exacta; no sumes los músculos, porque una serie puede contribuir a varios.</p></details>
           </section>
 
           <ExerciseProgress rows={visibleRows} exercises={exercises} dateOf={dateOf} />
@@ -194,8 +197,9 @@ function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises:
     const by = new Map<string, Row[]>()
     for (const r of rows.filter((x) => x.exercise_id === ex.id)) by.set(r.session_id, [...(by.get(r.session_id) ?? []), r])
     return [...by.values()].map(sets=>({date:dateOf(sets[0]),startedAt:(Array.isArray(sets[0].sessions)?sets[0].sessions[0]:sets[0].sessions).started_at??'', value:progressMetricValue(ex,sets,metric)}))
-      .filter((p):p is {date:string;startedAt:string;value:number}=>p.value!=null).sort((a,b)=>a.date.localeCompare(b.date)||a.startedAt.localeCompare(b.startedAt))
+      .sort((a,b)=>a.date.localeCompare(b.date)||a.startedAt.localeCompare(b.startedAt))
   }, [rows, ex, metric, dateOf])
+  const measured=points.filter((p):p is {date:string;startedAt:string;value:number}=>p.value!=null)
   const unit = progressMetricUnit(ex,metric)
   const comparison = ex && !timed ? compareFirstSeries(ex,rows.map(row=>({...row,date:dateOf(row),startedAt:(Array.isArray(row.sessions)?row.sessions[0]:row.sessions).started_at}))) : null
   const fmtDay = (date:string) => new Date(date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'})
@@ -205,16 +209,16 @@ function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises:
   }
   const direction = metric === 'rir' ? 'El RIR se muestra como contexto del esfuerzo; no se interpreta por sí solo como mejora.' : ex?.load_type === 'assistance' && metric === 'load' ? 'En asistencia, menos kg significa menos ayuda.' : 'Compara la misma variante y equipo a lo largo del tiempo.'
   return <section className="card exercise-progress-card">
-    <div className="section-heading"><div><span className="eyebrow">TENDENCIA INDIVIDUAL</span><h3>Cómo evoluciona un ejercicio</h3></div></div>
-    <label>Ejercicio<select value={activeId} onChange={(e) => setExerciseId(e.target.value)}>{logged.map((e) => <option key={e.id} value={e.id}>{exerciseDisplayName(e)}</option>)}</select></label>
+    <div className="section-heading"><div><h3>Evolución por ejercicio</h3></div></div>
+    {logged.length>0&&<><label>Ejercicio<select value={activeId} onChange={(e) => setExerciseId(e.target.value)}>{logged.map((e) => <option key={e.id} value={e.id}>{exerciseDisplayName(e)}</option>)}</select></label>
     <div className="subtabs history-metrics" aria-label="Métrica de ejercicio">
-      {!timed && ex?.load_type !== 'bodyweight' && <button className={metric === 'load' ? 'active' : ''} onClick={() => setMetric('load')}>{ex?.load_type === 'assistance' ? 'Asistencia' : 'Carga'}</button>}
-      <button className={metric === 'reps' ? 'active' : ''} onClick={() => setMetric('reps')}>{timed ? 'Duración' : 'Reps'}</button>
-      {!timed && <button className={metric === 'rir' ? 'active' : ''} onClick={() => setMetric('rir')}>RIR</button>}
+      {!timed && ex?.load_type !== 'bodyweight' && <button className={metric === 'load' ? 'active' : ''} aria-pressed={metric==='load'} onClick={() => setMetric('load')}>{ex?.load_type === 'assistance' ? 'Asistencia' : 'Carga'}</button>}
+      <button className={metric === 'reps' ? 'active' : ''} aria-pressed={metric==='reps'} onClick={() => setMetric('reps')}>{timed ? 'Duración' : 'Reps'}</button>
+      {!timed && <button className={metric === 'rir' ? 'active' : ''} aria-pressed={metric==='rir'} onClick={() => setMetric('rir')}>RIR</button>}
     </div>
-    {points.length > 0 ? <>
-      <ProgressLineChart points={points} unit={unit} />
-      <div className="progress-chart-insight"><strong>{points.length > 1 ? `${points.length} sesiones registradas` : 'Primer dato de este periodo'}</strong><span>{points.length > 1 ? `${points[0].value}${unit} → ${points[points.length - 1].value}${unit}` : `${points[0].value}${unit}`}</span></div>
+    {measured.length > 0 ? <>
+      <RecordedLineChart points={points} unit={unit} label="Evolución por sesión"/>
+      <div className="progress-chart-insight"><strong>{measured.length > 1 ? `${measured.length} sesiones registradas` : 'Primer dato de este periodo'}</strong><span>{measured.length > 1 ? `${chartNumber(measured[0].value)}${unit} → ${chartNumber(measured[measured.length - 1].value)}${unit}` : `${chartNumber(measured[0].value)}${unit}`}</span></div>
       <p className="muted">{direction}</p>{nominalMachineBase(ex)!=null && <p className="muted">El gráfico muestra los discos añadidos por lado, sin la base. {nominalMachineNote(ex)}</p>}
     </> : <p className="muted">No hay registros de {metric === 'rir' ? 'RIR' : metric === 'load' ? 'carga' : timed ? 'duración' : 'repeticiones'} para este ejercicio en el periodo.</p>}
     {comparison && <aside className="progress-chart-insight comparison-insight" aria-label="Comparación de rendimiento">
@@ -230,25 +234,9 @@ function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises:
           : 'Se necesitan dos primeras series de trabajo de la misma variante, con carga, repeticiones y RIR parecido (0 a 2). El RIR 3+ no es exacto.'}</small>
       </>}
     </aside>}
-    {logged.length === 0 && <p className="muted">Registra una sesión para empezar a ver la evolución por ejercicio.</p>}
+    </>}
+    {logged.length === 0 && <div className="evolution-empty"><strong>Sin ejercicios registrados</strong><p>Cuando completes una sesión, aquí podrás comparar tus registros.</p></div>}
   </section>
-}
-
-function ProgressLineChart({ points, unit }: { points: { date: string; value: number }[]; unit: string }) {
-  const w = 340, h = 150, pad = 24
-  const values = points.map((p) => p.value), min = Math.min(...values), max = Math.max(...values)
-  const x = (i: number) => points.length <= 1 ? w / 2 : pad + i / (points.length - 1) * (w - pad * 2)
-  const y = (v: number) => h - pad - (v - min) / (max - min || 1) * (h - pad * 2)
-  const coords = points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')
-  const fmt = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
-  return <div className="progress-chart-wrap">
-    <svg viewBox={`0 0 ${w} ${h}`} className="progress-line-chart" role="img" aria-label="Evolución por sesión">
-      {[0, .5, 1].map((fraction) => <line key={fraction} x1={pad} x2={w - pad} y1={pad + fraction * (h - 2 * pad)} y2={pad + fraction * (h - 2 * pad)} className="chart-grid" />)}
-      {points.length > 1 && <polyline points={coords} className="chart-line" />}
-      {points.map((p, i) => <g key={`${p.date}-${i}`}><circle cx={x(i)} cy={y(p.value)} r="6" className="chart-point"><title>{fmt(p.date)}: {p.value}{unit}</title></circle><text x={x(i)} y={y(p.value) - 11} textAnchor="middle" className="chart-point-label">{p.value}</text></g>)}
-    </svg>
-    <div className="chart-date-row"><span>{fmt(points[0].date)}</span><span>{fmt(points[points.length - 1].date)}</span></div>
-  </div>
 }
 
 function BodyWeight() {
@@ -291,12 +279,12 @@ function BodyWeight() {
       {error && <p className="err" role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
       {stats.current != null && (
-        <p>Media últimos 7 días: <strong>{stats.current.toFixed(1)} kg</strong> <span className="muted">({stats.currentDays} {stats.currentDays===1?'registro':'registros'})</span>
-          {stats.previous != null && <span className="muted"> ({stats.current - stats.previous >= 0 ? '+' : ''}{(stats.current - stats.previous).toFixed(2)} kg vs. 7 días anteriores, {stats.previousDays} {stats.previousDays===1?'registro':'registros'})</span>}
+        <p>Media últimos 7 días: <strong>{stats.current.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1})} kg</strong> <span className="muted">({stats.currentDays} {stats.currentDays===1?'registro':'registros'})</span>
+          {stats.previous != null && <span className="muted"> ({stats.current - stats.previous >= 0 ? '+' : ''}{(stats.current - stats.previous).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})} kg vs. 7 días anteriores, {stats.previousDays} {stats.previousDays===1?'registro':'registros'})</span>}
         </p>
       )}
-      {list.length > 1 && <ProgressLineChart points={list.slice().reverse().map((x) => ({ date: x.date, value: x.kg }))} unit=" kg" />}
-      {list.slice(0, 7).map((x) => <p key={x.date} className="muted">{x.date}: {x.kg} kg</p>)}
+      {list.length > 1 && <RecordedLineChart points={list.slice().reverse().map((x) => ({ date: x.date, value: x.kg }))} unit=" kg" label="Evolución del peso corporal" calendar/>}
+      {list.slice(0, 7).map((x) => <p key={x.date} className="muted">{new Date(x.date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long'})}: {chartNumber(x.kg)} kg</p>)}
     </section>
   )
 }
@@ -321,7 +309,7 @@ function CardioWeek({ days }: { days: number }) {
       .lte('date',today)
       .order('date', { ascending: true })
       .then(({ data, error: queryError }) => {
-        if (queryError) { setError(queryError.message); setRows([]); return }
+        if (queryError) { setError('Comprueba la conexión e inténtalo de nuevo.'); setRows([]); return }
         setError(null)
         setRows((data ?? []).filter(r=>r.date>=cutoff&&r.date<=today).map((r) => ({ ...r, minutes: recordedCardioSeconds(r)/60 })) as CardioRow[])
       })
@@ -348,13 +336,12 @@ function CardioWeek({ days }: { days: number }) {
   const maxMinutes = Math.max(1, ...buckets.map((b) => b.minutes))
   return (
     <section className="card">
-      <span className="eyebrow">ACTIVIDAD AERÓBICA</span>
-      <h3>Tu cardio · últimos {days} días</h3>
+      <h3>Cardio · últimos {days} días</h3>
       {outdoorOpen && <OutdoorCardio onCancel={() => setOutdoorOpen(false)} onDone={() => {setOutdoorOpen(false); setRefresh(n => n + 1); setCardioMessage('Actividad guardada.');}} />}
       {!outdoorOpen && !editingOutdoor && <button className="ghost" type="button" onClick={() => {setCardioMessage(''); setOutdoorOpen(true);}}>Registrar cardio fuera del gym</button>}
       {cardioMessage && <p role="status">{cardioMessage}</p>}
       {rows === null && <p className="muted">Cargando registros de cardio…</p>}
-      {error && <p className="err">No se pudieron cargar los registros: {error}</p>}
+      {error && <div><p className="err" role="alert">No se pudieron cargar tus registros de cardio. {error}</p><button onClick={()=>setRefresh(n=>n+1)}>Reintentar</button></div>}
       {rows && !error && rows.length === 0 && <div className="evolution-empty"><strong>Sin sesiones de cardio registradas en este periodo</strong><p>El cardio que guardes al terminar aparecerá aquí. También puedes registrar lo que hiciste fuera del gimnasio.</p></div>}
       {rows && !error && rows.length > 0 && <>
         <div className="evolution-kpis cardio-kpis">
@@ -362,12 +349,12 @@ function CardioWeek({ days }: { days: number }) {
           <div><strong>{rows.length}</strong><span>sesiones registradas</span></div>
           <div><strong>{intervals}</strong><span>sesiones de intervalos</span></div>
         </div>
-        <div className="cardio-chart" role="group" aria-label="Minutos de cardio por día o semana">
+        <div className="cardio-chart cardio-chart-scroll" role="group" aria-label="Minutos de cardio por día o semana">
           {buckets.map((b) => <button key={b.key} className={`cardio-chart-bar ${selected === b.key ? 'selected' : ''}`} onClick={() => {setEditingOutdoor(null); setSelected(selected === b.key ? null : b.key);}} aria-expanded={selected === b.key} aria-describedby="cardio-chart-description">
-            <span className="cardio-bar-value">{cardioDurationLabel(Math.round(b.minutes*60))}</span><i style={{ height: `${Math.max(5, b.minutes / maxMinutes * 100)}%` }} /><small>{new Date(`${b.key}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</small>
+            <span className="cardio-bar-value">{cardioDurationLabel(Math.round(b.minutes*60))}</span><i aria-hidden="true" style={{ height: `${b.minutes / maxMinutes * 100}%` }} /><small>{new Date(`${b.key}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</small>
           </button>)}
         </div>
-        <p className="muted cardio-chart-help" id="cardio-chart-description">Minutos por {days <= 7 ? 'día' : 'semana'}. Toca una barra para ver qué sesión quedó registrada.</p>
+        <p className="muted cardio-chart-help" id="cardio-chart-description">Minutos por {days <= 7 ? 'día' : 'semana'}. Toca una barra para ver las sesiones. Solo se muestran días o semanas con registros.</p>
         {activeBucket && <div className="cardio-bucket-detail"><strong>{days <= 7 ? 'Día' : 'Semana desde'} {new Date(`${activeBucket.key}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</strong>
           {activeBucket.list.map(r => <div key={r.id} className="outdoor-log-row"><p>{cardioDurationLabel(Math.round(r.minutes*60))} · {cardioName(r.kind)}{r.machine ? ` · ${r.machine}` : ''}{r.protocol?.activity_source === 'outdoor_manual' && r.distance_km != null ? <span> · {new Intl.NumberFormat('es-ES', {maximumFractionDigits:2}).format(r.distance_km)} km</span> : null}{r.rpe != null ? ` · esfuerzo ${r.rpe}/10` : ''}</p>
             {r.protocol?.activity_source === 'outdoor_manual' && (editingOutdoor?.id === r.id ? (

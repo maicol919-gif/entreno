@@ -157,17 +157,17 @@ async function main(){
    assert.equal(db.sets.find(x=>x.id==='s1').load_kg,47.5);
    assert.equal(db.sets.filter(x=>x.id==='s1').length,1);
    // Two fast taps while the first insert is in progress create only one row.
-   blockAdd=true;const add=button('+ Serie');
+   blockAdd=true;const add=button('Añadir serie');
    await add.evaluate(e=>{e.click();e.click()});
    await p.waitForTimeout(100);addRelease();blockAdd=false;
    await waitFor(()=>writes.filter(([table,method])=>table==='sets'&&method==='POST').length===1);
-   await button('Quitar última').waitFor();
+   await button('Quitar última serie').waitFor();
    const beforeCount=await p.locator('.set:not(.head)').count();
    // Failed delete must not remove the series from the visible list.
-   blockDelete=true;await button('Quitar última').tap();
+   blockDelete=true;await button('Quitar última serie').tap();
    await p.getByText('No se pudo confirmar que se quitara la serie.',{exact:false}).waitFor();
    assert.equal(await p.locator('.set:not(.head)').count(),beforeCount);
-   blockDelete=false;await button('Quitar última').tap();
+   blockDelete=false;await button('Quitar última serie').tap();
    await waitFor(()=>writes.some(([table,method])=>table==='sets'&&method==='DELETE'));
    await p.waitForTimeout(100);assert.equal(await p.locator('.set:not(.head)').count(),beforeCount-1);
    // Midnight may see the old day's session, but cannot close before set ACK.

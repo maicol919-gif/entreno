@@ -163,16 +163,16 @@ export function RestBar() {
     <div className={`restbar ${finished ? 'done' : ''}`} role="timer" aria-live="off">
       {finished ? (
         <>
-          <div className="restbar-finished" role="status"><span>{kind === 'side' ? 'CAMBIO DE LADO' : 'DESCANSO'}</span><strong>{kind === 'side' ? 'Ya puedes hacer el otro lado' : kind === 'set' ? '¿Listo para la siguiente serie?' : '¡Listo para la siguiente serie!'}</strong></div>
-          <div className="restbar-actions">{kind === 'set' && <button onClick={() => start(30)} aria-label="+30 s, descansar 30 segundos más">+30 s</button>}<button className="restbar-primary" onClick={clear}>OK</button></div>
+          <div className="restbar-finished" role="status"><span>{kind === 'side' ? 'CAMBIO DE LADO' : 'DESCANSO'}</span><strong>{kind === 'side' ? 'Puedes hacer el otro lado' : 'Descanso terminado'}</strong></div>
+          <div className="restbar-actions">{kind === 'set' && <button onClick={() => start(30)} aria-label="+30 s, descansar 30 segundos más">+30 s</button>}<button className="restbar-primary" onClick={clear}>Cerrar</button></div>
         </>
       ) : (
         <>
           <div className="restbar-readout"><span>{kind === 'side' ? 'CAMBIO DE LADO' : 'DESCANSO'}</span><strong className="clock">{mm}:{ss}</strong></div>
           <div className="restbar-actions">
-            <button onClick={() => add(-30)} aria-label="−30, restar 30 segundos">−30</button>
-            <button onClick={() => add(30)} aria-label="+30, sumar 30 segundos">+30</button>
-            <button className="restbar-primary" onClick={clear}>Saltar</button>
+            <button onClick={() => add(-30)} aria-label="−30 s, restar 30 segundos">−30 s</button>
+            <button onClick={() => add(30)} aria-label="+30 s, sumar 30 segundos">+30 s</button>
+            <button className="restbar-primary" onClick={clear}>Terminar</button>
           </div>
         </>
       )}
@@ -189,7 +189,7 @@ export function ManualRestControl({seconds}:{seconds:number}) {
   const label=duration%60===0 ? `${duration/60} min` : `${duration} s`
   return <section className="card manual-rest-control" aria-label="Descanso manual">
     <h3>Descanso</h3>
-    <p className="muted">{protectedRest ? 'El reloj del cambio de lado o método sigue activo.' : active ? 'El reloj sigue contando al cambiar de ejercicio.' : 'Inicia el reloj sin registrar ninguna serie.'}</p>
+    <p className="muted">{protectedRest ? 'Ya hay un descanso para el cambio de lado o el método de trabajo.' : active ? 'El descanso continúa aunque cambies de ejercicio.' : 'Cronometra un descanso sin marcar una serie.'}</p>
     <button type="button" className="ghost" disabled={protectedRest} onClick={()=>start(duration)}>{active?'Reiniciar descanso':'Iniciar descanso'} · {label}</button>
   </section>
 }

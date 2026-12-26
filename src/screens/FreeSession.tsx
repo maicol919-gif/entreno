@@ -118,10 +118,10 @@ export default function FreeSession({ active, date, week, onBack, onStarted }: {
     </section>
     <section className="card">
       <button className="exrow" onClick={()=>setEdit(!edit)} aria-expanded={edit}><span><strong>{minutes} min</strong><small>{gear.map(x=>GEAR[x]).join(' · ')}</small></span><span className="count">Editar ›</span></button>
-      {edit&&<><div className="timechips">{[20,35,45,60].map(m=><button key={m} className={'levelchip '+(minutes===m?'on':'')} onClick={()=>setMinutes(m)}>{m} min</button>)}</div>
-        <div className="timechips">{(Object.keys(GEAR) as FreeGear[]).map(g=><label key={g}><input type="checkbox" checked={gear.includes(g)} onChange={()=>setGear(x=>x.includes(g)?x.filter(i=>i!==g):[...x,g])}/>{GEAR[g]}</label>)}</div></>}
+      {edit&&<><div className="timechips">{[20,35,45,60].map(m=><button key={m} className={'levelchip '+(minutes===m?'on':'')} aria-pressed={minutes===m} onClick={()=>setMinutes(m)}>{m} min</button>)}</div>
+        <div className="timechips free-gear-choices">{(Object.keys(GEAR) as FreeGear[]).map(g=><label key={g}><input type="checkbox" checked={gear.includes(g)} onChange={()=>setGear(x=>x.includes(g)?x.filter(i=>i!==g):[...x,g])}/>{GEAR[g]}</label>)}</div></>}
     </section>
-    <section className="card"><h3>Plan generado · {minutes} min</h3>
+    <section className="card"><h3>Tu sesión · {minutes} min</h3>
       <p>{steps.length?[...new Set(steps.filter(x=>x.kind==='work').map(x=>x.name))].join(' · '):'Selecciona equipo compatible con este estilo.'}</p>
       {[...new Map(steps.filter(step=>freeStationGuide(step)).map(step=>[step.name,step])).values()].map(step=><FreeStationGuide key={step.name} step={step}/>)}
     </section>

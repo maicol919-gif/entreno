@@ -56,7 +56,7 @@ export default function OtherMachine({ sessionId, sessionDate, onBack, onSaved, 
     setSaving(false)
     if (error && error.code !== '23505') {
       savingRef.current = false
-      setErr(error.message)
+      setErr('No se pudo confirmar el registro. Comprueba la conexión y vuelve a pulsar Guardar.')
       return
     }
     setDone(true)
@@ -138,7 +138,7 @@ export default function OtherMachine({ sessionId, sessionDate, onBack, onSaved, 
           </>
         )}
         <label>Nota<textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-        {err && <p className="err">{err}</p>}
+        {err && <p className="err" role="alert">{err}</p>}
         <button className="primary" onClick={save} disabled={saving || done}>{done ? 'Guardado ✓' : saving ? 'Guardando…' : 'Guardar cardio'}</button>
       </section>
     </div>

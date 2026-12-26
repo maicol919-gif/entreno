@@ -1,3 +1,9 @@
+## 4.0.54 — Auditoría de experiencia y diseño
+
+- Hoy y registro de series: jerarquía visual, progreso, botones claros, objetivo, RIR y temporizadores; estados de guardado y errores comprensibles.
+- Evolución e historial: escalas, fechas, búsqueda, filtros y valores exactos; tarjetas más legibles y recuperación de errores.
+- Ajustes y acceso: controles avanzados plegables, exportación JSON explícita y recuperación clara; no cambia el historial, el plan ni Salud. [Informe y referentes](UX_AUDIT.md).
+
 ## 4.0.53 — Auditoría de fiabilidad y calidad de producto
 
 - Integridad de sesión: serie pendiente guardada localmente por cuenta, confirmación real del servidor, recuperación tras recarga, conflicto explícito ante cambios concurrentes, cierre de sesión protegido y doble pulsación controlada. Sin prometer funcionamiento completo offline ni edición simultánea del mismo dato. Corrección de lecturas truncadas y errores de carga.

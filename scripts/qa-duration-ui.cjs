@@ -159,14 +159,14 @@ async function main(){
      const timer=p.getByRole('timer',{name:'Tiempo de esfuerzo'});await timer.waitFor();
      await button('Iniciar cronómetro').click();await p.clock.fastForward(11000);await button('Pausar cronómetro').click();const measured=await timer.innerText();await p.clock.fastForward(6000);assert.equal(await timer.innerText(),measured);
      await p.getByRole('navigation').getByRole('button',{name:'Hoy',exact:true}).click();await p.locator('#training-plan').getByRole('button',{name:/^Plancha frontal/}).click();await timer.waitFor();assert.equal(await timer.innerText(),measured);
-     await button('Reanudar cronómetro').click();await p.clock.fastForward(4000);await button('Detener y usar segundos').click();
+     await button('Reanudar cronómetro').click();await p.clock.fastForward(4000);await button('Detener y usar tiempo').click();
      const input=p.getByLabel('Segundos de la serie 1',{exact:true});const seconds=Number(await input.inputValue());assert(seconds>=15&&seconds<=20);assert.equal(db.sets.filter(s=>s.done).length,0);
      await p.getByRole('navigation').getByRole('button',{name:'Hoy',exact:true}).click();await p.locator('#training-plan').getByRole('button',{name:/^Plancha frontal/}).click();await input.waitFor();assert.equal(Number(await input.inputValue()),seconds);
      await p.getByRole('button',{name:'Serie hecha'}).first().click();await p.waitForTimeout(300);assert.equal(db.sets.find(s=>s.exercise_id==='plank'&&s.done).reps,seconds);assert.equal(db.sets.find(s=>s.exercise_id==='plank'&&s.done).rir,null);assert(await p.getByRole('timer').filter({hasText:'DESCANSO'}).isVisible());
      await p.getByRole('navigation').getByRole('button',{name:'Hoy',exact:true}).click();await add('side');
-     await button('Iniciar cronómetro').click();await p.clock.fastForward(12000);await button('Detener y usar segundos').click();const first=Number(await input.inputValue());
+     await button('Iniciar cronómetro').click();await p.clock.fastForward(12000);await button('Detener y usar tiempo').click();const first=Number(await input.inputValue());
      await p.getByRole('button',{name:'Primer lado hecho'}).first().click();assert.equal(db.sets.filter(s=>s.exercise_id==='side'&&s.done).length,0);assert.equal(await button('Iniciar cronómetro').isEnabled(),false);
-     await p.clock.fastForward(16000);await button('Iniciar cronómetro').click();await p.clock.fastForward(8000);await button('Detener y usar segundos').click();const lower=Number(await input.inputValue());assert(lower<first&&lower>=8);
+     await p.clock.fastForward(16000);await button('Iniciar cronómetro').click();await p.clock.fastForward(8000);await button('Detener y usar tiempo').click();const lower=Number(await input.inputValue());assert(lower<first&&lower>=8);
      await p.getByRole('button',{name:'Segundo lado hecho'}).click();await p.waitForTimeout(300);assert.equal(db.sets.find(s=>s.exercise_id==='side'&&s.done).reps,lower);assert.equal(db.sets.find(s=>s.exercise_id==='side'&&s.done).rir,null);
      await p.getByRole('navigation').getByRole('button',{name:'Hoy',exact:true}).click();await p.locator('#training-plan').getByRole('button',{name:/^Press de pecho máquina horizontal/}).click();await p.getByLabel('Carga de la serie 1',{exact:true}).waitFor();assert.equal(await timer.count(),0);assert.deepEqual(errors,[]);console.log('PASS effort clock: frontal pause/continue/navigation, confirm measured sec only, lateral sides separated, rep exercise no clock');return;
    }
@@ -289,7 +289,7 @@ async function main(){
      assert.match(await p.getByRole('timer').innerText(),/0:30|0:29/);
      await p.clock.fastForward(31000);
      await p.getByRole('button',{name:'Descansar 30 segundos más'}).waitFor();
-     await button('OK').click();
+     await button('Cerrar').click();
      assert.equal(db.sets.filter(s=>s.done).length,count);
      assert.equal(JSON.stringify(db.sets.filter(s=>s.session_id==='historic-effort')),previous);
      assert.deepEqual(errors,[]);
@@ -319,7 +319,7 @@ async function main(){
        await button('Media').click();
        assert(await peak()<hillsHigh);
        assert.equal(await button('30 min').getAttribute('aria-pressed'),'true');
-       await button('Cambiar').click();
+       await button('Cambiar ejercicio').click();
        await button('Cambiar estado de piernas').click();
        assert.equal(await p.getByText(/partido/i).count(),0);
        await p.getByRole('button',{name:/Cargadas/i}).click();
@@ -331,7 +331,7 @@ async function main(){
        await p.getByRole('button',{name:/Normales/i}).click();
        await button('Media').click();
        await button('Continua').click();
-       await button('Cambiar').click();
+       await button('Cambiar ejercicio').click();
        assert.equal(await p.getByText(/partido/i).count(),0);
        await button('Correr en cinta').click();
        assert.equal(await p.getByText(/partido/i).count(),0);
@@ -356,7 +356,7 @@ async function main(){
      const toSeconds=s=>s.split(':').reduce((n,x)=>n*60+Number(x),0);
      const preview=async()=> (await p.locator('ol.seglist .dur').allTextContents()).map(toSeconds).reduce((a,b)=>a+b,0);
      const continuous=await labels();
-     await button('Cambiar').click();
+     await button('Cambiar ejercicio').click();
      assert.equal(await button('Continua').getAttribute('aria-pressed'),'true');
      await button('Dos cuestas').click();
      await p.getByRole('heading',{name:'Dos cuestas · 25 min',exact:true}).waitFor();
@@ -774,7 +774,7 @@ async function main(){
    await p.evaluate(()=>window.qaVisibility(false));
    await p.getByText('¿Listo para la siguiente serie?',{exact:true}).waitFor();
 
-   await button('← Sesión').click();
+   await button('← Volver a la sesión').click();
    assert.match(await trial.locator('button.choice').first().innerText(),/1\//);
    await trial.getByRole('button',{name:'Cardio',exact:true}).click();
    await p.getByRole('button',{name:/Correr en cinta/}).click();
@@ -799,7 +799,7 @@ async function main(){
    await button('Volver a la prueba').click();
    await trial.getByRole('button',{name:'Cardio',exact:true}).click();
    await p.getByRole('button',{name:/Normales/i}).click();
-   await button('Cambiar').click();
+   await button('Cambiar ejercicio').click();
    await button('Ver otros protocolos o máquinas').click();
    await p.getByRole('button',{name:/Intervalos 4×4 en cinta/}).click();
    await button('Normales').click();
@@ -883,7 +883,7 @@ async function main(){
    assert.match(await approach.innerText(),/Descansa 1 min/);
    assert.match(await approach.innerText(),/2 min antes de empezar las series de trabajo/);
    assert.equal(snap.items[0].sets,3);
-   await button('← Sesión').click();
+   await button('← Volver a la sesión').click();
    await p.clock.fastForward(123*60000);
    await p.getByRole('button',{name:/Cardio en cinta/}).click();
    await p.getByRole('button',{name:/Correr en cinta/}).click();

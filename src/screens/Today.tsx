@@ -288,6 +288,9 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
     else if(!openCardio && !coreRun && !openFree && !practicePlan)window.scrollTo({top:0})
   },[returnRequest,openItem])
   const [pendingSoreness, setPendingSoreness] = useState<Session | null>(null)
+  const sorenessSaving=useRef(false), reopenSaving=useRef(false)
+  const [sorenessBusy,setSorenessBusy]=useState(false), [sorenessError,setSorenessError]=useState('')
+  const [reopenBusy,setReopenBusy]=useState(false), [reopenError,setReopenError]=useState('')
   const [lastSoreness, setLastSoreness] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshError,setRefreshError]=useState(false)
@@ -773,23 +776,30 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
   }
 
   async function reopen() {
-    if (!session || rawSession?.status === 'in_progress') return
+    if (!session || rawSession?.status === 'in_progress' || reopenSaving.current) return
+    reopenSaving.current=true;setReopenBusy(true);setReopenError('')
     const releaseUpdate = holdWorkoutUpdate()
     try {
       if(session.workout_plan?.special==='smith') {
         const existing=await supabase.from('sessions').select('id').eq('date',today).eq('status','in_progress').limit(1)
-        if(existing.error || existing.data?.length) { await refresh(); return }
+        if(existing.error || existing.data?.length) { setReopenError('No se pudo reabrir la sesión. Termina primero cualquier otra sesión activa y vuelve a intentarlo.');return }
       }
-      await supabase.from('sessions').update({ status: 'in_progress', ended_at: null }).eq('id', session.id)
+      const result=await supabase.from('sessions').update({ status: 'in_progress', ended_at: null }).eq('id', session.id).eq('status','done').select('id').maybeSingle()
+      if(result.error||!result.data){setReopenError('No se pudo confirmar la reapertura. Comprueba la conexión e inténtalo de nuevo.');return}
       await refresh()
-    } finally { releaseUpdate() }
+    } catch {setReopenError('No se pudo confirmar la reapertura. Comprueba la conexión e inténtalo de nuevo.')} finally { releaseUpdate();reopenSaving.current=false;setReopenBusy(false) }
   }
 
   async function saveSoreness(v: number) {
-    if (!pendingSoreness) return
-    await supabase.from('sessions').update({ soreness: v }).eq('id', pendingSoreness.id)
-    setLastSoreness(v)
-    setPendingSoreness(null)
+    if (!pendingSoreness || sorenessSaving.current) return
+    sorenessSaving.current=true;setSorenessBusy(true);setSorenessError('')
+    try {
+      const target=pendingSoreness.id
+      const result=await supabase.from('sessions').update({ soreness: v }).eq('id', target).eq('status','done').select('id').maybeSingle()
+      if(result.error||!result.data){setSorenessError('No se pudo guardar tu respuesta. Vuelve a elegirla cuando tengas conexión.');return}
+      setLastSoreness(v)
+      setPendingSoreness(current=>current?.id===target?null:current)
+    } catch {setSorenessError('No se pudo guardar tu respuesta. Vuelve a elegirla cuando tengas conexión.')} finally {sorenessSaving.current=false;setSorenessBusy(false)}
   }
 
   function dismissSummary() {
@@ -1189,29 +1199,9 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
   }
 
 
-  return (
-    <div className="screen">
-      {refreshError&&<section className="card"><p role="alert">No se pudieron verificar todos los datos. Conservamos la última información disponible.</p><button className="ghost" onClick={()=>void refresh()}>Reintentar</button></section>}
-      <section className={'today-hero ' + (session?.status === 'in_progress' ? 'is-live' : '')}>
-        <div className="hero-copy hoy-hero-copy">
-          <span className="eyebrow"><i /> {session?.status === 'done' ? 'Entreno completado' : session ? 'Sesión en marcha' : touched.current && day ? 'Rutina elegida' : day ? 'Sugerencia de hoy' : 'Descanso'} · {dateLabel}</span>
-          <h1>{liveFree ? STYLE[liveFree].name : day?.name ?? 'Día de recuperación'}</h1>
-          {day && dayId!==SMITH_DAY.id && !session && !liveFree && <>
-            <p className="hoy-metrics"><strong>{totalSets} series de fuerza{coreSets>0 ? ` + ${coreSets} opcionales de abdomen` : ''}</strong><strong>≈ {timePlan.totalMin} min en total</strong></p>
-            {legReduced && <p className="muted">Descarga por recuperación: volumen reducido por fatiga o molestia actual.</p>}
-            <p className="hoy-cardio-note">Variante {variant} (accesorios){cardio ? ` · Cardio${cardio.optional ? ' opcional' : ''}` : ''}</p>
-          </>}
-          {!day && !liveFree && <p>Descansa o elige una rutina si te apetece entrenar.</p>}
-          <div className="hoy-hero-actions">
-            {day && dayId!==SMITH_DAY.id && !session && !liveFree && <button className="primary" onClick={() => showPanel('prepare')}>Preparar entrenamiento</button>}
-            {session && <button className="primary" onClick={() => document.getElementById(session.status === 'done' ? 'completed-session' : 'training-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-              {session.status === 'done' ? 'Ver resumen' : 'Continuar sesión'}
-            </button>}
-            {liveFree ? <button className="primary" onClick={()=>setOpenFree(true)}>Continuar sesión libre</button> : session?.status !== 'in_progress' && <button className="link" onClick={() => showPanel('routine')}>{day ? 'Elegir otra rutina' : 'Elegir una rutina'}</button>}
-          </div>
-        </div>
-      </section>
-
+  const strengthItems = activeItems.filter(i=>exById.get(i.exercise_id)?.muscle_primary!=='Abdomen')
+  const completedStrength = strengthItems.filter(i=>completeIds.has(i.id)).length
+  const routineOverview = <>
       {!session && day && !liveFree && <p className="muted">Objetivo: 3 sesiones por semana. Completa las 5 rutinas a tu ritmo, en unas dos semanas. Sábado opcional.</p>}
       {principalKey && day && !liveFree && <section className="card"><h3>Principales · última vez</h3><p className="muted">Mismo ejercicio y primera serie de trabajo. Progresa solo con técnica y reserva suficientes.</p>{principalKey.split(',').map(id=>{const ex=exById.get(id),past=principalPast[id],set=past?.sets[0];return ex ? <p key={id}><strong>{exerciseDisplayName(ex)}</strong><br/>{set ? `${fmtDate(past!.date)} · ${set.load_kg==null ? 'Carga sin registro' : `${set.load_kg} ${loadUnit[ex.load_type]}${nominalSuffix(ex,set.load_kg)}`} · ${set.reps??'—'} reps${set.rir==null?' · RIR sin registrar':` · RIR ${set.rir>=3?'3+':set.rir}`}${past?.uncomfortable?' · ⚠ molestia previa':''}` : 'Sin registro comparable'}</p> : null})}</section>}
       <RoutineCycle cycle={showSummary ? week : Math.max(1, currentCycleNumber + (settings.week_offset ?? 0))}
@@ -1223,6 +1213,37 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
       {latestClosed && <button className="link" type="button" onClick={()=>showClosedWorkout(latestClosed.day_id)}>
         Editar último entreno · {days.find(d=>d.id===latestClosed.day_id)?.name ?? 'Ver sesión'}
       </button>}
+
+  </>
+
+  return (
+    <div className="screen today-screen">
+      {refreshError&&<section className="card"><p role="alert">No se pudieron verificar todos los datos. Conservamos la última información disponible.</p><button className="ghost" onClick={()=>void refresh()}>Reintentar</button></section>}
+      <section className={'today-hero ' + (session?.status === 'in_progress' || liveFree ? 'is-live' : '')}>
+        <div className="hero-copy hoy-hero-copy">
+          <span className="eyebrow"><i /> {session?.status === 'done' ? 'Entreno completado' : session ? 'Sesión en marcha' : touched.current && day ? 'Rutina elegida' : day ? 'Sugerencia de hoy' : 'Descanso'} · {dateLabel}</span>
+          <h1>{liveFree ? STYLE[liveFree].name : day?.name ?? 'Día de recuperación'}</h1>
+          {day && dayId!==SMITH_DAY.id && !session && !liveFree && <>
+            <p className="hoy-metrics"><strong>{totalSets} series de fuerza{coreSets>0 ? ` + ${coreSets} opcionales de abdomen` : ''}</strong><strong>≈ {timePlan.totalMin} min en total</strong></p>
+            {legReduced && <p className="muted">Descarga por recuperación: volumen reducido por fatiga o molestia actual.</p>}
+            <p className="hoy-cardio-note">Variante {variant} (accesorios){cardio ? ` · Cardio${cardio.optional ? ' opcional' : ''}` : ''}</p>
+          </>}
+          {session?.status === 'in_progress' && strengthItems.length>0 && <div className="active-workout-progress">
+            <div><strong>{completedStrength} de {strengthItems.length} ejercicios de fuerza</strong><span>completados</span></div>
+            <progress aria-label="Ejercicios de fuerza completados" value={completedStrength} max={strengthItems.length}/>
+          </div>}
+          {!day && !liveFree && <p>Descansa o elige una rutina si te apetece entrenar.</p>}
+          <div className="hoy-hero-actions">
+            {day && dayId!==SMITH_DAY.id && !session && !liveFree && <button className="primary" onClick={() => showPanel('prepare')}>Preparar entrenamiento</button>}
+            {session && <button className="primary" onClick={() => document.getElementById(session.status === 'done' ? 'completed-session' : 'training-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              {session.status === 'done' ? 'Ver resumen' : 'Continuar sesión'}
+            </button>}
+            {liveFree ? <button className="primary" onClick={()=>setOpenFree(true)}>Continuar sesión libre</button> : session?.status !== 'in_progress' && <button className="link" onClick={() => showPanel('routine')}>{day ? 'Elegir otra rutina' : 'Elegir una rutina'}</button>}
+          </div>
+        </div>
+      </section>
+
+      {!session || session.status !== 'in_progress' ? routineOverview : null}
 
       <dialog ref={controls} className="notification-sheet hoy-controls" aria-labelledby="hoy-panel-title"
         onCancel={(event) => { if (starting.current) event.preventDefault() }}>
@@ -1245,7 +1266,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
           <button className="link" disabled={startingSession} onClick={()=>setTodayPanel('routine')}>Volver a rutinas</button>
         </> : <>
 
-          {leg && <fieldset><legend>{previous ? `¿Te recuperaste bien de tu última ${day?.name}?` : '¿Cómo están tus piernas hoy?'}</legend>{([['good','Sí, recuperado y sin molestias'],['not-good','No, hay molestias o fatiga'],['unknown','No estoy seguro / mantener']] as const).map(([v,label])=><button type="button" className={'levelchip '+(recovery===v?'on':'')} aria-pressed={recovery===v} key={v} onClick={()=>dayId && setRecoveryAnswer({dayId,previousId:recoveryKey,value:v})}>{label}</button>)}</fieldset>}
+          {leg && <fieldset><legend>{previous ? `¿Te recuperaste bien de tu última ${day?.name}?` : '¿Cómo están tus piernas hoy?'}</legend>{([['good','Sí, recuperado y sin molestias'],['not-good','No, hay molestias o fatiga'],['unknown','No estoy seguro, mantener el volumen']] as const).map(([v,label])=><button type="button" className={'levelchip '+(recovery===v?'on':'')} aria-pressed={recovery===v} key={v} onClick={()=>dayId && setRecoveryAnswer({dayId,previousId:recoveryKey,value:v})}>{label}</button>)}</fieldset>}
           {leg && <p className={legReduced?'warn':'muted'}><strong>{totalSets} series de fuerza.</strong> {legReduced ? 'Descarga por recuperación: se reduce el volumen por molestias o fatiga. Si hay dolor agudo, no fuerces.' : 'La duración no recorta el bloque de pierna; si falta tiempo, prioriza la fuerza y reduce lo opcional.'}</p>}
           <label><input type="checkbox" checked={includeCore} onChange={e=>setIncludeCore(e.target.checked)} /> Añadir abdomen opcional al final</label>
           <p className="muted">Duración objetivo de la sesión</p>
@@ -1259,7 +1280,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
           </div>}
           <div className="notification-actions" aria-live="polite">
             <dl className="whole-time"><dt>Calentamiento</dt><dd>{timePlan.warmup} min</dd><dt>Fuerza · con descansos</dt><dd>{timePlan.strength} min</dd>{timePlan.core > 0 && <><dt>Core</dt><dd>{timePlan.core} min</dd></>}{cardio && <><dt>Cardio · al final</dt><dd>{timePlan.cardio} min</dd><dt>Cambio a cardio</dt><dd>{timePlan.transition} min</dd></>}<dt><strong>Total estimado</strong></dt><dd><strong>{timePlan.totalMin} min</strong></dd></dl>
-            {preparation?.approach && <p className="muted">La aproximación y sus pausas están incluidas en Fuerza.</p>}
+            {preparation?.approach && <p className="muted">Las series de calentamiento específicas y sus descansos ya están incluidos en fuerza.</p>}
             {timeMargin > 4 && <p className="muted">El plan queda {timeMargin} min por debajo del objetivo con los ejercicios y el cardio disponibles.</p>}
             {timePlan.overBudget && timeMargin < -4 && <p className="muted">El plan mínimo supera el objetivo en {-timeMargin} min. {leg ? 'No se han quitado series de pierna ni acortado descansos.' : ''}</p>}
             {!readyStrength && <p className="muted">{cycleCapped.size ? 'No hay una combinación de fuerza disponible sin repetir movimientos más de tres veces en este ciclo.' : 'No hay ejercicios de fuerza disponibles para esta rutina.'}</p>}
@@ -1285,10 +1306,9 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
         <section className="card last">
           <h3>🎉 Ciclo {week} completado</h3>
           <p>{summary.sessions} sesiones · {summary.sets} series · {cardioDurationLabel(summary.cardioMin * 60)} de cardio</p>
-          {summary.repeated > 0 && <p className="muted">{summary.repeated} sesión(es) repetida(s) de un día ya hecho.</p>}
+          {summary.repeated > 0 && <p className="muted">{summary.repeated} {summary.repeated===1?"sesión repetida":"sesiones repetidas"} de una rutina ya completada.</p>}
           <p className="muted">
-            El siguiente día que entrenes empieza el ciclo {week + 1}
-            .
+            La próxima vez que entrenes empezarás el ciclo {week + 1}.
           </p>
           <button className="primary" onClick={dismissSummary}>Entendido, empezar ciclo nuevo</button>
         </section>
@@ -1313,17 +1333,17 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
             {snapshot?.guidedCore&&<p>Core guiado · {cardioDurationLabel(snapshot.guidedCore.seconds)}</p>}
             <WorkoutReview sessionId={session.id} sessionDate={session.date} exercises={exercises} exerciseOrder={activeItems.map((item) => item.exercise_id)} cardioMin={cardioMin} />
             <p className="muted">Tu entrenamiento está guardado. Reabre la sesión solo si quieres revisar o editar los ejercicios.</p>
-            <button className="primary" onClick={reopen}>Reabrir entrenamiento</button>
+            {reopenError&&<p role="alert" className="err">{reopenError}</p>}<button className="primary" disabled={reopenBusy} onClick={reopen}>{reopenBusy?"Reabriendo…":"Reabrir entrenamiento"}</button>
           </div>
         </section>
       )}
 
       {pendingSoreness && !!day?.name.startsWith('Pierna') && (
         <section className="card warn">
-          <h3>¿Qué tan adoloridas están tus piernas?</h3>
-          <p className="muted">Sesión del {pendingSoreness.date}. Mide el dolor muscular (agujetas): más alto = más dolor, no cómo de bien te sentiste.</p>
+          <h3>¿Cuánto te duelen las piernas?</h3>
+          <p className="muted">Después de la sesión del {fmtDate(pendingSoreness.date)}. Valora las agujetas, no tu rendimiento.</p>{sorenessBusy&&<p role="status">Guardando respuesta…</p>}{sorenessError&&<p role="alert" className="err">{sorenessError}</p>}
           {SORENESS_LEVELS.map((l) => (
-            <button key={l.value} className="choice" onClick={() => saveSoreness(l.value)}>
+            <button key={l.value} className="choice" disabled={sorenessBusy} onClick={() => saveSoreness(l.value)}>
               <strong>{l.label}</strong> <span className="muted">· {l.hint}</span>
             </button>
           ))}
@@ -1332,6 +1352,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
 
       {day && session?.status === 'in_progress' && (
         <section id="training-plan" className="hoy-active-session" aria-label="Ejercicios en curso">
+          <div className="active-session-heading"><h2>Tu entrenamiento</h2><span className="muted">Toca un ejercicio para registrar tus series.</span></div>
           <ManualRestControl seconds={restSeconds} />
           {snapshot?.preparation && <WarmupCard plan={snapshot.preparation.general} />}
           {snapshot?.guidedCore&&<p className="card" role="status">✓ Core guiado · {cardioDurationLabel(snapshot.guidedCore.seconds)}</p>}
@@ -1361,10 +1382,10 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
                     {snapshot?.curl37ExerciseId===ex.id ? '3/7 · 10 miniseries' : <>{isometricCore(ex.name) ? `${rx.sets} series · tiempo según historial` : `${rx.sets} × ${rx.repMin}-${rx.repMax} · RIR ${rx.rirTarget}`}</>}{coreLabel(ex) ? ` · ${coreLabel(ex)}` : ''}
                     {item.manuallyAdded ? ' · Añadido hoy' : ''}{rx.label ? ` · ${rx.label}` : ''}{livePair?.firstId===item.id ? ' · Superserie A' : livePair?.secondId===item.id ? ' · Superserie B' : ''}
                     {!ex.available ? ' · no disponible' : ''}
-                    {flags[ex.id] ? ' · ⚠ te incomodó la última vez' : ''}{deferredSet.has(item.id) ? ' · Pendiente' : ''}
+                    {flags[ex.id] ? ' · Molestia previa' : ''}{deferredSet.has(item.id) ? ' · Pendiente' : ''}
                   </small>
                 </span>
-                <span className="count">{done}/{rx.sets}</span>
+                <span className={"exercise-progress-count"+(done>=rx.sets?" completed":"")}><strong>{done}/{rx.sets}</strong><small>{done>=rx.sets?"Hecho":"series"}</small></span>
               </button>}{snapshot && ex.muscle_primary==='Gemelos' && ex.name!==SEATED_CALF && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item)}>Cambiar a gemelo sentado en máquina de discos</button>{addError&&<p role="alert">{addError}</p>}</>}{snapshot && ex.name==='Prensa de piernas' && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item,LINEAR_LEG_PRESS_SEED)}>Cambiar a prensa lineal inclinada de discos</button>{addError&&<p role="alert">{addError}</p>}</>}{snapshot && /^Elevaciones de piernas colgad[oa]/i.test(ex.name) && done===0 && <><button type="button" className="ghost" disabled={addBusy} onClick={()=>void swapSeatedCalf(item,ROMAN_CHAIR_LEGS_SEED)}>Cambiar a elevaciones en silla romana · piernas estiradas</button>{addError&&<p role="alert">{addError}</p>}</>}</Fragment>
             )
           })}
@@ -1407,7 +1428,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
             <button className={`exrow ${cardioMin > 0 ? 'finished' : ''}`} onClick={() => setOpenCardio(true)}>
               <span>
                 <strong>Cardio en cinta</strong>
-                <small>{plannedCardio} min del plan · el nivel (dura, media o suave) depende de tus piernas{cardio.optional ? ' · opcional' : ''}</small>
+                <small>{plannedCardio} min previstos · elige la intensidad al abrirlo{cardio.optional ? ' · opcional' : ''}</small>
               </span>
               <span className="count">{cardioMin > 0 ? `${cardioDurationLabel(cardioMin * 60)} ✓` : '›'}</span>
             </button>
@@ -1417,8 +1438,8 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
           )}
           {session.status === 'in_progress' && confirmFinish && (
             <section className="card warn">
-              <h3>{coverage.qualifies ? 'Cerrar entrenamiento' : 'Aún no cuenta para Constancia'}</h3>
-              {!coverage.qualifies && <p>Menos del 75 % de las series previstas. Lo que hiciste se conserva para el historial y la progresión.</p>}
+              <h3>{coverage.qualifies ? 'Confirmar finalización' : 'Aún no cuenta para Constancia'}</h3>
+              {!coverage.qualifies && <p>Has completado menos del 75 % de las series previstas. Lo que hiciste se guardará en el historial, pero no contará para Constancia.</p>}
               {cardioMissing && <p>El cardio quedará sin registrar.</p>}
               {closeError && <p role="alert">{closeError}</p>}
               <button className="primary" disabled={recoveringClose} onClick={() => void finish()}>
@@ -1429,6 +1450,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
           )}
         </section>
       )}
+      {session?.status === 'in_progress' && <div className="workout-overview"><h2>Tu planificación</h2>{routineOverview}</div>}
     </div>
   )
 }
@@ -1446,10 +1468,13 @@ interface WorkoutSetSummary {
   previousDate: string | null
   averageRir: number | null
   highlight: string | null
+  historyUnavailable: boolean
 }
 
 function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardioMin }: { sessionId: string; sessionDate: string; exercises: Exercise[]; exerciseOrder: string[]; cardioMin: number }) {
   const [rows, setRows] = useState<WorkoutSetSummary[] | null>(null)
+  const [reviewError,setReviewError]=useState(false)
+  const [reviewAttempt,setReviewAttempt]=useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [metric, setMetric] = useState<'load' | 'reps'>('load')
   const orderKey = exerciseOrder.join(',')
@@ -1457,14 +1482,15 @@ function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardi
     let cancelled = false
     void (async () => {
       const { data, error } = await supabase.from('sets').select('exercise_id,reps,load_kg,rir,is_warmup').eq('session_id', sessionId).eq('done', true).order('set_number')
-      if (error || !data) { if (!cancelled) setRows([]); return }
+      if (error || !data) { if (!cancelled) setReviewError(true); return }
       const grouped = new Map<string, WorkoutSetSummary['sets']>()
       for (const set of data) grouped.set(set.exercise_id, [...(grouped.get(set.exercise_id) ?? []), { reps: set.reps, load_kg: set.load_kg, rir: set.rir, is_warmup: !!set.is_warmup }])
       const result = await Promise.all([...grouped].map(async ([exerciseId, sets]): Promise<WorkoutSetSummary | null> => {
         const ex = exercises.find((item) => item.id === exerciseId)
         if (!ex) return null
         const work = sets.filter((set) => !set.is_warmup)
-        const prior = await loadPast(exerciseId, sessionId).catch(() => [])
+        const loadedPrior = await loadPast(exerciseId, sessionId).catch(() => null)
+        const prior = loadedPrior ?? []
         const previous = prior[0] ?? null
         const loadOf = (set: { load_kg: number | null }) => set.load_kg
         const bestLoad = (items: { load_kg: number | null }[]) => {
@@ -1481,7 +1507,7 @@ function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardi
         const currentBestReps = bestReps(work)
         const previousBestReps = bestReps(previous?.sets ?? [])
         let highlight: string | null = null
-        if (work.length && prior.length === 0) highlight = 'Primer registro guardado de este ejercicio.'
+        if (work.length && loadedPrior !== null && prior.length === 0) highlight = 'Primer registro guardado de este ejercicio.'
         else if (work.length && prior.length > 0) {
           const normalizedLoad = (set: { load_kg: number | null }) => set.load_kg // same exact variant; use the stored unit
           const currentLoads = work.map(normalizedLoad).filter((n): n is number => n != null)
@@ -1506,7 +1532,7 @@ function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardi
           previousBestReps: previousBestReps ? { reps: previousBestReps.reps, load: previousBestReps.load_kg } : null,
           previousDate: previous ? previous.date : null,
           averageRir: rirValues.length ? Math.round(rirValues.reduce((a, b) => a + b, 0) / rirValues.length * 10) / 10 : null,
-          highlight,
+          highlight, historyUnavailable:loadedPrior===null,
         }
       }))
       const order = new Map(orderKey.split(',').filter(Boolean).map((id, index) => [id, index]))
@@ -1515,12 +1541,13 @@ function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardi
         setRows(ordered)
         setSelectedId((current) => current && ordered.some((row) => row.exerciseId === current) ? current : ordered[0]?.exerciseId ?? null)
       }
-    })()
+    })().catch(()=>{if(!cancelled)setReviewError(true)})
     return () => { cancelled = true }
-  }, [sessionId, exercises, orderKey])
+  }, [sessionId, exercises, orderKey, reviewAttempt])
 
-  if (rows === null) return <p className="muted">Preparando el resumen de tus series…</p>
-  if (!rows.length) return null
+  if (reviewError) return <div className="review-load-state"><p role="alert">No se pudo cargar el resumen. Tu sesión sigue guardada.</p><button className="ghost" onClick={()=>{setReviewError(false);setRows(null);setReviewAttempt(v=>v+1)}}>Reintentar</button></div>
+  if (rows === null) return <p className="muted" role="status">Cargando tus series…</p>
+  if (!rows.length) return <p className="muted">No hay series de trabajo registradas en esta sesión.</p>
   const selected = rows.find((row) => row.exerciseId === selectedId) ?? rows[0]
   const effectiveSets = rows.reduce((n, row) => n + row.sets.filter((set) => !set.is_warmup).length, 0)
   const records = rows.filter((row) => row.highlight?.startsWith('Nueva mejor marca') || row.highlight?.startsWith('Más repeticiones'))
@@ -1531,7 +1558,7 @@ function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardi
   const delta = chartValues[0] != null && chartValues[1] != null ? Math.round((chartValues[1] - chartValues[0]) * 10) / 10 : null
   const positiveChange = delta != null && (selectedMetric === 'load' && selected.loadType === 'assistance' ? delta < 0 : delta > 0)
   const loadLabel = selected.loadType === 'per_side' ? 'kg/lado' : selected.loadType === 'per_hand' ? 'kg/mano' : selected.loadType === 'assistance' ? 'kg ayuda' : selected.loadType === 'plates_per_side_plus_bar' ? 'kg/lado' : 'kg'
-  const story = selected.previousDate
+  const story = selected.historyUnavailable ? 'No pudimos consultar los entrenamientos anteriores. No se puede comparar la marca todavía.' : selected.previousDate
     ? selectedMetric === 'load' && delta != null
       ? delta === 0 ? 'Repetiste la carga principal de la sesión anterior.' : selected.loadType === 'assistance' ? delta < 0 ? `Hoy necesitaste ${Math.abs(delta)} kg menos de ayuda.` : `Hoy usaste ${delta} kg más de ayuda.` : delta > 0 ? `Hoy moviste ${delta} ${loadLabel} más que la última vez.` : `Hoy registraste ${Math.abs(delta)} ${loadLabel} menos que la última vez.`
       : selectedMetric === 'reps' && delta != null

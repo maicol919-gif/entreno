@@ -457,7 +457,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     // 23505 = ya estaba guardado (doble toque): se trata como guardado
     if (error && error.code !== '23505') {
       savingRef.current = false
-      setErr(error.message)
+      setErr('No se pudo confirmar el registro. Comprueba la conexión y vuelve a pulsar Guardar.')
       return
     }
     persistRun(null)
@@ -466,8 +466,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   }
 
   if (manualPast && !practice && !run) return <div className="screen"><ManualTreadmill sessionId={sessionId} onCancel={()=>setManualPast(false)} onSaved={onBack} /></div>
-  if (!run && recordedMinutes > 0 && !another) return <div className="screen"><button className="link back" onClick={onBack}>← Sesión</button><section className="card"><h2>Cardio registrado</h2><p>{cardioDurationLabel(recordedMinutes * 60)} · Ya cuenta para tu objetivo.</p>{(logs??[]).filter(l=>l.session_id===sessionId).map(l=><ManualTreadmillDetails key={l.id} protocol={l.protocol} />)}{(maxMinutes == null || maxMinutes>=MIN_CARDIO_MIN) && <button className="link" onClick={()=>setAnother(true)}>Registrar otro</button>}</section></div>
-  if (!run && maxMinutes != null && maxMinutes < MIN_CARDIO_MIN) return <div className="screen"><button className="link back" onClick={onBack}>← Sesión</button><h2>Cardio</h2><p>No quedan {MIN_CARDIO_MIN} min para iniciar cardio dentro del límite elegido.</p></div>
+  if (!run && recordedMinutes > 0 && !another) return <div className="screen"><button className="link back" onClick={onBack}>← Volver a la sesión</button><section className="card"><h2>Cardio registrado</h2><p>{cardioDurationLabel(recordedMinutes * 60)} · Ya cuenta para tu objetivo.</p>{(logs??[]).filter(l=>l.session_id===sessionId).map(l=><ManualTreadmillDetails key={l.id} protocol={l.protocol} />)}{(maxMinutes == null || maxMinutes>=MIN_CARDIO_MIN) && <button className="link" onClick={()=>setAnother(true)}>Registrar otro</button>}</section></div>
+  if (!run && maxMinutes != null && maxMinutes < MIN_CARDIO_MIN) return <div className="screen"><button className="link back" onClick={onBack}>← Volver a la sesión</button><h2>Cardio</h2><p>No quedan {MIN_CARDIO_MIN} min para iniciar cardio dentro del límite elegido.</p></div>
 
   // ───────── ejecución guiada ─────────
   if (run && phase === 'plan' && pos) {
@@ -603,7 +603,7 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
             </>
           )}
           <details><summary>Añadir nota (opcional)</summary><label>Nota<textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></label></details>
-          {err && <p className="err">{err}</p>}
+          {err && <p className="err" role="alert">{err}</p>}
           <button className="primary" onClick={save} disabled={saving || done}>{done ? 'Guardado ✓' : saving ? 'Guardando…' : practice ? 'Volver a la prueba' : 'Guardar cardio'}</button>
           <button className="link" onClick={discard} disabled={saving || done}>Descartar</button>
         </section>
@@ -690,8 +690,8 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
     let elapsedPlan = 0
     return (
       <div className="screen cardio-hub">
-        <button className="link back" onClick={onBack}>← Sesión</button>
-        <span className="eyebrow">CIERRE DE LA SESIÓN</span>
+        <button className="link back" onClick={onBack}>← Volver a la sesión</button>
+        <span className="eyebrow cardio-section-label">CIERRE DE LA SESIÓN</span>
         <h2>Cardio de hoy</h2>
         <button type="button" className="ghost" onClick={showRunningOptions}>Correr en cinta</button>
         {!practice && !run && <button className="link" onClick={()=>setManualPast(true)}>Registrar cinta ya realizada</button>}

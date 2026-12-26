@@ -100,7 +100,7 @@ async function main(){
    assert(actual.items.some(x=>x.exercise_id==='push'));
    assert(actual.items.some(x=>x.exercise_id==='incl'));
    await plan.getByRole('button',{name:/^Elevación lateral polea baja/}).click();
-   await button('Cambiar').click();
+   await button('Cambiar ejercicio').click();
    const sheet=p.getByRole('dialog',{name:'Cambiar ejercicio'});
    await sheet.getByRole('button',{name:/^Elevación lateral máquina/}).waitFor();
    assert.equal(await sheet.getByRole('button',{name:/^Elevación lateral en polea/}).count(),0);

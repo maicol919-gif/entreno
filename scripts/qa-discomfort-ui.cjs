@@ -131,7 +131,7 @@ async function main(){
    assert.equal(await p.getByLabel('Lado',{exact:true}).isVisible(),false);
    await p.getByText('Añadir detalles (opcional)',{exact:true}).tap();
    assert.equal(await p.getByLabel('Lado',{exact:true}).inputValue(),'Izquierda');
-   await button('← Sesión').click();
+   await button('← Volver a la sesión').click();
    await button('Terminar sesión').click();
    await button('Guardar sesión').click();
    await p.getByRole('button',{name:/Evolución/}).click();

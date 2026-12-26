@@ -142,7 +142,7 @@ async function main(){
    await waitFor(()=>attempts.length===1);
    await p.getByRole('button',{name:/Más tarde/}).tap();
    await p.getByRole('heading',{name:exercises.find(ex=>ex.id==='rear').name,exact:true}).waitFor();
-   await button('← Sesión').tap();
+   await button('← Volver a la sesión').tap();
    await p.locator('.exrow').filter({hasText:activeEx.name}).getByText(/Pendiente/).waitFor();
    holdRead=true;
    await open();await waitFor(()=>readSeen);
@@ -154,7 +154,7 @@ async function main(){
    serverRelease();releaseFirst?.();
    if(phase==='ref-retry'){await p.waitForTimeout(300);if(await button('Reintentar sincronización').count())await button('Reintentar sincronización').tap()}
    await waitFor(()=>db.sets.find(x=>x.id==='s1').rir===2);
-   await button('← Sesión').tap();await open();
+   await button('← Volver a la sesión').tap();await open();
    await field.waitFor();assert.equal(await field.inputValue(),'47.5');
    await p.reload();
    await open();await field.waitFor();assert.equal(await field.inputValue(),'47.5');
@@ -169,7 +169,7 @@ async function main(){
    const bars=await p.evaluate(()=>{const timer=document.querySelector('.restbar').getBoundingClientRect(),nav=document.querySelector('.tabs').getBoundingClientRect();return {timerBottom:timer.bottom,navTop:nav.top,scrollWidth:document.documentElement.scrollWidth,width:innerWidth};});
    assert(bars.timerBottom<=bars.navTop+1,JSON.stringify(bars));
    assert(bars.scrollWidth<=bars.width+1,JSON.stringify(bars));
-   await button('← Sesión').tap();
+   await button('← Volver a la sesión').tap();
    const finish=button('Terminar sesión');
    await finish.tap();
    const save=button('Guardar sesión');

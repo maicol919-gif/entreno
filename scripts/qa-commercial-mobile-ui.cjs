@@ -50,7 +50,7 @@ async function run(width){
  db.gym_photos=[{id:'gym-photo1',user_id:authUser.id,path:authUser.id+'/synthetic.jpg',note:'Foto de prueba',tags:[],created_at:'2026-12-01T12:00:00Z'}];
  const original=JSON.stringify(db);
  const writes=[];const uploadedPaths=[], removedPaths=[], failedMetadata=[];let allowStorageDelete=false, rejectPhotoInsert=false, rejectPhotoDelete=false;let serial=0; const mockStart=baseDate;
- const ctx=await br.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
+ const ctx=await br.newContext({viewport:{width,height:844},isMobile:width<600,hasTouch:width<600,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
   if(k==='sessions.status')return String(row.sessions?.status)===v.replace(/^eq\./,'');
@@ -122,7 +122,7 @@ async function run(width){
      return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,over,violations:r.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary})).slice(0,8),count:v.nodes.length}))};
    });
    console.log(JSON.stringify({name,...audit})); assert.equal(audit.scrollWidth,width,name+' document overflow'); assert.deepEqual(audit.over,[],name+' controls outside viewport'); assert.deepEqual(audit.violations,[],name+' WCAG axe violations');
-   if(width===320&&process.env.QA_SHOTS==='1')await p.screenshot({path:'/tmp/entreno-mobile-'+name+'.png',fullPage:true});
+   if(process.env.QA_SHOT_DIR)await p.screenshot({path:process.env.QA_SHOT_DIR+'/'+width+'-'+name+'.png',fullPage:false});
    return audit;
  };
  try {
@@ -135,7 +135,7 @@ async function run(width){
     assert.equal(await p.locator('.restbar').count(),0,'legacy and other user rest timers must not appear');
     await p.evaluate(({userId})=>localStorage.setItem('entreno.rest.endsAt:'+userId,String(Date.now()+120000)),{userId:authUser.id});
     await p.reload();await p.locator('.restbar').waitFor(); await inspect('Descanso');
-    await p.getByRole('button',{name:'Saltar',exact:true}).click();
+    await p.getByRole('button',{name:'Terminar',exact:true}).click();
     assert.equal(await p.evaluate(({userId})=>localStorage.getItem('entreno.rest.endsAt:'+userId),{userId:authUser.id}),null,'only current account timer cleared');
     assert(await p.evaluate(()=>localStorage.getItem('entreno.rest.endsAt:other-synthetic-user')),'other account timer preserved');
   }
@@ -156,12 +156,15 @@ async function run(width){
   assert.match(await p.locator('#muscle-equivalent-description').innerText(),/series equivalentes por músculo y semana/);
   console.log('VOLUME LABEL',accessibleName.trim().split('\n')[0]);
   await button('Historial').click(); await inspect('Historial');
+  const historySearch=p.getByRole('searchbox',{name:'Buscar en el historial'});await historySearch.fill('noexisteqa');await p.getByText('No hay coincidencias',{exact:true}).waitFor();await button('Limpiar búsqueda').click();assert.equal(await historySearch.inputValue(),'');
   await p.locator('button.exrow').first().click(); await inspect('DetalleHistorial');
   await button('Ejercicios').click();
   await p.getByRole('textbox',{name:'Buscar ejercicio'}).fill('Rotación de antebrazo con barra en polea baja');
+  const availability=p.getByRole('checkbox',{name:'Solo ejercicios disponibles'});await availability.uncheck();await button('Limpiar filtros').click();assert.equal(await availability.isChecked(),true);await p.getByRole('textbox',{name:'Buscar ejercicio'}).fill('Rotación de antebrazo con barra en polea baja');
   const card=p.locator('.exercise-library-card'); await card.locator('.exercise-library-heading').click(); await inspect('BibliotecaGuia');
   await button('Salud').click();await inspect('Salud');
   await button('Ajustes').click();await inspect('Ajustes');
+  await p.locator('.settings-advanced > summary').click();const cycleInput=p.getByLabel('Corrección del número de ciclo');assert.equal(await button('Revisar y guardar').isEnabled(),false);await p.getByRole('button',{name:'−1 ciclo',exact:true}).click();assert.equal(await cycleInput.inputValue(),'-1');await p.getByRole('button',{name:'Volver al cálculo automático',exact:true}).click();assert.equal(await cycleInput.inputValue(),'0');await p.locator('.settings-advanced > summary').click();
   await p.getByText('Equipo y fotos',{exact:true}).click(); await p.getByRole('button',{name:'Borrar',exact:true}).waitFor(); await inspect('EquipoFotos');
   const upload=p.getByLabel('Subir fotos del gimnasio',{exact:true});
   await upload.focus(); assert.equal(await upload.evaluate(el=>document.activeElement===el),true,'photo upload focusable');
@@ -194,8 +197,8 @@ async function run(width){
   await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight)); await button('Evolución').click(); await p.waitForFunction(()=>window.scrollY===0);
   await button('Ajustes').click();
   await ctx.setOffline(true);
-  await inspect('AjustesOffline'); await p.getByRole('status').filter({hasText:'Sin conexión. No se puede confirmar'}).waitFor(); assert.equal(await p.getByText('DATOS AL DÍA',{exact:true}).count(),0);
-  await ctx.setOffline(false); await p.getByText('RED DISPONIBLE',{exact:true}).waitFor();
+  await inspect('AjustesOffline'); await p.getByRole('status').filter({hasText:'Sin conexión. Comprueba el estado de guardado'}).waitFor(); assert.equal(await p.getByText('DATOS AL DÍA',{exact:true}).count(),0);
+  await ctx.setOffline(false); await p.locator('.connection-notice').waitFor({state:'hidden'});
   assert.deepEqual(errors,[]);
   console.log('WRITES',JSON.stringify(writes.map(x=>[x[0],x[1]])));
  } finally {await br.close()}
@@ -203,14 +206,14 @@ async function run(width){
 async function authAudit(width){
  const br=await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {headless:true,executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
  try{
-  const ctx=await br.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
+  const ctx=await br.newContext({viewport:{width,height:844},isMobile:width<600,hasTouch:width<600,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
   await ctx.route('https://entreno-qa.invalid/**',r=>r.fulfill({status:503,body:'{}'}));
   const p=await ctx.newPage(); await p.goto(process.env.ENTRENO_QA_URL||'http://127.0.0.1:4189/entreno/');
   await p.getByRole('button',{name:'Entrar',exact:true}).waitFor();
   await p.addScriptTag({path:process.env.AXE_CORE || require.resolve('axe-core/axe.min.js')});
   for(const name of ['Login','Recuperar','Registro']){
    let report=await p.evaluate(async()=>{let r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});return {scrollWidth:document.documentElement.scrollWidth,violations:r.violations.map(v=>({id:v.id,count:v.nodes.length,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary})).slice(0,7)}))}});
-   console.log(JSON.stringify({width,name,...report})); assert.equal(report.scrollWidth,width,name+' document overflow'); assert.deepEqual(report.violations,[],name+' WCAG axe violations');
+   if(process.env.QA_SHOT_DIR)await p.screenshot({path:process.env.QA_SHOT_DIR+'/'+width+'-'+name+'.png',fullPage:false});console.log(JSON.stringify({width,name,...report})); assert.equal(report.scrollWidth,width,name+' document overflow'); assert.deepEqual(report.violations,[],name+' WCAG axe violations');
    if(name==='Login'){
     await p.getByLabel('Correo').fill('qa@example.invalid');
     await p.getByLabel('Contraseña').fill('synthetic');

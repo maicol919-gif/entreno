@@ -22,7 +22,7 @@ import GuidePanel from './GuidePanel'
 import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
-import { saveExerciseRow, beginExerciseServerRead, exerciseScopeActive, exerciseHydration as setHydration, exercisePendingCount, exerciseStorageFailed, pendingExerciseRows, rememberServerExerciseRows, isExerciseWritePending, conflictingExerciseRows, discardConflictingExerciseWrite, hasPendingExerciseWrites, syncExerciseWritesBeforeClose } from '../lib/exerciseWrites'
+import { saveExerciseRow, beginExerciseServerRead, exerciseScopeActive, exerciseHydration as setHydration, exercisePendingCount, pendingExerciseRows, rememberServerExerciseRows, isExerciseWritePending, conflictingExerciseRows, discardConflictingExerciseWrite, hasPendingExerciseWrites, syncExerciseWritesBeforeClose } from '../lib/exerciseWrites'
 export { hasPendingExerciseWrites, syncExerciseWritesBeforeClose }
 import { referenceLoadChanges } from '../lib/referenceLoad'
 import { previousWorkoutHeadline } from '../lib/exerciseRecord'
@@ -35,7 +35,7 @@ const LOAD_LABEL: Record<Exercise['load_type'], string> = {
   per_side: 'kg por lado',
   per_hand: 'kg por mano',
   plates_per_side_plus_bar: 'kg de discos por lado',
-  assistance: 'kg de AYUDA',
+  assistance: 'kg de ayuda',
   bodyweight: 'peso corporal',
 }
 
@@ -156,7 +156,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const previousConflicts=useRef(new Set<string>())
   const [mutatingRows,setMutatingRows] = useState(false)
   const movementKey=sessionId+':'+exercise.id
-  const [showApproach, setShowApproach] = useState(true)
+  const [showApproach, setShowApproach] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
   const [confirmRemove,setConfirmRemove]=useState(false)
   const [action, setAction] = useState<'change'|'discomfort-change'|null>(null)
@@ -285,7 +285,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       setNote(noteData?.note ?? '')
       setNoteType(noteData?.note_type ?? 'otra')
       setNoteTypeAvailable(canClassifyNotes)
-    })().catch(()=>{ if(!cancelled) setMethodError('No pude cargar el ejercicio. Revisa la conexión y vuelve a abrirlo.') }).finally(() => closeHydration?.())
+    })().catch(()=>{ if(!cancelled) setMethodError('No se pudo cargar el ejercicio. Revisa la conexión y vuelve a abrirlo.') }).finally(() => closeHydration?.())
     return () => { cancelled = true; closeHydration?.() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, rx.label, timed, curl37Active, candidateKey, !!flag, practice, practiceRows, syncRevision])
@@ -352,12 +352,12 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       const {data,error}=await supabase.rpc('start_curl37',{p_session:sessionId,p_exercise:exercise.id})
       if (!exerciseScopeActive(scope)) return
       const rows=(data??[]) as SetRow[]
-      if(error || rows.length!==CURL37_REPS.length) {setMethodError('No pude iniciar el 3/7. Revisa la conexión y vuelve a intentarlo.');return}
+      if(error || rows.length!==CURL37_REPS.length) {setMethodError('No se pudo iniciar el método 3/7. Revisa la conexión y vuelve a intentarlo.');return}
       // The transactional RPC returns the actual new rows. Register their
       // server baselines before accepting any edit, even before rehydration.
       rememberServerExerciseRows(rows,scope)
       setLoadDrafts({});setsRef.current=rows;setSets(rows);onCurl37Started()
-    } catch {setMethodError('No pude iniciar el 3/7. Revisa la conexión y vuelve a intentarlo.')}
+    } catch {setMethodError('No se pudo iniciar el método 3/7. Revisa la conexión y vuelve a intentarlo.')}
     finally {activation.current=false;setActivating(false)}
   }
   function toggleDone(row: SetRow, unknownRir = false) {
@@ -447,7 +447,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       if(!exerciseScopeActive(scope))return
       const next=[...(setsRef.current??[]),added].sort((a,b)=>a.set_number-b.set_number)
       setsRef.current=next;setSets(next)
-    } catch {setMethodError('No se pudo confirmar la nueva serie. Pulsa + Serie para comprobarlo e intentarlo de nuevo.')}
+    } catch {setMethodError('No se pudo confirmar la nueva serie. Pulsa Añadir serie para comprobarlo e intentarlo de nuevo.')}
     finally {changingRows.delete(movementKey);setMutatingRows(false)}
   }
 
@@ -576,25 +576,25 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
   const renderReplacement = (a: Exercise) => <div className="choice-row" key={a.id}>
     <button className="choice" disabled={changing} aria-pressed={chosenAlt===a.id} onClick={()=>setChosenAlt(a.id)}>
-      <strong>{exerciseDisplayName(a)}</strong> <span className="muted">{a.equipment}</span>
+      <strong>{exerciseDisplayName(a)}</strong> <span className="muted">{a.equipment}</span>{chosenAlt===a.id && <small className="selected-option">✓ Seleccionado</small>}
     </button>
     <button type="button" className="exercise-icon" aria-label={'Guía de '+exerciseDisplayName(a)} title="Cómo hacerlo" onClick={()=>setPreview(preview?.id===a.id?null:a)}>▷</button>
     {preview?.id===a.id&&<GuidePanel key={a.id} exercise={a}/>}
   </div>
 
   return (
-    <div className="screen">
-      <button className="link back" disabled={feedbackSaving} onClick={onBack}>← Sesión</button>
+    <div className="screen workout-exercise-screen">
+      <button className="link back workout-back" disabled={feedbackSaving} onClick={onBack}>← Volver a la sesión</button>
       {exerciseNavigation && <label className="exercise-navigation">Ir a cualquier ejercicio<select aria-label="Ir a cualquier ejercicio" value={exerciseNavigation.current} disabled={feedbackSaving || changing || activating} onChange={event=>exerciseNavigation.onSelect(event.target.value)}>{exerciseNavigation.options.map((option,i)=><option value={option.id} key={option.id}>{i+1}. {option.name} · {option.done}/{option.sets}{option.done>=option.sets?' ✓':''}</option>)}</select></label>}
       {remainingMinutes != null && <span className="workout-time-left">{durationIsTarget ? (remainingMinutes > 0 ? `${remainingMinutes} min hasta el objetivo` : 'Tiempo objetivo alcanzado') : `${remainingMinutes} min restantes`}</span>}
       <div className="exercise-title-actions"><h2>{exerciseDisplayName(exercise)}</h2>
-        <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>setShowGuide(v=>!v)}>▷</button>
+        <button type="button" className="exercise-icon exercise-guide-btn" aria-expanded={showGuide} onClick={()=>setShowGuide(v=>!v)}><span aria-hidden="true">▷</span> Cómo hacerlo</button>
 
       </div>
       {canAdjustEquipment && <EquipmentSettings key={exercise.id + String(practice)} exercise={exercise} practice={practice}/> }
       <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{timed ? `${rx.sets} series por tiempo` : `${rx.sets} × ${rx.repMin}–${rx.repMax} · RIR objetivo ${rx.rirTarget}`}</>}</p>
-      {pending > 0 && <p className="muted" role="status">Por sincronizar: {pending} serie(s) pendientes de guardar. {exerciseStorageFailed() ? 'El navegador no permite conservar la cola: no cierres ni recargues la app hasta guardar.' : 'Conservadas en este dispositivo hasta que el servidor las confirme.'}</p>}
-      {conflicts.map(row=><section className="card" key={row.id}><p role="alert">La serie {row.set_number} cambió en el servidor o ya no existe. No la sobrescribimos. Tu registro pendiente: {row.reps??'—'} {timed?'s':'reps'} · {row.load_kg??'—'} kg · RIR {row.rir??'—'}.</p><button className="ghost" onClick={()=>{if(window.confirm('¿Descartar solo este cambio pendiente y conservar el estado del servidor?')&&discardConflictingExerciseWrite(row.id)){setSyncRevision(x=>x+1);setConflicts(conflictingExerciseRows(sessionId,exercise.id));setPending(exercisePendingCount())}}}>Conservar el registro del servidor</button></section>)}
+
+      {conflicts.map(row=><section className="card" key={row.id}><p role="alert">La serie {row.set_number} tiene otro registro guardado o ya no existe. No se ha sobrescrito. Tu registro pendiente: {row.reps??'—'} {timed?'s':'reps'} · {row.load_kg??'—'} kg · RIR {row.rir??'—'}.</p><button className="ghost" onClick={()=>{if(window.confirm('¿Descartar solo este cambio pendiente y conservar el estado del servidor?')&&discardConflictingExerciseWrite(row.id)){setSyncRevision(x=>x+1);setConflicts(conflictingExerciseRows(sessionId,exercise.id));setPending(exercisePendingCount())}}}>Conservar el registro guardado</button></section>)}
       {exercise.fixed_note && !/^anota la inclinaci[oó]n del banco/i.test(exercise.fixed_note.trim()) && !timed && <p className="fixed">{exercise.fixed_note}</p>}
       {(flag || last?.uncomfortable) && <section className="card" aria-label="Molestia anterior">
         <h3>Te molestó la última vez</h3>
@@ -640,7 +640,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
       {warmupReps.length > 0 && !timed && (
         <details className="card warmup-context workout-fold" open={showApproach} onToggle={e => setShowApproach(e.currentTarget.open)}>
-          <summary><span><strong>Aproximaciones</strong><small>{warmupReps.length} {warmupReps.length === 1 ? 'serie ligera' : 'series ligeras'}{warmupReference != null ? ' · referencia: ' + formatWeight(warmupReference) : ''}</small></span><span className="workout-fold-icon" aria-hidden="true">⌄</span></summary>
+          <summary><span><strong>Calentamiento de este ejercicio</strong><small>{warmupReps.length} {warmupReps.length === 1 ? 'serie ligera' : 'series ligeras'} · {warmupReps.join(' + ')} reps{warmupReference != null ? ' · referencia: ' + formatWeight(warmupReference) : ''}</small></span><span className="workout-fold-icon" aria-hidden="true">⌄</span></summary>
           <div className="workout-fold-content">
             <ol className="workout-detail-list">
               {warmupReps.map((reps, i) => <li key={i}>
@@ -656,7 +656,6 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
       {sugg && timed && !curl37Active && (
         <section className={`card sugg exercise-goal-card ${sugg.kind}`}>
-          <span className="context-tag">TU PLAN DE TRABAJO</span>
           <h3>Tiempo de hoy</h3>
           <p><strong>{sugg.kind === 'raise' ? 'Suma 5 s por serie' : sugg.referenceOnly ? 'Vuelve a un tiempo cómodo' : sugg.kind === 'new' ? 'Prueba el tiempo base' : 'Mantén tus últimos segundos registrados'}</strong></p>
           <p>{sugg.message}</p>
@@ -666,7 +665,6 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
       {sugg && !curl37Active && !timed && (
         <section className={`card sugg exercise-goal-card ${sugg.kind}`}>
-          <span className="context-tag">TU PLAN DE TRABAJO</span>
           <h3>Objetivo de hoy</h3>
           {actionGoal && <p><strong>{actionGoal.text}</strong></p>}
           {suggestedWeight != null && exercise.load_type !== 'bodyweight' ? <>
@@ -676,9 +674,9 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
           </> : null}
           {(sugg.kind === 'raise' || sugg.referenceOnly || sugg.showReason) && <p className="muted exercise-summary">{sugg.message}</p>}
           {actionGoal?.showTargets && (
-            <div className="target-chips" aria-label="Series objetivo">{sugg.targets.map((t, i) => <span className="target-chip" key={i}><small>S{i + 1}</small><strong>{t.reps} <small>reps</small></strong><b>{t.load_kg ?? '–'} <small>kg</small></b></span>)}</div>
+            <div className="target-chips" aria-label="Series objetivo">{sugg.targets.map((t, i) => <span className="target-chip" key={i}><small>S{i + 1}</small><strong>{t.reps} <small>reps</small></strong>{exercise.load_type!=='bodyweight' && <b>{t.load_kg == null ? 'Sin carga' : <>{t.load_kg} <small>{LOAD_LABEL[exercise.load_type]}</small></>}</b>}</span>)}</div>
           )}
-          {sugg.kind === 'raise' && !flag && !last?.uncomfortable && <p className="muted">Si decides subir, ajusta la carga directamente en Registro.</p>}
+          {sugg.kind === 'raise' && !flag && !last?.uncomfortable && <p className="muted">Si decides subir, cambia el peso en tus series.</p>}
 
           {sugg.kind === 'new' && ref && !flag && <>
             <div className="workout-reference">
@@ -710,22 +708,25 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         <summary><span><strong>Repertorio opcional · 3/7</strong><small>Solo para un día de prueba, no cambia el plan</small></span><span className="workout-fold-icon" aria-hidden="true">⌄</span></summary>
         <div className="workout-fold-content"><p>Si eliges probarlo en lugar de las series habituales, empieza con una sola ronda de extensión de cuádriceps, carga moderada y 3, 4, 5, 6 y 7 repeticiones, con 15 s entre miniseries. Detente si pierdes técnica, aparece dolor o no conservas margen.</p><p className="muted">No es una recomendación automática: no se añade volumen ni se cambia el principal. El registro especial 3/7 actual solo está disponible para el curl; no registres las miniseries como series normales ni como un récord comparable. La extensión es preferible a probarlo primero en hack.</p></div>
       </details>}
-      {methodError&&<p className="err" role="alert">{methodError}</p>}
-      <section className="card">
+      <section className="card exercise-registration" aria-label="Registro de series">
+
         {superset && <div className="superset-option exercise-superset">
           <strong>Superserie {superset.side === 'first' ? 'A' : 'B'}{pairedTurn ? ` · Ronda ${pairedTurn.round}/${pairedTurn.rounds}` : ''}</strong>
           <small>{superset.blocked ? 'Bloque en pausa: uno de los dos ejercicios no está disponible o te incomodó.' : partnerIsNext ? `Sigue con ${superset.otherName}.` : pairedTurn ? `Alterna con ${superset.otherName}. Descanso después de B.` : 'Sin rondas emparejadas pendientes. Las series que sobren van por separado.'}</small>
           <button type="button" className="link" onClick={superset.onSeparate}>Hacer por separado</button>
           {superset.error && <p className="err" role="alert">{superset.error}</p>}
         </div>}
-        <h3>Registro {!timed && <span className="muted">({LOAD_LABEL[exercise.load_type]})</span>}</h3>
+        <div className="registration-heading"><h3>Registro {!timed && <small className="muted">({LOAD_LABEL[exercise.load_type]})</small>}</h3>{sets && <span className="registration-count">{sets.filter(r=>r.done).length}/{sets.length} {curl37Active?'miniseries':'series'}</span>}</div>
+        {!sets && !methodError && <p role="status" className="muted">Cargando series…</p>}
+        {sets?.length === 0 && !methodError && <p className="muted">Todavía no hay series en este ejercicio.</p>}
+        {!timed&&!curl37Active&&<p className="muted rir-explanation"><strong>RIR:</strong> repeticiones que podrías haber hecho de más.</p>}
         {nominalMachineBase(exercise)!=null && <p className="muted">{nominalMachineNote(exercise)}</p>}
         {sideSeconds != null && <p className="exercise-side-guide"><strong>Cambio de lado: {sideSeconds} s.</strong> Haz las {timed ? 'indicaciones de tiempo' : 'repeticiones indicadas'} por lado. Al completar ambos {superset && pairedTurn?.side === 'first' ? 'pasas al otro ejercicio de la superserie.' : 'termina la serie.'}</p>}
         {timed && (()=>{const row=sets?.find(r=>!r.done&&!r.is_warmup);if(!row)return null;const side=sideSeconds==null?'single':firstSide===row.id?'second':'first';const key=effortKey(sessionId,exercise.id,row.id,side);const first=firstEffortSeconds(effortKey(sessionId,exercise.id,row.id,'first'));return <>
           <EffortTimer key={key} clockKey={key} series={row.set_number} side={side} disabled={side==='second'&&restKind==='side'&&restRemainingSeconds>0 || !!pairedTurn&&partnerIsNext} onMeasured={seconds=>{const measured=side==='second'?bilateralSeconds(first??row.reps,seconds):seconds;patch(row.id,{reps:measured},'deferred');setMethodError('')}} />
           {side==='second'&&first!=null&&<p className="muted">Primer lado: {first} s. Si mides el segundo lado con el cronómetro, se usa el menor tiempo de ambos en el registro por lado.</p>}
         </>})()}
-        <div className={'set head' + (timed ? ' timed' : '')}><span>#</span><span>{timed ? 'Segundos' : 'Reps'}{sideSeconds != null ? '/lado' : ''}</span>{!timed && <><span>Carga</span><span>RIR</span></>}<span /></div>
+        <div className={'set head' + (timed ? ' timed' : '')}><span>N.º</span><span>{timed ? 'Segundos' : 'Reps'}{sideSeconds != null ? '/lado' : ''}</span>{!timed && <><span>Carga</span><span><abbr title="Repeticiones en reserva">RIR</abbr></span></>}<span>Hecha</span></div>
         <fieldset disabled={activating || mutatingRows || conflicts.length>0} style={{border:0,padding:0,margin:0,minWidth:0}}>
         {(sets ?? []).map((r) => (
           <div className={`set ${r.done ? 'done' : ''}${timed ? ' timed' : ''}`} key={r.id}>
@@ -736,17 +737,19 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
               <option value="">RIR</option>
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 3 ? '3+' : n}</option>)}
             </select></>}
-            <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id) || (!r.done && !!pairedTurn && (partnerIsNext || r.id!==pairedRow)) || (sideSeconds != null && !r.done && (sets?.find(x=>!x.done && !x.is_warmup)?.id!==r.id || (firstSide === r.id && restKind === 'side' && restRemainingSeconds > 0)))} onClick={() => toggleDone(r)} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:sideSeconds != null && !r.done ? (firstSide===r.id ? 'Segundo lado hecho' : 'Primer lado hecho') : 'Serie hecha'}>{sideSeconds != null && !r.done ? (firstSide===r.id ? '2/2' : '1/2') : '✓'}</button>
+            <button className={r.done ? 'check on' : 'check'} disabled={curl37Active&&(r.done||methodRest>0||sets?.find(s=>!s.done)?.id!==r.id) || (!r.done && !!pairedTurn && (partnerIsNext || r.id!==pairedRow)) || (sideSeconds != null && !r.done && (sets?.find(x=>!x.done && !x.is_warmup)?.id!==r.id || (firstSide === r.id && restKind === 'side' && restRemainingSeconds > 0)))} onClick={() => toggleDone(r)} aria-pressed={!curl37Active && sideSeconds==null ? r.done : undefined} title={r.done?"Serie registrada":"Marcar serie como hecha"} aria-label={curl37Active?`Guardar miniserie ${r.set_number}`:sideSeconds != null && !r.done ? (firstSide===r.id ? 'Segundo lado hecho' : 'Primer lado hecho') : 'Serie hecha'}>{sideSeconds != null && !r.done ? (firstSide===r.id ? '2/2' : '1/2') : r.done ? '✓' : <span aria-hidden="true">○</span>}</button>
             {nominalMachineBase(exercise)!=null && <small className="muted" style={{gridColumn:'1 / -1',textAlign:'right'}}>{nominalText(exercise,loadDrafts[r.id]!==undefined ? parsedLoad(loadDrafts[r.id]) : r.load_kg)}</small>}
             {sideSeconds != null && !r.done && sets?.find(x=>!x.done && !x.is_warmup)?.id === r.id && <span className="exercise-side-stage">{firstSide === r.id ? 'Ahora completa el otro lado' : 'Marca cuando termines el primer lado'}</span>}
+            {needRir===r.id && <div className="set-rir-hint"><p>¿Cuántas repeticiones más podrías haber hecho? Elige el RIR de esta serie.</p><button type="button" className="ghost" onClick={()=>{const row=setsRef.current?.find(r=>r.id===needRir);if(row)toggleDone(row,true)}}>No sé · guardar sin RIR</button></div>}
           </div>
         ))}
         </fieldset>
-        {needRir && <div><p className="err">¿Cuántas repeticiones te quedaban? Selecciona el RIR de esta serie.</p><button type="button" className="ghost" onClick={()=>{const row=setsRef.current?.find(r=>r.id===needRir);if(row)toggleDone(row,true)}}>No sé · guardar sin RIR</button></div>}
+        {methodError&&<div className="registration-error"><p className="err" role="alert">{methodError}</p>{!sets&&<button className="ghost" onClick={()=>{setMethodError('');setSyncRevision(x=>x+1)}}>Reintentar</button>}</div>}
+        {allDone && <p className="registration-complete" role="status">{pending > 0 ? '✓ Todas las series están marcadas. Hay cambios pendientes de sincronizar.' : '✓ Todas las series de este ejercicio están registradas.'}</p>}
         {!curl37Active && !superset && <div className="row">
-          <button disabled={activating || !sets || mutatingRows || conflicts.length>0} onClick={addSet}>+ Serie</button>
+          <button disabled={activating || !sets || mutatingRows || conflicts.length>0} onClick={addSet}>Añadir serie</button>
           {sets && sets.length > 0 && !sets[sets.length - 1].done && sets.length > 1 && (
-            <button className="link" disabled={mutatingRows || conflicts.length>0 || isExerciseWritePending(sets[sets.length-1].id)} onClick={() => removeSet(sets[sets.length - 1])}>Quitar última</button>
+            <button className="link" disabled={mutatingRows || conflicts.length>0 || isExerciseWritePending(sets[sets.length-1].id)} onClick={() => removeSet(sets[sets.length - 1])}>Quitar última serie</button>
           )}
         </div>}
       <section className="exercise-feedback-inline" aria-label="Tu opinión del ejercicio">
@@ -790,7 +793,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         </div>}
         {feedbackError && <p className="err" role="alert">{feedbackError}</p>}
       </section>
-        {!curl37Active && !activating && sets?.length !== undefined && !sets.some(r=>r.done) && <button type="button" className="link workout-secondary" onClick={()=>{setChangeError('');setPreview(null);setChosenAlt(null);setAction('change')}}>Cambiar</button>}
+        {!curl37Active && !activating && sets?.length !== undefined && !sets.some(r=>r.done) && <button type="button" className="link workout-secondary" onClick={()=>{setChangeError('');setPreview(null);setChosenAlt(null);setAction('change')}}>Cambiar ejercicio</button>}
         {canRemoveFromSession && (!confirmRemove
           ? <button type="button" className="link workout-secondary" disabled={changing || !!pending || activating}
               onClick={()=>{setChangeError('');setConfirmRemove(true)}}>

@@ -232,7 +232,7 @@ async function main(){
        await button('Serie hecha').nth(i-1).click();
        await p.waitForFunction(expected=>document.querySelectorAll('.set.done').length===expected,i);
      }
-     await button('← Sesión').click();
+     await button('← Volver a la sesión').click();
      const card=plan.getByRole('button',{name:/Giro ruso con kettlebell.*3\/3/});
      await card.waitFor();
      await p.reload();

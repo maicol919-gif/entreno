@@ -64,7 +64,7 @@ async function main(){
     // Complete export across >1000 rows and failed-page rejection.
     backupReading=true
     const downloadPromise=page.waitForEvent('download')
-    await page.getByRole('button',{name:'Descargar respaldo de entrenamiento',exact:true}).click()
+    await page.getByRole('button',{name:'Exportar entrenamientos (JSON)',exact:true}).click()
     const download=await downloadPromise
     const stream=await download.createReadStream(),parts=[]
     for await(const part of stream)parts.push(part)
@@ -74,8 +74,8 @@ async function main(){
     assert(!('health_daily_metrics' in result) && !('gym_photos' in result))
     let unexpected=0;page.on('download',()=>unexpected++)
     backupFailure=true
-    await page.getByRole('button',{name:'Descargar respaldo de entrenamiento',exact:true}).click()
-    await page.getByText(/No se pudo descargar el respaldo: No se pudo leer sets/).waitFor()
+    await page.getByRole('button',{name:'Exportar entrenamientos (JSON)',exact:true}).click()
+    await page.getByText(/No se pudo descargar el respaldo completo/).waitFor()
     assert.equal(unexpected,0)
     assert(!writes.includes('sets')&&!writes.includes('sessions')&&!writes.includes('settings'))
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)

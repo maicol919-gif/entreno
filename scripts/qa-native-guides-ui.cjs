@@ -109,7 +109,7 @@ async function main(){
    assert.equal(await panel.locator('iframe,a[href^="http"]').count(),0);
    for(const label of ['Preparación','Animación 3D','Ejecución paso a paso','Evita'])assert.equal(await panel.getByRole('heading',{name:label,exact:true}).count(),1);
    await verifyLoop(panel.locator('video'));
-   await button('← Sesión').click();
+   await button('← Volver a la sesión').click();
    await button('Salir de la prueba').click();
 
    // Library: every newly audited missing guide and accurate fallback for unknown names.

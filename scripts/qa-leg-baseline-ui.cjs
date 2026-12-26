@@ -20,7 +20,7 @@ const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({su
 async function main(){
  const br=await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {headless:true,executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
  const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[]};
- const writes=[];let serial=0; const mockStart=baseDate;
+ const writes=[];let serial=0, failSoreness=false, failReopen=false; const mockStart=baseDate;
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
@@ -58,7 +58,7 @@ async function main(){
    } else if(method==='DELETE'){
       writes.push([name,method,result]);
    } else if(method==='PATCH'){
-      const data=q.postDataJSON();writes.push([name,method,data]); const ids=result.map(x=>x.id);
+      const data=q.postDataJSON();if(name==='sessions'&&((failSoreness&&data.soreness!=null)||(failReopen&&data.status==='in_progress')))return respond(503,{message:'QA temporary failure'});writes.push([name,method,data]); const ids=result.map(x=>x.id);
       result=table.filter(x=>ids.includes(x.id)).map(x=>Object.assign(x,data));
    }
    const one=(q.headers().accept??'').includes('application/vnd.pgrst.object');
@@ -95,6 +95,20 @@ async function main(){
    await p.reload();
    await plan.waitFor();
    assert.equal(JSON.stringify(active.workout_plan),frozen);
+   if(!isB){
+     // Synthetic closed session + previous unanswered soreness; a rejected
+     // write must leave the visible question/summary intact, then retry once.
+     active.status='done';active.ended_at='2026-12-05T14:00:00Z';
+     db.sessions.push({id:'sore-history',date:'2026-12-04',day_id:dayId,source:'app',status:'done',started_at:'2026-12-04T13:00:00Z',ended_at:'2026-12-04T14:00:00Z',soreness:null});
+     db.sets.push({id:'qa-soreness-set',session_id:'sore-history',exercise_id:'press',done:true,is_warmup:false,reps:10,load_kg:50,rir:2},{id:'qa-closed-set',session_id:active.id,exercise_id:'press',done:true,is_warmup:false,reps:10,load_kg:50,rir:2});
+     await p.reload();const reopen=button('Reabrir entrenamiento');await reopen.waitFor();
+     const soreness=p.getByRole('button',{name:/^Leves/});await soreness.waitFor();
+     failSoreness=true;await soreness.click();await p.getByRole('alert').filter({hasText:'No se pudo guardar tu respuesta'}).waitFor();assert.equal(db.sessions.find(r=>r.id==='sore-history').soreness,null);assert(await soreness.isVisible());
+     failSoreness=false;await soreness.click();await soreness.waitFor({state:'hidden'});assert.equal(db.sessions.find(r=>r.id==='sore-history').soreness,2);
+     failReopen=true;await reopen.click();await p.getByRole('alert').filter({hasText:'No se pudo confirmar la reapertura'}).waitFor();assert.equal(active.status,'done');assert(await reopen.isVisible());
+     failReopen=false;await reopen.click();await plan.waitFor();assert.equal(active.status,'in_progress');
+     console.log('PASS: failed soreness/reopen writes preserve UI and mock data; retry confirmed');
+   }
    assert.deepEqual(errors,[]);
    console.log('PASS mobile leg '+(isB?'B':'A')+': 12 sets, calf count correct, no core/filler, snapshot preserved after reload');
  } finally { await br.close(); }

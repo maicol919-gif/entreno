@@ -122,12 +122,14 @@ async function main(){
    await button('Evolución').click();
    const trend=p.locator('.exercise-progress-card');await trend.waitFor();
    const choose=trend.getByRole('combobox',{name:'Ejercicio'});
-   await choose.selectOption('legpress');await trend.getByText('20 kg por lado',{exact:true}).waitFor();
-   await choose.selectOption('push');await trend.getByText('12.5 kg por mano',{exact:true}).waitFor();
-   await choose.selectOption('plank');await trend.getByRole('button',{name:'Duración',exact:true}).waitFor();await trend.getByText('50 s',{exact:true}).waitFor();
+   await choose.selectOption('legpress');await trend.locator('.progress-chart-insight').getByText('20 kg por lado',{exact:true}).waitFor();
+   await choose.selectOption('push');await trend.locator('.progress-chart-insight').getByText('12,5 kg por mano',{exact:true}).waitFor();
+   await choose.selectOption('plank');await trend.getByRole('button',{name:'Duración',exact:true}).waitFor();await trend.locator('.progress-chart-insight').getByText('50 s',{exact:true}).waitFor();
    assert.equal(await trend.getByRole('button',{name:'Carga',exact:true}).count(),0);
    const weight=p.locator('section.card').filter({has:p.getByRole('heading',{name:'Peso corporal'})});
-   await weight.getByText('73.0 kg',{exact:true}).waitFor();assert.match(await weight.innerText(),/2 registros/);assert.match(await weight.innerText(),/-3.00 kg vs. 7 días anteriores/);
+   await weight.getByText('73,0 kg',{exact:true}).waitFor();
+   const graph=weight.locator('.recorded-chart');const calendarX=await graph.locator('circle').evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute('cx'))));assert.equal(calendarX.length,4);assert(calendarX[1]-calendarX[0]>calendarX[3]-calendarX[2], 'actual calendar intervals differ');await graph.getByText('Ver valores del gráfico (4)',{exact:true}).click();await graph.getByText('72 kg',{exact:true}).waitFor();await graph.getByText('Ver valores del gráfico (4)',{exact:true}).click();
+   if(process.env.QA_SHOT_DIR){await weight.scrollIntoViewIfNeeded();await weight.screenshot({path:process.env.QA_SHOT_DIR+'/390-PesoGrafico.png'});await trend.scrollIntoViewIfNeeded();await trend.screenshot({path:process.env.QA_SHOT_DIR+'/390-EjercicioGrafico.png'});}assert.match(await weight.innerText(),/2 registros/);assert.match(await weight.innerText(),/-3,00 kg vs. 7 días anteriores/);
    const input=weight.getByRole('textbox',{name:'Peso corporal de hoy en kg'});await input.fill('-7');await weight.getByRole('button',{name:'Guardar',exact:true}).click();
    await weight.getByRole('alert').filter({hasText:'peso positivo'}).waitFor();assert.equal(failedSave,0);assert.equal(await input.inputValue(),'-7');
    await input.fill('72,5');await weight.getByRole('button',{name:'Guardar',exact:true}).click();await weight.getByRole('alert').filter({hasText:'No se guardó'}).waitFor();assert.equal(await input.inputValue(),'72,5');assert.equal(failedSave,1);
