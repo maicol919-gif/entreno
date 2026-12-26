@@ -89,13 +89,30 @@ async function main(){
     await p.getByRole('button',{name:'3/7',exact:true}).click();
     await btn('Iniciar 3/7').click();
     await p.getByRole('status').filter({hasText:'0/10 miniseries'}).waitFor();
+    // The test clock advances 15 s instantly, unlike a real rest. Wait for
+    // each actual acknowledgement before advancing to the next miniserie.
+    // The separate outbox test covers failed writes and reload mid-sync.
+    const waitPersisted=async(i,done)=>{
+      for(let attempt=0;attempt<200;attempt++){
+        const row=db.sets.find(r=>r.exercise_id==='push'&&r.set_number===i);
+        if(row?.load_kg===12.5 && (!done||row.done===true)) return;
+        await new Promise(resolve=>setTimeout(resolve,25));
+      }
+      assert.fail('No se confirmó en el servidor ficticio la miniserie '+i+(done?' completada':' con carga'));
+    };
     const complete=async(i)=>{
-      await p.getByRole('textbox',{name:'Carga de la serie '+i,exact:true}).fill('12,5');
+      const load=p.getByRole('textbox',{name:'Carga de la serie '+i,exact:true});
+      await load.fill('12,5');
+      await load.blur();
+      await waitPersisted(i,false);
+      await p.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith('entreno.set-outbox.v1:')));
       await p.getByRole('button',{name:'Guardar miniserie '+i,exact:true}).click();
       await p.waitForFunction((i)=>document.body.innerText.includes(i+'/10 miniseries'),i);
+      if(i===1) await p.getByRole('status').filter({hasText:/0:1[45]/}).waitFor();
+      await waitPersisted(i,true);
+      await p.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith('entreno.set-outbox.v1:')));
     };
     await complete(1);
-    await p.getByRole('status').filter({hasText:/0:1[45]/}).waitFor();
     const rest=await p.getByRole('button',{name:'Guardar miniserie 2',exact:true}).isDisabled();
     assert(rest);
     assert.equal(db.sets.find(r=>r.exercise_id==='push'&&r.set_number===1).load_kg,12.5);
@@ -109,7 +126,11 @@ async function main(){
     }
     // La última miniserie se refleja optimistamente; espera confirmación de persistencia.
     for(let i=0;i<100 && db.sets.filter(r=>r.exercise_id==='push'&&r.done).length<10;i++) await new Promise(resolve=>setTimeout(resolve,25));
-    assert.equal(db.sets.filter(r=>r.exercise_id==='push'&&r.done).length,10);
+    const completed=db.sets.filter(r=>r.exercise_id==='push'&&r.done).sort((a,b)=>a.set_number-b.set_number);
+    assert.equal(completed.length,10);
+    assert.equal(new Set(completed.map(r=>r.id)).size,10);
+    assert.deepEqual(completed.map(r=>r.reps),[3,4,5,6,7,3,4,5,6,7]);
+    assert(completed.every(r=>r.load_kg===12.5));
     await p.getByRole('status').filter({hasText:'10/10 miniseries'}).waitFor();
     assert.equal(await p.getByRole('status').filter({hasText:/10\/10 miniseries · Descanso/}).count(),0);
     assert.deepEqual(errors,[]);
