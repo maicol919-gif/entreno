@@ -21,7 +21,11 @@ async function updateSafety(account: string | undefined, revision: number): Prom
   try {
     const day = updatingDay()
     const { data, error } = await supabase.from('sessions').select('id')
-      .eq('user_id', account).eq('status', 'in_progress').limit(1)
+      // The active workout belongs to today's local calendar date, just as
+      // in Hoy. Legacy sessions left open on older dates must not block
+      // updates indefinitely. Local pending writes, running cardio and
+      // the workout transition hold remain checked before and after this read.
+      .eq('user_id', account).eq('status', 'in_progress').eq('date', day).limit(1)
     if (!localClear()) return 'workout'
     if (error || !Array.isArray(data) || day !== updatingDay() || !activePage()) return 'unknown'
     return data.length ? 'workout' : 'ready'

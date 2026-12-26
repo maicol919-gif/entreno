@@ -1,3 +1,7 @@
+## 4.0.57 — Actualización sin bloqueo por sesiones antiguas
+
+- La protección de la actualización consulta sesiones abiertas de la fecha local actual. Una sesión histórica que quedó abierta ya no oculta el botón indefinidamente. Los entrenamientos de hoy, el cardio en curso, las escrituras locales pendientes, los cambios concurrentes y la conexión no confirmada siguen bloqueando la recarga. No se cierra, edita ni borra ninguna sesión histórica para desbloquear la actualización.
+
 ## 4.0.56 — Panel visual de entrenamiento
 
 - Evolución → Progreso reúne series por día, volumen semanal equivalente con mapa muscular anterior/posterior, cardio registrado, último peso y RIR explícitamente informado. El mapa es una estimación esquemática, no un diagnóstico ni una medición de recuperación.

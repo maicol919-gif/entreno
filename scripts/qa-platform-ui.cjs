@@ -10,7 +10,7 @@ const rows = Object.fromEntries(tables.map(t=>[t,[]]))
 const seedNames = ['Sentadilla goblet sin banco','Flexión de muñeca mancuerna sentado','Extensión de muñeca mancuerna sentado','Flexión de muñeca polea baja','Extensión de muñeca polea baja','Curl de muñeca con barra Z','Extensión de muñeca con barra Z','Rotación de antebrazo con mancuerna a una mano','Curl inverso con barra Z','Curl de muñeca neutro con mancuernas','Flexión de muñeca con barra Z','Flexión de muñeca con barra en polea de pie','Extensión de muñeca con barra en polea de pie','Rotación de antebrazo con barra en polea baja','Flexión de muñeca con barra detrás del cuerpo en polea baja','Plancha lateral','Giro ruso con kettlebell','Rueda abdominal','Elevaciones de piernas colgado']
 rows.exercises = seedNames.map((name,i)=>({id:'ex-'+i,user_id:account,name,muscle_primary:'Antebrazo',muscles_secondary:[],equipment:'Mancuernas',load_type:'total',rep_min:8,rep_max:12,min_increment_kg:1,available:true}))
 rows.settings = [{user_id:account,mesocycle_start:'2026-12-01',rest_seconds:120,week_offset:0}]
-rows.sessions = [{id:'active',user_id:account,status:'in_progress',source:'app',date:'2026-12-05',started_at:'2026-12-05T13:00:00Z'}]
+rows.sessions = [{id:'active',user_id:account,status:'in_progress',source:'app',date:'2026-12-05',started_at:'2026-12-05T13:00:00Z'},{id:'legacy-open',user_id:account,status:'in_progress',source:'legacy',date:'2026-11-05',started_at:'2026-11-05T13:00:00Z'}]
 rows.sets = Array.from({length:1203},(_,i)=>({id:'set-'+String(i).padStart(4,'0'),user_id:account,session_id:'historic',exercise_id:'ex-0',done:true,is_warmup:false,reps:12,load_kg:20,rir:2}))
 let initialFailure=true, backupFailure=false, backupReading=false
 const writes=[]
@@ -61,6 +61,15 @@ async function main(){
     await page.getByText(/Puedes actualizar cuando termines el entreno/).waitFor()
     assert.equal(await page.getByRole('button',{name:'Actualizar ahora',exact:true}).count(),0)
     assert.equal(await page.evaluate(async()=>window.qaNoReload&&await caches.has('nutricion-qa-cache')),true)
+    // A genuinely active session today blocks, even when a legacy open
+    // session exists. After today's synthetic session completes, the old
+    // session must no longer prevent a safe manual update.
+    rows.sessions[0].status='done'
+    await page.clock.fastForward(5500)
+    await page.getByRole('button',{name:'Actualizar ahora',exact:true}).waitFor()
+    await page.getByText(/Lista para instalar/).waitFor()
+    assert.equal(rows.sessions[1].status,'in_progress','legacy history unchanged')
+    assert.equal(await page.evaluate(async()=>window.qaNoReload&&await caches.has('nutricion-qa-cache')),true)
     // Complete export across >1000 rows and failed-page rejection.
     backupReading=true
     const downloadPromise=page.waitForEvent('download')
@@ -79,7 +88,7 @@ async function main(){
     assert.equal(unexpected,0)
     assert(!writes.includes('sets')&&!writes.includes('sessions')&&!writes.includes('settings'))
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
-    console.log('PASS plataforma: recuperación tras conexión fallida, actualización sin borrar otra app ni interrumpir sesión, respaldo >1000 registros y rechazo de página fallida')
+    console.log('PASS plataforma: recuperación tras conexión fallida, actualización protegida hoy sin bloqueo por sesión antigua ni cambios de historial, respaldo >1000 registros y rechazo de página fallida')
   }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})
