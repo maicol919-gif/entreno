@@ -14,6 +14,7 @@ import { toISODate } from '../lib/plan'
 import type { Exercise } from '../types'
 import RecordedLineChart, { chartNumber } from './RecordedLineChart'
 import OutdoorCardio, { type OutdoorCardioRecord } from './OutdoorCardio'
+import TrainingOverview, { type OverviewCardio, type OverviewWeight } from './TrainingOverview'
 
 interface Row {
   id:string
@@ -54,6 +55,8 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
   const [readRetry,setReadRetry]=useState(0)
   const [period, setPeriod] = useState<7 | 14 | 30 | 90>(14)
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null)
+  const [cardioOverview, setCardioOverview] = useState<OverviewCardio>(null)
+  const [weightOverview, setWeightOverview] = useState<OverviewWeight>(null)
   const [active, setActive] = useState<{ date: string; sessions?: VolumeSession[] } | null>(null)
   const today = toISODate(new Date())
 
@@ -96,6 +99,7 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
   const doneSets = visibleRows.length
 
   const weekly = useMemo(() => muscleVolume(visibleRows, exById), [visibleRows, exById])
+  const overviewValues = useMemo(() => Object.fromEntries(MUSCLES.map(m=>[m,equivalentPerWeek(weekly.get(m)?.values() ?? [],period)])),[weekly,period])
   const review = useMemo(() => {
     // If an active plan could not be read, don't suggest something it may already cover.
     if (!active?.sessions || active.date !== today || (active.sessions.length > 0 && !running)) return []
@@ -118,11 +122,12 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
               {([7, 14, 30, 90] as const).map((d) => <button key={d} className={period === d ? 'active' : ''} aria-pressed={period===d} onClick={() => setPeriod(d)}>{d} días</button>)}
             </div>
             <div className="evolution-kpis">
-              <div><strong>{trainingDays}</strong><span>días entrenados</span></div>
+              <div><strong>{trainingDays}</strong><span>días con series</span></div>
               <div><strong>{doneSets}</strong><span>series de trabajo</span></div>
               <div><strong>{chartNumber(Math.round((doneSets / period) * 7 * 10) / 10)}</strong><span>series / semana</span></div>
             </div>
           </section>
+          <TrainingOverview rows={visibleRows.map(row=>({date:dateOf(row),session_id:row.session_id,rir:row.rir}))} values={overviewValues} today={today} period={period} cardio={cardioOverview} weight={weightOverview} />
           <section className="card">
             <h3>Series por grupo muscular</h3>
             <p className="muted" id="muscle-equivalent-description">Referencia: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>, no una obligación.</p>
@@ -178,8 +183,8 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
         </>
       )}
 
-      <CardioWeek days={period} />
-      <BodyWeight />
+      <CardioWeek days={period} onSummary={setCardioOverview} />
+      <BodyWeight onSummary={setWeightOverview} />
     </div>
   )
 }
@@ -239,7 +244,7 @@ function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises:
   </section>
 }
 
-function BodyWeight() {
+function BodyWeight({onSummary}:{onSummary:(value:OverviewWeight)=>void}) {
   const [list, setList] = useState<BodyWeightRecord[]>([])
   const [value, setValue] = useState('')
   const [saving,setSaving] = useState(false)
@@ -249,9 +254,11 @@ function BodyWeight() {
 
   async function load() {
     const { data,error } = await supabase.from('body_weight').select('date,kg').not('kg', 'is', null).lte('date',today).order('date', { ascending: false }).limit(30)
-    if(error){setError('No se pudo cargar el peso corporal. Inténtalo de nuevo.');return}
+    if(error){onSummary(null);setError('No se pudo cargar el peso corporal. Inténtalo de nuevo.');return}
     setError(null)
-    setList(((data ?? []) as BodyWeightRecord[]).filter(row=>Number.isFinite(row.kg)&&row.kg>0&&row.date<=today))
+    const valid = ((data ?? []) as BodyWeightRecord[]).filter(row=>Number.isFinite(row.kg)&&row.kg>0&&row.date<=today)
+    setList(valid)
+    onSummary(valid[0] ?? null)
   }
   useEffect(() => { void load() }, [today]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -291,7 +298,7 @@ function BodyWeight() {
 
 interface CardioRow extends OutdoorCardioRecord { kind: string; speech_test: string | null; rpe?: number | null; protocol?: {activity_source?:string} | null }
 
-function CardioWeek({ days }: { days: number }) {
+function CardioWeek({ days, onSummary }: { days: number; onSummary: (value:OverviewCardio)=>void }) {
   const [rows, setRows] = useState<CardioRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -302,6 +309,10 @@ function CardioWeek({ days }: { days: number }) {
   const today = toISODate(new Date())
   const cutoff = civilDaysAgo(today,days-1)
   useEffect(() => {
+    let current = true
+    onSummary(null)
+    setRows(null)
+    setError(null)
     void supabase
       .from('cardio_logs')
       .select('id,kind,minutes,speech_test,date,machine,rpe,distance_km,protocol,note')
@@ -309,11 +320,15 @@ function CardioWeek({ days }: { days: number }) {
       .lte('date',today)
       .order('date', { ascending: true })
       .then(({ data, error: queryError }) => {
+        if (!current) return
         if (queryError) { setError('Comprueba la conexión e inténtalo de nuevo.'); setRows([]); return }
         setError(null)
-        setRows((data ?? []).filter(r=>r.date>=cutoff&&r.date<=today).map((r) => ({ ...r, minutes: recordedCardioSeconds(r)/60 })) as CardioRow[])
+        const valid = (data ?? []).filter(r=>r.date>=cutoff&&r.date<=today)
+        setRows(valid.map((r) => ({ ...r, minutes: recordedCardioSeconds(r)/60 })) as CardioRow[])
+        onSummary({days,seconds:valid.reduce((sum,r)=>sum+recordedCardioSeconds(r),0),count:valid.length})
       })
-  }, [cutoff, today, refresh])
+    return ()=>{current=false}
+  }, [cutoff, today, refresh,days,onSummary])
   const total = (rows ?? []).reduce((sum, r) => sum + r.minutes, 0)
   const intervals = (rows ?? []).filter((r) => r.kind === 'intervalos' || r.kind === 'hiit').length
   const moderate = (rows ?? []).filter((r) => r.kind === 'media' || r.kind === 'liss').length

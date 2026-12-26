@@ -66,7 +66,8 @@ async function main(){
  db.cardio_logs=[{id:'one',date:day,kind:'media',machine:'Trotadora',minutes:0.3,protocol:{elapsed_seconds:17}},{id:'future',date:'2026-12-06',kind:'media',minutes:30}];
  const original=JSON.stringify(db);let failedSave=0;
  const writes=[];let serial=0; const mockStart=baseDate;
- const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
+ const width=Number(process.env.PROGRESS_QA_WIDTH||390);
+ const ctx=await br.newContext({viewport:{width,height:844},isMobile:width<600,hasTouch:width<600,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
   // One-account synthetic fixtures: omitted legacy owner fields belong to the mock account only.
@@ -120,6 +121,18 @@ async function main(){
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
 
    await button('Evolución').click();
+   const panel=p.locator('.training-overview');await panel.waitFor();
+   await panel.getByText('17 s',{exact:true}).waitFor();
+   await panel.getByText('72 kg',{exact:true}).waitFor();
+   assert.match(await panel.innerText(),/0\/15/,'RIR denominator counts reported completed series only');
+   assert.deepEqual(await panel.locator('.overview-day>span').allTextContents(),['0','0','0','0','0','17','0'],'only completed work, not warm-up, unfinished or active sets');
+   await p.getByRole('button',{name:'7 días',exact:true}).click();
+   await panel.getByText('Cardio · 7 días',{exact:true}).waitFor();await panel.getByText('17 s',{exact:true}).waitFor();
+   assert.match(await panel.innerText(),/Cuádriceps/);
+   await p.getByRole('button',{name:'14 días',exact:true}).click();
+   await panel.getByText('Cardio · 14 días',{exact:true}).waitFor();await panel.getByText('17 s',{exact:true}).waitFor();
+   if(process.env.AXE_CORE){await p.addScriptTag({path:process.env.AXE_CORE});const errors=await p.evaluate(async()=>{const result=await axe.run(document.querySelector('.training-overview'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});return result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))});assert.deepEqual(errors,[],'dashboard accessibility');}
+   if(process.env.QA_SHOT_DIR){await p.evaluate(()=>window.scrollTo(0,0)); await p.screenshot({path:process.env.QA_SHOT_DIR+'/'+width+'-overview.png',fullPage:false});}
    const trend=p.locator('.exercise-progress-card');await trend.waitFor();
    const choose=trend.getByRole('combobox',{name:'Ejercicio'});
    await choose.selectOption('legpress');await trend.locator('.progress-chart-insight').getByText('20 kg por lado',{exact:true}).waitFor();
@@ -129,7 +142,7 @@ async function main(){
    const weight=p.locator('section.card').filter({has:p.getByRole('heading',{name:'Peso corporal'})});
    await weight.getByText('73,0 kg',{exact:true}).waitFor();
    const graph=weight.locator('.recorded-chart');const calendarX=await graph.locator('circle').evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute('cx'))));assert.equal(calendarX.length,4);assert(calendarX[1]-calendarX[0]>calendarX[3]-calendarX[2], 'actual calendar intervals differ');await graph.getByText('Ver valores del gráfico (4)',{exact:true}).click();await graph.getByText('72 kg',{exact:true}).waitFor();await graph.getByText('Ver valores del gráfico (4)',{exact:true}).click();
-   if(process.env.QA_SHOT_DIR){await weight.scrollIntoViewIfNeeded();await weight.screenshot({path:process.env.QA_SHOT_DIR+'/390-PesoGrafico.png'});await trend.scrollIntoViewIfNeeded();await trend.screenshot({path:process.env.QA_SHOT_DIR+'/390-EjercicioGrafico.png'});}assert.match(await weight.innerText(),/2 registros/);assert.match(await weight.innerText(),/-3,00 kg vs. 7 días anteriores/);
+   if(process.env.QA_SHOT_DIR){await weight.scrollIntoViewIfNeeded();await weight.screenshot({path:process.env.QA_SHOT_DIR+'/'+width+'-PesoGrafico.png'});await trend.scrollIntoViewIfNeeded();await trend.screenshot({path:process.env.QA_SHOT_DIR+'/'+width+'-EjercicioGrafico.png'});}assert.match(await weight.innerText(),/2 registros/);assert.match(await weight.innerText(),/-3,00 kg vs. 7 días anteriores/);
    const input=weight.getByRole('textbox',{name:'Peso corporal de hoy en kg'});await input.fill('-7');await weight.getByRole('button',{name:'Guardar',exact:true}).click();
    await weight.getByRole('alert').filter({hasText:'peso positivo'}).waitFor();assert.equal(failedSave,0);assert.equal(await input.inputValue(),'-7');
    await input.fill('72,5');await weight.getByRole('button',{name:'Guardar',exact:true}).click();await weight.getByRole('alert').filter({hasText:'No se guardó'}).waitFor();assert.equal(await input.inputValue(),'72,5');assert.equal(failedSave,1);
@@ -137,7 +150,7 @@ async function main(){
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false);
    assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);assert.equal(JSON.stringify(db),original);
    console.log('PASS mobile Progress: correct recorded kg units, timed seconds, sparse-calendar average, rejecting invalid weight, retaining failed input and exact 17s cardio; no actual writes.');
- } catch(e) {console.error((await p.locator('main').innerText()).slice(0,5000));throw e}
+ } catch(e) {console.error(String(e));console.error((await p.locator('body').innerText().catch(()=>'' )).slice(0,5000));throw e}
  finally {await br.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

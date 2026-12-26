@@ -154,7 +154,7 @@ export default function App() {
     <DataProvider key={auth.user.id} account={auth.user.id}>
       <RestProvider account={auth.user.id}>
       <RestBar />
-      <main ref={mainRef} tabIndex={-1}>
+      <main ref={mainRef} tabIndex={-1} className={tab === 'evolution' && evolutionView === 'progress' ? 'wide-progress' : undefined}>
         <header className="app-header">
           <a className="brand" href="#inicio" onClick={(event) => { event.preventDefault(); selectTab('today') }} title="Ir a Hoy">
             <span className="brand-glyph" aria-hidden="true">E</span>

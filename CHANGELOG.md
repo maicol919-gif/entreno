@@ -1,3 +1,8 @@
+## 4.0.56 — Panel visual de entrenamiento
+
+- Evolución → Progreso reúne series por día, volumen semanal equivalente con mapa muscular anterior/posterior, cardio registrado, último peso y RIR explícitamente informado. El mapa es una estimación esquemática, no un diagnóstico ni una medición de recuperación.
+- Panel compacto adaptable al escritorio y al móvil; conserva las gráficas, periodos, detalle muscular, historial y opciones de registro existentes. Sin nuevas consultas de Salud, cambios en rutinas ni alteraciones de datos.
+
 ## 4.0.55 — Búsqueda del historial estable
 
 - El botón Limpiar queda junto al campo de búsqueda, con espacio táctil propio y sin desaparecer al cambiar los resultados. La verificación usa el gesto táctil en móvil y espera la actualización real de la lista.
