@@ -1082,6 +1082,9 @@ input:is([type=checkbox],[type=radio]) { min-height: 0; width: 22px; height: 22p
 .library-result-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
 .library-result-bar .muted{margin:0}
 .history-search{margin:10px 0 14px}
+.history-search-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.history-search-controls input{min-width:0;margin:0;font-size:16px;min-height:44px}
+.history-search-controls button{min-height:44px;padding-inline:12px}
 .settings-advanced>summary,.equipment-and-photos>summary{min-height:44px;cursor:pointer;line-height:1.6;padding:10px 0}
 .settings-advanced>summary{font-weight:750}
 .settings-advanced>summary small{display:block;color:var(--muted);font-weight:400;padding-left:17px;font-size:.8rem}

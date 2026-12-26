@@ -50,8 +50,8 @@ export default function HistoryTab() {
         {smith.map(row=><details key={row.id}><summary>{fmtDate(row.date)}{row.status==='incomplete'||row.source==='app_incomplete'?' · incompleta':''}</summary><p>Plan: {row.workout_plan?.items.flatMap(item=>exercises.find(e=>e.id===item.exercise_id)?.name??[]).join(' · ')}</p><p className="muted">Consulta los pesos y series guardados en el historial de cada ejercicio.</p></details>)}
       </details>}
       <h3>Por ejercicio</h3>
-      <label className="history-search">Buscar en el historial<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Ejercicio, músculo o equipo"/></label>
-      {groups.size===0&&<div className="evolution-empty"><strong>No hay coincidencias</strong><p>Prueba con otro nombre o músculo.</p><button className="link" onClick={()=>setQuery('')}>Limpiar búsqueda</button></div>}
+      <div className="history-search"><label htmlFor="history-search-input">Buscar en el historial</label><div className="history-search-controls"><input id="history-search-input" type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Ejercicio, músculo o equipo"/><button type="button" className="ghost" aria-label="Limpiar búsqueda" disabled={!query} onClick={()=>setQuery('')}>Limpiar</button></div></div>
+      {groups.size===0&&<div className="evolution-empty"><strong>No hay coincidencias</strong><p>Prueba con otro nombre o músculo.</p></div>}
       {free.length>0&&<details className="card"><summary>Sesiones libres</summary>
         {free.map(row=>{const plan=row.workout_plan;return plan?.freeStyle&&<details key={row.id}><summary>{STYLE[plan.freeStyle].name} · {fmtDate(row.date)} · {Math.round((plan.freeEndedElapsed??0)/60)} min{row.status==='incomplete'?' · incompleta':''}</summary><p>Plan: {[...new Set((plan.freeSteps??[]).filter(x=>x.kind==='work').map(x=>x.name))].join(' · ')}</p></details>})}
       </details>}

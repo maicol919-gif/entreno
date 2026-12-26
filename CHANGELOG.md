@@ -1,3 +1,7 @@
+## 4.0.55 — Búsqueda del historial estable
+
+- El botón Limpiar queda junto al campo de búsqueda, con espacio táctil propio y sin desaparecer al cambiar los resultados. La verificación usa el gesto táctil en móvil y espera la actualización real de la lista.
+
 ## 4.0.54 — Auditoría de experiencia y diseño
 
 - Hoy y registro de series: jerarquía visual, progreso, botones claros, objetivo, RIR y temporizadores; estados de guardado y errores comprensibles.

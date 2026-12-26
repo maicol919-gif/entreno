@@ -156,11 +156,11 @@ async function run(width){
   assert.match(await p.locator('#muscle-equivalent-description').innerText(),/series equivalentes por músculo y semana/);
   console.log('VOLUME LABEL',accessibleName.trim().split('\n')[0]);
   await button('Historial').click(); await inspect('Historial');
-  const historySearch=p.getByRole('searchbox',{name:'Buscar en el historial'});await historySearch.fill('noexisteqa');await p.getByText('No hay coincidencias',{exact:true}).waitFor();await button('Limpiar búsqueda').click();await p.waitForFunction(()=>document.querySelector('.history-search input')?.value==='');assert.equal(await historySearch.inputValue(),'');
+  const historySearch=p.getByRole('searchbox',{name:'Buscar en el historial'});await historySearch.fill('noexisteqa');await p.getByText('No hay coincidencias',{exact:true}).waitFor();await (width<600?button('Limpiar búsqueda').tap():button('Limpiar búsqueda').click());await p.waitForFunction(()=>document.querySelector('.history-search input')?.value==='');assert.equal(await historySearch.inputValue(),'');await p.locator('button.exrow').first().waitFor();
   await p.locator('button.exrow').first().click(); await inspect('DetalleHistorial');
   await button('Ejercicios').click();
   await p.getByRole('textbox',{name:'Buscar ejercicio'}).fill('Rotación de antebrazo con barra en polea baja');
-  const availability=p.getByRole('checkbox',{name:'Solo ejercicios disponibles'});await availability.uncheck();await button('Limpiar filtros').click();await p.waitForFunction(()=>document.querySelector('.exercise-library-toggle input')?.checked===true);assert.equal(await availability.isChecked(),true);await p.getByRole('textbox',{name:'Buscar ejercicio'}).fill('Rotación de antebrazo con barra en polea baja');
+  const availability=p.getByRole('checkbox',{name:'Solo ejercicios disponibles'});await availability.uncheck();await (width<600?button('Limpiar filtros').tap():button('Limpiar filtros').click());await p.waitForFunction(()=>document.querySelector('.exercise-library-toggle input')?.checked===true);assert.equal(await availability.isChecked(),true);await p.getByRole('textbox',{name:'Buscar ejercicio'}).fill('Rotación de antebrazo con barra en polea baja');
   const card=p.locator('.exercise-library-card'); await card.locator('.exercise-library-heading').click(); await inspect('BibliotecaGuia');
   await button('Salud').click();await inspect('Salud');
   await button('Ajustes').click();await inspect('Ajustes');
