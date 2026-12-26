@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest'
 import type {Exercise} from '../types'
-import {equivalentPerWeek,muscleVolume,muscleVolumePeriodStart} from './muscleVolume'
+import {equivalentPerWeek,muscleVolume,muscleVolumePeriodStart,sumMuscleContributions,WEEKLY_MUSCLE_GOAL} from './muscleVolume'
 
 describe('Objetivo semanal',()=>{
   it('usa la misma ventana inclusiva aunque cambie la hora y al cruzar el año',()=>{
@@ -20,5 +20,67 @@ describe('Objetivo semanal',()=>{
     expect(equivalentPerWeek(counts.get('Tríceps')!.values(),30)).toBe(2.8)
     expect(counts.get('Tríceps')!.get('bench')).toEqual({direct:0,indirect:6})
     expect(equivalentPerWeek([],7)).toBe(0)
+  })
+})
+
+describe('Atribución relevante para hipertrofia (sin cambiar catálogo)',()=>{
+  const ex = (id:string,name:string,muscle_primary:string,muscles_secondary:string[])=>Object.freeze({id,name,muscle_primary,muscles_secondary:Object.freeze(muscles_secondary)}) as unknown as Exercise
+  const equivalents = (volume:ReturnType<typeof muscleVolume>,group:string,days=7)=>equivalentPerWeek(volume.get(group)?.values()??[],days)
+  it.each([
+    'Sentadilla Smith','Sentadilla abierta Smith','Sentadilla goblet sin banco',
+    'Sentadilla a banco con mancuerna','Sentadilla abierta con mancuerna','Sentadilla Perfect Squat',
+    'Prensa de piernas','Prensa lineal inclinada de discos (Linear Leg Press)',
+  ])('cuenta el aductor mayor indirecto en %s pero no presume crecimiento femoral',name=>{
+    const item=ex('squat',name,'Cuádriceps',['Glúteos','Isquiotibiales'])
+    const volume=muscleVolume([{exercise_id:item.id,series:3}],new Map([[item.id,item]]))
+    expect(equivalents(volume,'Cuádriceps')).toBe(3)
+    expect(equivalents(volume,'Glúteos')).toBe(1.5)
+    expect(equivalents(volume,'Aductores')).toBe(1.5)
+    expect(equivalents(volume,'Isquiotibiales')).toBe(0)
+    expect(item.muscles_secondary).toEqual(['Glúteos','Isquiotibiales'])
+  })
+  it.each(['Hip thrust','Hip thrust Technogym de discos','Glute Trainer'])('no acredita trabajo de hipertrofia femoral a %s por defecto',name=>{
+    const item=ex('thrust',name,'Glúteos',['Isquiotibiales'])
+    const volume=muscleVolume([{exercise_id:item.id,series:3}],new Map([[item.id,item]]))
+    expect(equivalents(volume,'Glúteos')).toBe(3)
+    expect(equivalents(volume,'Isquiotibiales')).toBe(0)
+    expect(item.muscles_secondary).toEqual(['Isquiotibiales'])
+  })
+  it('mantiene el trabajo directo de curl femoral y rumano, distingue otras variantes y conserva el cálculo 1/0,5',()=>{
+    const items=[
+      ex('curl','Curl femoral sentado','Isquiotibiales',[]),
+      ex('rdl','Peso muerto rumano barra','Isquiotibiales',['Glúteos']),
+      ex('calf','Gemelo en prensa','Gemelos',[]),
+      ex('press','Press de pecho máquina horizontal','Pecho',['Tríceps','Hombros']),
+      ex('add','Encogimiento aductor','Aductores',[]),
+      ex('press2','Prensa de piernas','Gemelos',[]), // incompatible custom label, do not infer
+      ex('custom','Bisagra de cadera personalizada','Glúteos',['Isquiotibiales']),
+    ]
+    const rows = items.map(item=>({exercise_id:item.id,series:3}))
+    const volume=muscleVolume(rows,new Map(items.map(item=>[item.id,item])))
+    expect(equivalents(volume,'Isquiotibiales')).toBe(7.5)
+    expect(equivalents(volume,'Glúteos')).toBe(4.5)
+    expect(equivalents(volume,'Gemelos')).toBe(6)
+    expect(equivalents(volume,'Pecho')).toBe(3)
+    expect(equivalents(volume,'Tríceps')).toBe(1.5)
+    expect(equivalents(volume,'Hombros')).toBe(1.5)
+    expect(equivalents(volume,'Aductores')).toBe(3)
+    expect(WEEKLY_MUSCLE_GOAL).toBe(12)
+  })
+  it('no duplica músculos, excluye calentamientos o no realizadas y distingue total del periodo del promedio semanal',()=>{
+    const press=ex('press','Prensa de piernas','Cuádriceps',['Glúteos','Aductores','Aductores'])
+    const adductor=ex('adductor','Encogimiento aductor','Aductores',[])
+    const rows=[
+      {exercise_id:press.id,series:6},
+      {exercise_id:press.id,series:3,is_warmup:true,done:true},
+      {exercise_id:adductor.id,series:4,done:false},
+      {exercise_id:adductor.id,series:2,done:true},
+    ]
+    const volume=muscleVolume(rows,new Map([[press.id,press],[adductor.id,adductor]]))
+    expect(sumMuscleContributions(volume.get('Aductores')!.values())).toEqual({direct:2,indirect:6})
+    expect(equivalents(volume,'Aductores')).toBe(5)
+    expect(equivalents(volume,'Aductores',14)).toBe(2.5)
+    expect(equivalents(volume,'Cuádriceps')).toBe(6)
+    expect(sumMuscleContributions([])).toEqual({direct:0,indirect:0})
   })
 })

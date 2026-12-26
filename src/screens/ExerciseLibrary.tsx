@@ -1,3 +1,4 @@
+import { exerciseDisplayName } from '../lib/exerciseNames'
 import { useMemo, useState } from 'react'
 import { useData } from '../store'
 import { GUIDES } from '../data/guides'
@@ -41,12 +42,12 @@ function LibraryCard({ group, expanded, onToggle }: { group: LibraryGroup; expan
   const ex = variants.find(variant => variant.id === selected) ?? primary
   return <section className="card exercise-library-card">
     <button className="exercise-library-heading" aria-expanded={expanded} onClick={() => {setSelected(null); onToggle()}}>
-      <span><strong>{primary.name}</strong><small>{primary.muscle_primary}{primary.equipment ? ` · ${primary.equipment}` : ''}{variants.length ? ` · +${variants.length} ${variants.length === 1 ? 'variante' : 'variantes'}` : ''}</small></span>
+      <span><strong>{exerciseDisplayName(primary)}</strong><small>{primary.muscle_primary}{primary.equipment ? ` · ${primary.equipment}` : ''}{variants.length ? ` · +${variants.length} ${variants.length === 1 ? 'variante' : 'variantes'}` : ''}</small></span>
       <span className="count" aria-hidden="true">{expanded ? '−' : '+'}</span>
     </button>
     {expanded && <div className="exercise-library-detail">
       {variants.length > 0 && <label className="exercise-library-variant">Ver técnica de
-        <select value={ex.id} onChange={event => setSelected(event.target.value)}>{[primary,...variants].map(item => <option key={item.id} value={item.id}>{item.name}{item.equipment ? ` · ${item.equipment}` : ''}</option>)}</select>
+        <select value={ex.id} onChange={event => setSelected(event.target.value)}>{[primary,...variants].map(item => <option key={item.id} value={item.id}>{exerciseDisplayName(item)}{item.equipment ? ` · ${item.equipment}` : ''}</option>)}</select>
       </label>}
       <ExerciseTechnique key={ex.id} ex={ex} />
     </div>}

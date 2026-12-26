@@ -157,7 +157,7 @@
   },
   {
     "guideName": "Encogimiento aductor",
-    "aliases": [],
+    "aliases": ["Aducción en máquina"],
     "video": "aduccion-maquina-almohadillas-internas-v3.mp4",
     "poster": "aduccion-maquina-almohadillas-internas-v2.webp",
     "description": "Máquina de aducción: las almohadillas internas acompañan el cierre de las piernas y los pies se mantienen en sus apoyos.",
@@ -558,7 +558,7 @@
   },
   {
     "guideName": "Fondos libres",
-    "aliases": [],
+    "aliases": ["Fondos asistidos"],
     "video": "fondos-asistidos-maquina-v2.mp4",
     "poster": "fondos-asistidos-maquina-v2.webp",
     "description": "Fondos en barras paralelas con apoyo de rodillas en plataforma de asistencia.",
@@ -1121,7 +1121,7 @@
   },
   {
     "guideName": "Rotación de antebrazo con barra en polea baja",
-    "aliases": [],
+    "aliases": ["Giro de barra con dedos y muñecas"],
     "video": "giro-barra-polea-baja-v1.mp4",
     "poster": "giro-barra-polea-baja-v1.webp",
     "description": "Guía 3D del movimiento observado en el reel: la barra rueda hacia los dedos y regresa a las palmas al cerrar la mano y flexionar la muñeca.",

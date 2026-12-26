@@ -31,7 +31,11 @@ const exercises=[
 ['seed-10','Giro ruso con kettlebell','Abdomen'],
 ['seed-11','Rueda abdominal','Abdomen'],
 ['seed-12','Elevaciones de piernas colgado','Abdomen'],
+['assisted-dip','Fondos libres','Pecho'],['adduction','Encogimiento aductor','Aductores'],
 ].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
+Object.assign(exercises.find(e=>e.id==='assisted-dip'),{equipment:'Fondos asistidos',load_type:'assistance'});
+Object.assign(exercises.find(e=>e.id==='adduction'),{equipment:'Máquina'});
+Object.assign(exercises.find(e=>e.id==='seed-7'),{equipment:'Polea con barra'});
 const days=[{id:dayId,weekday:3,name:'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
 const items=[...exercises.slice(0,6),exercises.find(x=>x.id==='machine')].map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
 const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
@@ -39,10 +43,16 @@ const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({su
 async function main(){
  const br=await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {headless:true,executablePath:process.env.CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
  const db={exercises,routine_days:days,routine_items:items,settings:[{mesocycle_start:day,rest_seconds:120,week_offset:0}],sessions:[],sets:[],cardio_logs:[],session_exercise_notes:[]};
+ // Existing history keyed only by legacy IDs; all values are synthetic.
+ db.sessions.push({id:'historic',date:'2026-12-01',day_id:dayId,status:'done',source:'app',started_at:'2026-12-01T14:00:00Z',ended_at:'2026-12-01T15:00:00Z'});
+ for(const [exercise_id,load_kg,reps] of [['assisted-dip',20,10],['adduction',70,12],['seed-7',5,15]]) db.sets.push({id:'history-'+exercise_id,session_id:'historic',exercise_id,load_kg,reps,rir:2,set_number:1,done:true,is_warmup:false});
+ const original=JSON.stringify(db);
  const writes=[];let serial=0; const mockStart=baseDate;
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
+  if(k==='sessions.status')return String(row.sessions?.status)===v.replace(/^eq\./,'');
+  if(k==='sessions.source')return String(row.sessions?.source)!==v.replace(/^neq\./,'');
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
@@ -89,10 +99,28 @@ async function main(){
    await button('Evolución').click();
    await button('Ejercicios').click();
    const search=p.getByRole('textbox',{name:'Buscar ejercicio'});
+   // Both old and corrected names resolve one card and the same guide; a
+   // cosmetic correction cannot silently select a different exercise.
+   for(const [old,label,video] of [
+      ['Fondos libres','Fondos asistidos','fondos-asistidos-maquina-v2.mp4'],
+      ['Encogimiento aductor','Aducción en máquina','aduccion-maquina-almohadillas-internas-v3.mp4'],
+      ['Rotación de antebrazo con barra en polea baja','Giro de barra con dedos y muñecas','giro-barra-polea-baja-v1.mp4'],
+   ]) {
+      for(const q of [old,label]){
+        await search.fill(q);
+        const card=p.locator('.exercise-library-card');
+        assert.equal(await card.count(),1,q);
+        assert.equal(await card.locator('.exercise-library-heading strong').innerText(),label);
+        const heading=card.locator('.exercise-library-heading');
+        if(await heading.getAttribute('aria-expanded')==='false') await heading.click();
+        await card.locator('video[src$="'+video+'"]').waitFor();
+        assert.equal(await card.getByRole('heading',{name:'Ejecución paso a paso'}).count(),1);
+      }
+   }
    await search.fill('Rotación de antebrazo con barra en polea baja');
    assert.equal(await p.locator('.exercise-library-card').count(),1);
    const card=p.locator('.exercise-library-card');
-   await card.locator('.exercise-library-heading').click();
+   if(await card.locator('.exercise-library-heading').getAttribute('aria-expanded')==='false')await card.locator('.exercise-library-heading').click();
    const el=card.locator('video[src$="giro-barra-polea-baja-v1.mp4"]');
    await el.waitFor();
    assert.equal(await el.getAttribute('width'),'576');
@@ -102,9 +130,22 @@ async function main(){
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false);
    const response=await p.request.get(new URL('exercise-guides/giro-barra-polea-baja-v1.mp4',await p.url()).href);
    assert.equal(response.status(),200);
+   await button('Historial').click();
+   for(const [label,old,load,reps] of [['Fondos asistidos','Fondos libres','20 kg de ayuda',10],['Aducción en máquina','Encogimiento aductor','70 kg',12],['Giro de barra con dedos y muñecas','Rotación de antebrazo con barra en polea baja','5 kg',15]]) {
+      await p.locator('button.exrow').filter({has:p.locator('strong').filter({hasText:new RegExp('^'+label+'$')})}).click();
+      await p.getByRole('heading',{name:label,exact:true}).waitFor();
+      assert.equal(await p.getByText('Antes: '+old+'. Mismo ejercicio y registros.',{exact:true}).count(),1);
+      const last=p.locator('section.card').filter({has:p.getByRole('heading',{name:'Última vez',exact:true})});
+      await last.waitFor();
+      assert((await last.innerText()).includes(load),label+' '+await last.innerText());
+      assert((await last.innerText()).includes(String(reps)),label);
+      if(label==='Fondos asistidos') await p.getByText('Menor asistencia registrada',{exact:true}).waitFor();
+      await button('← Historial').click();
+   }
+   assert.equal(JSON.stringify(db),original);
    assert.deepEqual(writes,[]);
    assert.deepEqual(errors,[]);
-   console.log('PASS: exact existing cable-bar exercise, new 3D guide, mobile loop, no database writes');
+   console.log('PASS: corrected names, legacy and new searches, exact 3D guides, historical values/assistance unchanged, mobile loop, no database writes');
  } finally {await br.close()}
 }
 async function verifyLoop(video){

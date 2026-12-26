@@ -1,3 +1,9 @@
+## 4.0.52 — Identificación y volumen muscular más precisos
+
+- Etiquetas descriptivas para tres ejercicios: fondos asistidos (cuando el equipo y la unidad indican asistencia), aducción en máquina y giro de barra con dedos y muñecas. Conserva nombres internos, IDs, máquinas, cargas, variantes y registros; permite buscar ambos nombres y mantiene la guía original. El histórico de asistencia indica correctamente la menor ayuda registrada.
+- Evolución estima trabajo directo (1) e indirecto relevante (½). Corrige el crédito femoral de hip thrust/sentadilla abierta y reconoce el aporte indirecto de prensas y sentadillas bilaterales al aductor mayor. Distingue conteos del periodo y equivalentes por semana; sin modificar rutinas ni incrementar series. [Fundamento y límites](MUSCLE_VOLUME.md).
+- Se conserva la biblioteca de familias y los filtros actuales: no se fusionan variantes distintas ni se añaden ejercicios innecesarios.
+
 ## 4.0.51 — Guías 3D propias y técnica detallada
 
 - Siete animaciones originales para completar el catálogo auditado: silla romana (piernas estiradas), prensa lineal inclinada de discos, gemelo sentado de discos, hip thrust Technogym de discos, crunch inverso, tijeras verticales tumbado y pedaleo sentado con apoyo.

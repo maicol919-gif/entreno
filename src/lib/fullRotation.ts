@@ -1,3 +1,4 @@
+import { exerciseDisplayName } from './exerciseNames'
 import { isApexForearm } from './apexForearm'
 
 import type { Exercise, RoutineItem } from '../types'
@@ -78,7 +79,7 @@ export function fullVariant(input: RoutineItem[], exercises: Exercise[], variant
     const choice = wristFamilies.includes(family) ? wristChoice(family)
       : (variant==='A' || preferSource || fixedRows.has(item.id)) ? (availableForWorkout(source) ? source : possible) : (possible ?? (fallbackToSource && availableForWorkout(source) ? source : undefined))
     if (!choice || !availableForWorkout(choice) || seen.has(choice.id)) {
-      if (!excludedFromWorkout(source)) unavailable.push(source.name)
+      if (!excludedFromWorkout(source)) unavailable.push(exerciseDisplayName(source))
       continue
     }
     seen.add(choice.id)

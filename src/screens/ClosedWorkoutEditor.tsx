@@ -1,3 +1,4 @@
+import { exerciseDisplayName, exerciseSearchNames } from '../lib/exerciseNames'
 import { nominalSuffix } from '../lib/nominalLoad'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -98,7 +99,7 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
   for(const row of rows??[])groups.set(row.exercise_id,[...(groups.get(row.exercise_id)??[]),row])
   const ordered=[...groups].filter(([id])=>byId.has(id)).sort(([a],[b])=>{
     const ia=planOrder.indexOf(a),ib=planOrder.indexOf(b)
-    if(ia===-1 && ib===-1)return byId.get(a)!.name.localeCompare(byId.get(b)!.name,'es')
+    if(ia===-1 && ib===-1)return exerciseDisplayName(byId.get(a)!).localeCompare(exerciseDisplayName(byId.get(b)!),'es')
     return (ia===-1?Infinity:ia)-(ib===-1?Infinity:ib)
   })
   const sections=[
@@ -125,10 +126,10 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
       if(!ex)return null
       const time=isometricCore(ex.name)
       return <details key={key} className="closed-workout-exercise">
-        <summary>{ex.name} · {items.filter(row=>!row.is_warmup).length} series</summary>
+        <summary>{exerciseDisplayName(ex)} · {items.filter(row=>!row.is_warmup).length} series</summary>
         <ol className="closed-workout-list">{items.map(row=><li key={row.id}>
           <span>{row.is_warmup?'Aproximación':'Serie '+row.set_number}: {row.reps??'—'} {time?closedTimedSeriesLabels(ex.name).unit:'reps'}{row.load_kg!=null&&!time?` · ${viewNumber(row.load_kg)} ${LOAD_LABEL[ex.load_type]}${nominalSuffix(ex,row.load_kg)}`:''}{row.rir!=null&&!time?` · RIR ${row.rir}`:''}</span>
-          <button type="button" className="link" disabled={saving} aria-label={`Editar ${ex.name}, serie ${row.set_number}`} onClick={()=>{setAdding(false);setError('');setEditing({row,reps:viewNumber(row.reps),load:viewNumber(row.load_kg),rir:viewNumber(row.rir)})}}>Editar</button>
+          <button type="button" className="link" disabled={saving} aria-label={`Editar ${exerciseDisplayName(ex)}, serie ${row.set_number}`} onClick={()=>{setAdding(false);setError('');setEditing({row,reps:viewNumber(row.reps),load:viewNumber(row.load_kg),rir:viewNumber(row.rir)})}}>Editar</button>
           {editing?.row.id===row.id&&<div className="history-cardio-form">
             <label>{time?closedTimedSeriesLabels(ex.name).input:'Repeticiones'}<input inputMode="numeric" disabled={saving} value={editing.reps} onChange={e=>setEditing({...editing,reps:e.target.value})} /></label>
             {!time&&<><label>Carga ({LOAD_LABEL[ex.load_type]})<input inputMode="decimal" disabled={saving} value={editing.load} onChange={e=>setEditing({...editing,load:e.target.value})} /></label>
@@ -145,7 +146,7 @@ export default function ClosedWorkoutEditor({ session, name, onBack }:{ session:
       <h3>Añadir series hechas</h3><p className="muted">Si las series tienen cargas distintas, añádelas por separado.</p>
       <label>Buscar ejercicio<input type="search" value={query} disabled={saving} onChange={e=>{setQuery(e.target.value);setAddId('')}} /></label>
       <label>Ejercicio<select value={addId} disabled={saving} onChange={e=>setAddId(e.target.value)}>
-        <option value="">Elige un ejercicio</option>{exercises.filter(ex=>exerciseSearchText(ex.name).includes(search)).map(ex=><option key={ex.id} value={ex.id}>{ex.name}</option>)}
+        <option value="">Elige un ejercicio</option>{exercises.filter(ex=>exerciseSearchText(exerciseSearchNames(ex)).includes(search)).map(ex=><option key={ex.id} value={ex.id}>{exerciseDisplayName(ex)}</option>)}
       </select></label>
       <label>Series<input inputMode="numeric" value={n} disabled={saving} onChange={e=>setN(e.target.value)} /></label>
       <label>{timed?closedTimedSeriesLabels(chosen?.name).input:'Repeticiones'}<input inputMode="numeric" value={reps} disabled={saving} onChange={e=>setReps(e.target.value)} /></label>

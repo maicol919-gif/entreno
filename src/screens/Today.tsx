@@ -1,3 +1,4 @@
+import { exerciseDisplayName } from '../lib/exerciseNames'
 import { nominalMachineBase, nominalSuffix } from '../lib/nominalLoad'
 import { holdWorkoutUpdate, useWorkoutUpdateHold } from '../lib/updateSafety'
 import ClosedWorkoutEditor from './ClosedWorkoutEditor'
@@ -110,7 +111,7 @@ function supersetControl(
   const otherEx = catalog.get(other.exercise_id)
   if (!otherEx) return
   return {
-    side, otherName: otherEx.name, otherDone: counts[other.exercise_id] ?? 0, otherSets: other.sets,
+    side, otherName: exerciseDisplayName(otherEx), otherDone: counts[other.exercise_id] ?? 0, otherSets: other.sets,
     restSeconds: sharedRest(Math.max(rest, catalog.get(current.exercise_id)?.rest_seconds ?? 0), Math.max(rest, otherEx.rest_seconds ?? 0)),
     onPartner: () => onOpen(other), onSeparate,
   }
@@ -160,7 +161,7 @@ function WorkoutPractice({ plan, onExit }: { plan: PracticePlan; onExit: () => v
         <h2>Fuerza</h2>
         <p className="muted">Abre cualquier ejercicio para probar series y descansos.</p>
         {plan.strength.map(({item,exercise,rx}, idx) => <button type="button" className="choice" key={item.id} onClick={() => setOpen(idx)}>
-          <strong>{exercise.name}</strong> <span className="muted">· {rows.current.get(exercise.id)?.filter(r=>r.done).length ?? 0}/{rx.sets} series{pair?.firstId===item.id || pair?.secondId===item.id ? ' · Superserie' : ''}</span>
+          <strong>{exerciseDisplayName(exercise)}</strong> <span className="muted">· {rows.current.get(exercise.id)?.filter(r=>r.done).length ?? 0}/{rx.sets} series{pair?.firstId===item.id || pair?.secondId===item.id ? ' · Superserie' : ''}</span>
         </button>)}
       </section>}
     </div>
@@ -170,7 +171,7 @@ function WorkoutPractice({ plan, onExit }: { plan: PracticePlan; onExit: () => v
       restSeconds={Math.max(plan.restSeconds, current.exercise.rest_seconds ?? 0)}
       approach={plan.preparation?.approach?.itemId === current.item.id ? plan.preparation.approach.plan : undefined}
       onBack={() => {clear();setOpen(null)}}
-      nextName={next?.exercise.name ?? null}
+      nextName={next ? exerciseDisplayName(next.exercise) : null}
       onNext={() => {clear();if(next) openPracticeItem(next.item);else setOpen(null)}}
       superset={control}
       getAlternatives={() => []}
@@ -1110,12 +1111,12 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
         durationIsTarget={snapshot?.targetMinutes != null}
         onDefer={canMove && !control ? () => { if (!nextItem) return; updateDeferred(session.id, [...new Set([...deferred,openItem.id])]); openWorkoutItem(nextItem) } : undefined}
         plannedExerciseIds={activeItems.map(i=>i.exercise_id)}
-        exerciseNavigation={{current:openItem.id,options:activeItems.flatMap(i=>{const target=exById.get(i.exercise_id);return target?[{id:i.id,name:target.name,done:doneCount[target.id]??0,sets:rxFor(i,target).sets}]:[]}),onSelect:id=>{const target=activeItems.find(i=>i.id===id);if(!target)return;if(exById.get(target.exercise_id)?.muscle_primary==='Abdomen' && sessionId)setCoreSelection({sessionId,mode:'manual'});setOpenItem(target);window.scrollTo({top:0})}}}
-        postponed={waiting ? { name:exById.get(waiting.exercise_id)?.name ?? '', onResume:()=>openWorkoutItem(waiting) } : undefined}
+        exerciseNavigation={{current:openItem.id,options:activeItems.flatMap(i=>{const target=exById.get(i.exercise_id);return target?[{id:i.id,name:exerciseDisplayName(target),done:doneCount[target.id]??0,sets:rxFor(i,target).sets}]:[]}),onSelect:id=>{const target=activeItems.find(i=>i.id===id);if(!target)return;if(exById.get(target.exercise_id)?.muscle_primary==='Abdomen' && sessionId)setCoreSelection({sessionId,mode:'manual'});setOpenItem(target);window.scrollTo({top:0})}}}
+        postponed={waiting ? { name:exById.has(waiting.exercise_id) ? exerciseDisplayName(exById.get(waiting.exercise_id)!) : '', onResume:()=>openWorkoutItem(waiting) } : undefined}
         warmup={!snapshot?.preparation && openItem.id===activeItems[0]?.id ? 1 : 0}
         approach={snapshot?.preparation?.approach?.itemId === openItem.id ? snapshot.preparation.approach.plan : undefined}
         onBack={() => setOpenItem(null)}
-        nextName={(!nextItem?.manuallyAdded || nextItem.optionalCore) && showCoreChoice && coreMode !== 'manual' && nextEx?.muscle_primary === 'Abdomen' ? 'Core' : (nextEx?.name ?? (!waiting && cardio && cardioMin === 0 ? 'Cardio en cinta' : null))}
+        nextName={(!nextItem?.manuallyAdded || nextItem.optionalCore) && showCoreChoice && coreMode !== 'manual' && nextEx?.muscle_primary === 'Abdomen' ? 'Core' : (nextEx ? exerciseDisplayName(nextEx) : (!waiting && cardio && cardioMin === 0 ? 'Cardio en cinta' : null))}
         onNext={() => {
           window.scrollTo({ top: 0 })
           if (nextItem) openWorkoutItem(nextItem)
@@ -1178,7 +1179,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
       </section>
 
       {!session && day && !liveFree && <p className="muted">Objetivo: 3 sesiones por semana. Completa las 5 rutinas a tu ritmo, en unas dos semanas. Sábado opcional.</p>}
-      {principalKey && day && !liveFree && <section className="card"><h3>Principales · última vez</h3><p className="muted">Mismo ejercicio y primera serie de trabajo. Progresa solo con técnica y reserva suficientes.</p>{principalKey.split(',').map(id=>{const ex=exById.get(id),past=principalPast[id],set=past?.sets[0];return ex ? <p key={id}><strong>{ex.name}</strong><br/>{set ? `${fmtDate(past!.date)} · ${set.load_kg==null ? 'Carga sin registro' : `${set.load_kg} ${loadUnit[ex.load_type]}${nominalSuffix(ex,set.load_kg)}`} · ${set.reps??'—'} reps${set.rir==null?' · RIR sin registrar':` · RIR ${set.rir>=3?'3+':set.rir}`}${past?.uncomfortable?' · ⚠ molestia previa':''}` : 'Sin registro comparable'}</p> : null})}</section>}
+      {principalKey && day && !liveFree && <section className="card"><h3>Principales · última vez</h3><p className="muted">Mismo ejercicio y primera serie de trabajo. Progresa solo con técnica y reserva suficientes.</p>{principalKey.split(',').map(id=>{const ex=exById.get(id),past=principalPast[id],set=past?.sets[0];return ex ? <p key={id}><strong>{exerciseDisplayName(ex)}</strong><br/>{set ? `${fmtDate(past!.date)} · ${set.load_kg==null ? 'Carga sin registro' : `${set.load_kg} ${loadUnit[ex.load_type]}${nominalSuffix(ex,set.load_kg)}`} · ${set.reps??'—'} reps${set.rir==null?' · RIR sin registrar':` · RIR ${set.rir>=3?'3+':set.rir}`}${past?.uncomfortable?' · ⚠ molestia previa':''}` : 'Sin registro comparable'}</p> : null})}</section>}
       <RoutineCycle cycle={showSummary ? week : Math.max(1, currentCycleNumber + (settings.week_offset ?? 0))}
         order={showSummary ? completedOrder : cycleOrder} counts={showSummary ? completedCounts : cycleCounts} names={routineNames} onOpen={number=>{
           const day=days.find(d=>d.weekday===number && d.is_active!==false) ?? days.find(d=>d.weekday===number)
@@ -1220,7 +1221,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
           </div>
           {candidatePair && <div className="superset-option">
             <label><input type="checkbox" checked={useSupersets} disabled={startingSession} onChange={event=>setUseSupersets(event.target.checked)} /> Ahorrar tiempo con una superserie</label>
-            <small>{[candidatePair.firstId,candidatePair.secondId].map(id=>exById.get(dayItems.find(i=>i.id===id)!.exercise_id)?.name).join(' + ')} · Descansa después de los dos.</small>
+            <small>{[candidatePair.firstId,candidatePair.secondId].map(id=>{const ex=exById.get(dayItems.find(i=>i.id===id)!.exercise_id);return ex?exerciseDisplayName(ex):''}).join(' + ')} · Descansa después de los dos.</small>
           </div>}
           <div className="notification-actions" aria-live="polite">
             <dl className="whole-time"><dt>Calentamiento</dt><dd>{timePlan.warmup} min</dd><dt>Fuerza · con descansos</dt><dd>{timePlan.strength} min</dd>{timePlan.core > 0 && <><dt>Core</dt><dd>{timePlan.core} min</dd></>}{cardio && <><dt>Cardio · al final</dt><dd>{timePlan.cardio} min</dd><dt>Cambio a cardio</dt><dd>{timePlan.transition} min</dd></>}<dt><strong>Total estimado</strong></dt><dd><strong>{timePlan.totalMin} min</strong></dd></dl>
@@ -1230,7 +1231,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
             {!readyStrength && <p className="muted">{cycleCapped.size ? 'No hay una combinación de fuerza disponible sin repetir movimientos más de tres veces en este ciclo.' : 'No hay ejercicios de fuerza disponibles para esta rutina.'}</p>}
             {!!slots?.fallback.length && <p className="muted">Sin variantes de fuerza disponibles: se conserva la rutina base.</p>}
             {!slots?.fallback.length && rotated.unavailable.length > 0 && <p className="muted">Sin variante disponible: {rotated.unavailable.join(', ')}.</p>}
-            {skippedItems.length > 0 && <p className="muted">Se omite por tiempo: {skippedItems.map((item) => exById.get(item.exercise_id)?.name).filter(Boolean).join(', ')}.</p>}
+            {skippedItems.length > 0 && <p className="muted">Se omite por tiempo: {skippedItems.flatMap(item=>{const ex=exById.get(item.exercise_id);return ex?[exerciseDisplayName(ex)]:[]}).join(', ')}.</p>}
             {startError && <p className="err" role="alert">{startError}</p>}
             <button type="button" className="primary" disabled={!day || !readyStrength || startingSession} onClick={() => void start()}>
               {startingSession ? 'Iniciando…' : day && cycleOrder.includes(day.weekday) ? 'Repetir rutina' : 'Empezar sesión'}
@@ -1321,7 +1322,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
                 </div>}
                 {((item.manuallyAdded && !item.optionalCore) || ex.muscle_primary !== 'Abdomen' || showManualCore) && <button className={`exrow ${done >= rx.sets ? 'finished' : ''}`} onClick={() => openWorkoutItem(item)}>
                 <span>
-                  <strong>{ex.name}</strong>
+                  <strong>{exerciseDisplayName(ex)}</strong>
                   <small>
                     {snapshot?.curl37ExerciseId===ex.id ? '3/7 · 10 miniseries' : <>{isometricCore(ex.name) ? `${rx.sets} series · tiempo según historial` : `${rx.sets} × ${rx.repMin}-${rx.repMax} · RIR ${rx.rirTarget}`}</>}{coreLabel(ex) ? ` · ${coreLabel(ex)}` : ''}
                     {item.manuallyAdded ? ' · Añadido hoy' : ''}{rx.label ? ` · ${rx.label}` : ''}{livePair?.firstId===item.id ? ' · Superserie A' : livePair?.secondId===item.id ? ' · Superserie B' : ''}
@@ -1335,7 +1336,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
           })}
           {snapshot && !confirmFinish && wristToAdd.length > 0 && <section className="card">
             <h3>Completar bloque de muñeca</h3>
-            <p className="muted">{wristToAdd.map(ex=>ex.name).join(' · ')}. {snapshot.week % 7 === 0 ? '1 serie' : '2 series'} por ejercicio, RIR 3. Conserva todas tus series anteriores.</p>
+            <p className="muted">{wristToAdd.map(exerciseDisplayName).join(' · ')}. {snapshot.week % 7 === 0 ? '1 serie' : '2 series'} por ejercicio, RIR 3. Conserva todas tus series anteriores.</p>
             <button type="button" className="ghost" disabled={addBusy} onClick={()=>void completeWristToday()}>{addBusy ? 'Guardando…' : 'Completar muñeca'}</button>
             {wristError && <p role="alert">{wristError}</p>}
           </section>}
@@ -1356,7 +1357,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
                 onChange={event=>{setAddQuery(event.target.value);setAddId('')}} /></label>
               <label>Ejercicio <select value={addId} disabled={addBusy} onChange={event=>setAddId(event.target.value)}>
                 <option value="">Elige un ejercicio</option>
-                {additionalExerciseOptions(snapshot,exercises,addQuery).filter(ex=>!isManualExercise(ex.name)).map(ex=><option key={ex.id} value={ex.id}>{ex.name}</option>)}
+                {additionalExerciseOptions(snapshot,exercises,addQuery).filter(ex=>!isManualExercise(ex.name)).map(ex=><option key={ex.id} value={ex.id}>{exerciseDisplayName(ex)}</option>)}
                 {manualExerciseOptions(snapshot,exercises,addQuery).length > 0 && <optgroup label="Solo si tú los eliges">
                   {manualExerciseOptions(snapshot,exercises,addQuery).map(option=><option key={option.key} value={option.key}>{option.seed.name}</option>)}
                 </optgroup>}
@@ -1465,7 +1466,7 @@ function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardi
           }
         }
         return {
-          exerciseId, name: ex.name, sets, loadType: ex.load_type, currentTop, previousTop,
+          exerciseId, name: exerciseDisplayName(ex), sets, loadType: ex.load_type, currentTop, previousTop,
           currentBestReps: currentBestReps ? { reps: currentBestReps.reps, load: currentBestReps.load_kg } : null,
           previousBestReps: previousBestReps ? { reps: previousBestReps.reps, load: previousBestReps.load_kg } : null,
           previousDate: previous ? previous.date : null,

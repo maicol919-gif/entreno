@@ -1,3 +1,4 @@
+import { exerciseDisplayName, exerciseSearchNames } from './exerciseNames'
 import type { Exercise } from '../types'
 
 export const libraryText = (value: string) => value.toLocaleLowerCase('es').normalize('NFD')
@@ -71,7 +72,7 @@ export function libraryMatches(e: Exercise, filter: LibraryFilter) {
   return (!filter.availableOnly || e.available) &&
     (filter.muscle === 'Todos' || e.muscle_primary === filter.muscle || e.muscles_secondary.includes(filter.muscle)) &&
     (filter.equipment === 'Todos' || libraryEquipment(e) === filter.equipment) &&
-    libraryText([e.name,e.muscle_primary,...e.muscles_secondary,libraryEquipment(e),techniqueAlias].join(' ')).includes(libraryText(filter.query))
+    libraryText([exerciseSearchNames(e),e.muscle_primary,...e.muscles_secondary,libraryEquipment(e),techniqueAlias].join(' ')).includes(libraryText(filter.query))
 }
 
 export type LibraryGroup = {key: string; primary: Exercise; variants: Exercise[]; entryCount: number}
@@ -87,12 +88,12 @@ export function exerciseLibraryGroups(exercises: readonly Exercise[], filter: Li
   return [...familiesByKey].map(([key, entries]) => {
     const ordered = entries.slice().sort((a,b) => Number(b.available)-Number(a.available) ||
       Number(!!a.avoid_in_plans)-Number(!!b.avoid_in_plans) || (b.preference ?? 0)-(a.preference ?? 0) ||
-      defaultRank(b)-defaultRank(a) || a.name.localeCompare(b.name,'es') || a.id.localeCompare(b.id))
+      defaultRank(b)-defaultRank(a) || exerciseDisplayName(a).localeCompare(exerciseDisplayName(b),'es') || a.id.localeCompare(b.id))
     const representatives = new Map<string,Exercise>()
     for (const e of ordered) if (!representatives.has(aliasKey(e))) representatives.set(aliasKey(e), e)
     const [primary, ...variants] = [...representatives.values()]
     return {key,primary,variants,entryCount:entries.length}
-  }).sort((a,b) => a.primary.name.localeCompare(b.primary.name,'es'))
+  }).sort((a,b) => exerciseDisplayName(a.primary).localeCompare(exerciseDisplayName(b.primary),'es'))
 }
 
 export const sameLibraryVariant = (a: Exercise,b: Exercise) => aliasKey(a) === aliasKey(b)

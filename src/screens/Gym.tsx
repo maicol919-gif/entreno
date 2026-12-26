@@ -1,3 +1,4 @@
+import { exerciseDisplayName } from '../lib/exerciseNames'
 import { useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
@@ -38,8 +39,8 @@ export default function EquipmentAndPhotos() {
       {missing.length === 0
         ? <p className="muted">No tienes ejercicios marcados como no disponibles.</p>
         : <ul>{missing.map(e=><li className="row between" key={e.id}>
-            <span>{e.name}</span>
-            <button type="button" className="link" disabled={busy!==null} aria-label={'Volver a habilitar '+e.name} onClick={()=>void restore(e.id,e.name)}>
+            <span>{exerciseDisplayName(e)}</span>
+            <button type="button" className="link" disabled={busy!==null} aria-label={'Volver a habilitar '+exerciseDisplayName(e)} onClick={()=>void restore(e.id,exerciseDisplayName(e))}>
               {busy===e.id?'Guardando…':'Volver a habilitar'}
             </button>
           </li>)}</ul>}

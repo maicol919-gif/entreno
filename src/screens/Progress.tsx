@@ -1,10 +1,11 @@
+import { exerciseDisplayName } from '../lib/exerciseNames'
 import { nominalSuffix, nominalMachineBase, nominalMachineNote } from '../lib/nominalLoad'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
 import { compareFirstSeries } from '../lib/comparableProgress'
 import { totalLoad } from '../lib/progression'
-import { equivalentPerWeek, muscleVolume, muscleVolumePeriodStart, MUSCLES, WEEKLY_MUSCLE_GOAL } from '../lib/muscleVolume'
+import { equivalentPerWeek, muscleVolume, muscleVolumePeriodStart, sumMuscleContributions, MUSCLES, WEEKLY_MUSCLE_GOAL } from '../lib/muscleVolume'
 import { remainingMuscleVolume, selectedVolumeSession, type VolumeSession } from '../lib/plannedMuscleVolume'
 import { reviewMuscleVolume } from '../lib/muscleVolumeTrends'
 import { toISODate } from '../lib/plan'
@@ -115,8 +116,8 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
           </section>
           <section className="card">
             <h3>Objetivo de masa muscular</h3>
-            <p className="muted">Meta orientativa: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>. Una serie directa cuenta 1 y una indirecta, ½ según los músculos de la ficha. No cuenta el calentamiento. En 14 días son 24 equivalentes como referencia, no una obligación ni motivo para añadir series.</p>
-            <p className="muted">{period === 7 ? 'Últimos 7 días.' : 'Promedio semanal en los últimos ' + period + ' días.'} Toca un grupo para ver qué ejercicios aportan.</p>
+            <p className="muted">Tu referencia: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>. Estimamos 1 por serie directa y ½ por trabajo indirecto relevante; el calentamiento no cuenta. No es una medida exacta ni un mínimo obligatorio. No sumes los grupos: una serie puede contribuir a varios músculos.</p>
+            <p className="muted">{period === 7 ? 'Últimos 7 días.' : 'Promedio semanal en los últimos ' + period + ' días.'} Toca un grupo para ver qué ejercicios aportan y cuántas series directas e indirectas has registrado en el periodo.</p>
             {active?.date === today && (
               <div className="evolution-active-session">
                 {running ? <>
@@ -138,21 +139,25 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
             {MUSCLES.map((m) => {
               const selected = weekly.get(m)
               const total = equivalentPerWeek(selected?.values() ?? [],period)
+              const {direct, indirect} = sumMuscleContributions(selected?.values() ?? [])
               const reached = total >= WEEKLY_MUSCLE_GOAL
               const currentDone = equivalentPerWeek(running?.performed.get(m)?.values() ?? [], 7)
               const currentLeft = equivalentPerWeek(running?.remaining.get(m)?.values() ?? [], 7)
               const expanded = selectedMuscle === m
               return (
                 <div className="evolution-muscle" key={m}>
-                  <button className="evolution-muscle-row" aria-expanded={expanded} aria-label={m + ': ' + fmt(total) + ' de 12 series equivalentes por semana'} onClick={() => setSelectedMuscle(expanded ? null : m)}>
+                  <button className="evolution-muscle-row" aria-expanded={expanded} aria-label={m + ': ' + fmt(total) + ' de ' + WEEKLY_MUSCLE_GOAL + ' series equivalentes por semana'} onClick={() => setSelectedMuscle(expanded ? null : m)}>
                     <span>{m}</span><span className="evolution-muscle-track"><i className={reached?'ok':''} style={{ width: `${Math.min(100, (total / WEEKLY_MUSCLE_GOAL) * 100)}%` }} /></span>
                     <strong className={reached?'ok':''}>{fmt(total)}<small> / {WEEKLY_MUSCLE_GOAL}</small></strong><span className="count">{expanded ? '−' : '+'}</span>
                   </button>
                   {(currentDone > 0 || currentLeft > 0) && <p className="evolution-active-sets">
-                    {fmt(currentDone)} hechas en esta sesión · <strong>{fmt(currentLeft)} pendientes</strong>
+                    {fmt(currentDone)} equivalentes hechas · <strong>{fmt(currentLeft)} pendientes</strong> en esta sesión
                   </p>}
                   {expanded && <div className="evolution-muscle-detail">
-                    {selected ? [...selected].map(([id,count])=><p key={id}><strong>{exById.get(id)?.name}</strong><span>{count.direct} directas · {count.indirect} indirectas</span></p>) : <p className="muted">Sin series registradas en este periodo.</p>}
+                    {selected ? <>
+                      <p><strong>Total del periodo</strong><span>{direct} directas · {indirect} indirectas</span></p>
+                      {[...selected].map(([id,count])=><p key={id}><strong>{exById.has(id) ? exerciseDisplayName(exById.get(id)!) : ''}</strong><span>{count.direct} directas · {count.indirect} indirectas</span></p>)}
+                    </> : <p className="muted">Sin series registradas en este periodo.</p>}
                   </div>}
                 </div>
               )
@@ -170,7 +175,7 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
 }
 
 function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises: Exercise[]; dateOf: (r: Row) => string }) {
-  const logged = exercises.filter((ex) => rows.some((r) => r.exercise_id === ex.id)).sort((a, b) => a.name.localeCompare(b.name))
+  const logged = exercises.filter((ex) => rows.some((r) => r.exercise_id === ex.id)).sort((a, b) => exerciseDisplayName(a).localeCompare(exerciseDisplayName(b),'es'))
   const [exerciseId, setExerciseId] = useState('')
   const [metric, setMetric] = useState<'load' | 'reps' | 'rir'>('load')
   const activeId = logged.some((e) => e.id === exerciseId) ? exerciseId : logged[0]?.id ?? ''
@@ -197,7 +202,7 @@ function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises:
   const direction = metric === 'rir' ? 'El RIR se muestra como contexto del esfuerzo; no se interpreta por sí solo como mejora.' : ex?.load_type === 'assistance' && metric === 'load' ? 'En asistencia, menos kg significa menos ayuda.' : 'Compara la misma variante y equipo a lo largo del tiempo.'
   return <section className="card exercise-progress-card">
     <div className="section-heading"><div><span className="eyebrow">TENDENCIA INDIVIDUAL</span><h3>Cómo evoluciona un ejercicio</h3></div></div>
-    <label>Ejercicio<select value={activeId} onChange={(e) => setExerciseId(e.target.value)}>{logged.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+    <label>Ejercicio<select value={activeId} onChange={(e) => setExerciseId(e.target.value)}>{logged.map((e) => <option key={e.id} value={e.id}>{exerciseDisplayName(e)}</option>)}</select></label>
     <div className="subtabs history-metrics" aria-label="Métrica de ejercicio">
       <button className={metric === 'load' ? 'active' : ''} onClick={() => setMetric('load')}>Carga</button>
       <button className={metric === 'reps' ? 'active' : ''} onClick={() => setMetric('reps')}>Reps</button>

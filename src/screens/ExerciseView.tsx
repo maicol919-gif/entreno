@@ -1,3 +1,4 @@
+import { exerciseDisplayName } from '../lib/exerciseNames'
 import EffortTimer from './EffortTimer'
 import { bilateralSeconds, clearEffortState, effortInProgress, effortKey, effortState, firstEffortSeconds, forgetEffortFirst, rememberEffortFirst } from '../lib/effortClock'
 import { nominalMachineBase, nominalSuffix, nominalText, nominalMachineNote } from '../lib/nominalLoad'
@@ -556,9 +557,9 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
   const renderReplacement = (a: Exercise) => <div className="choice-row" key={a.id}>
     <button className="choice" disabled={changing} aria-pressed={chosenAlt===a.id} onClick={()=>setChosenAlt(a.id)}>
-      <strong>{a.name}</strong> <span className="muted">{a.equipment}</span>
+      <strong>{exerciseDisplayName(a)}</strong> <span className="muted">{a.equipment}</span>
     </button>
-    <button type="button" className="exercise-icon" aria-label={'Guía de '+a.name} title="Cómo hacerlo" onClick={()=>setPreview(preview?.id===a.id?null:a)}>▷</button>
+    <button type="button" className="exercise-icon" aria-label={'Guía de '+exerciseDisplayName(a)} title="Cómo hacerlo" onClick={()=>setPreview(preview?.id===a.id?null:a)}>▷</button>
     {preview?.id===a.id&&<GuidePanel key={a.id} exercise={a}/>}
   </div>
 
@@ -567,7 +568,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       <button className="link back" disabled={feedbackSaving} onClick={onBack}>← Sesión</button>
       {exerciseNavigation && <label className="exercise-navigation">Ir a cualquier ejercicio<select aria-label="Ir a cualquier ejercicio" value={exerciseNavigation.current} disabled={feedbackSaving || changing || activating} onChange={event=>exerciseNavigation.onSelect(event.target.value)}>{exerciseNavigation.options.map((option,i)=><option value={option.id} key={option.id}>{i+1}. {option.name} · {option.done}/{option.sets}{option.done>=option.sets?' ✓':''}</option>)}</select></label>}
       {remainingMinutes != null && <span className="workout-time-left">{durationIsTarget ? (remainingMinutes > 0 ? `${remainingMinutes} min hasta el objetivo` : 'Tiempo objetivo alcanzado') : `${remainingMinutes} min restantes`}</span>}
-      <div className="exercise-title-actions"><h2>{exercise.name}</h2>
+      <div className="exercise-title-actions"><h2>{exerciseDisplayName(exercise)}</h2>
         <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>setShowGuide(v=>!v)}>▷</button>
 
       </div>
@@ -593,7 +594,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
               <summary>Más variantes de este movimiento</summary>
               {replacementOptions.slice(3).map(renderReplacement)}
             </details>}
-            {selectedReplacement&&<button type="button" className="primary" disabled={changing} onClick={()=>void doReplace(selectedReplacement.id,action==='discomfort-change')}>Usar {selectedReplacement.name}</button>}
+            {selectedReplacement&&<button type="button" className="primary" disabled={changing} onClick={()=>void doReplace(selectedReplacement.id,action==='discomfort-change')}>Usar {exerciseDisplayName(selectedReplacement)}</button>}
             {action==='discomfort-change'&&<button className="link" disabled={changing} onClick={()=>void doReplace(null,true)}>Omitir lo que falta</button>}
             {changeError&&<p className="err" role="alert">{changeError}</p>}
         </section>
@@ -668,7 +669,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
               ? <button type="button" className="goal-apply" onClick={useReference}>Usar {ref.kg} {LOAD_LABEL[exercise.load_type]}</button>
               : hasPendingWork && <p className="muted" role="status">Referencia aplicada</p>}
           </>}
-          {sugg.kind === 'new' && !ref && referenceReady && exercise.load_type !== 'bodyweight' && <><p className="muted">Sin un peso comparable en tu historial.</p>{knownVariant && sets && sets.every(r=>!r.done) && <button className="goal-apply" onClick={()=>void doReplace(knownVariant.id,false)}>Elegir {knownVariant.name}</button>}</>}
+          {sugg.kind === 'new' && !ref && referenceReady && exercise.load_type !== 'bodyweight' && <><p className="muted">Sin un peso comparable en tu historial.</p>{knownVariant && sets && sets.every(r=>!r.done) && <button className="goal-apply" onClick={()=>void doReplace(knownVariant.id,false)}>Elegir {exerciseDisplayName(knownVariant)}</button>}</>}
 
         </section>
       )}

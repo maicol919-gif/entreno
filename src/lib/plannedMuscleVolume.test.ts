@@ -53,4 +53,22 @@ describe('Series de la rutina elegida', () => {
     expect(equivalent(report.remaining,'Bíceps')).toBe(0)
     expect(equivalent(report.remaining,'Tríceps')).toBe(2)
   })
+  it('aplica la misma atribución corregida a la sesión en curso, sin cambiar el plan ni los registros',()=>{
+    const press={...ex('legpress','Cuádriceps',['Glúteos']),name:'Prensa lineal inclinada de discos (Linear Leg Press)'}
+    const thrust={...ex('thrust','Glúteos',['Isquiotibiales']),name:'Hip thrust Technogym de discos'}
+    const curl={...ex('hamcurl','Isquiotibiales'),name:'Curl femoral sentado'}
+    const currentCatalog=new Map([press,thrust,curl].map(item=>[item.id,item]))
+    const items=[row('a','legpress',3),row('b','thrust',3),row('c','hamcurl',3)]
+    const sets=[set('p1','legpress'),set('t1','thrust'),set('tw','thrust',true,true),set('draft','hamcurl',false)]
+    const before=JSON.stringify({items,sets})
+    const report=remainingMuscleVolume(items,sets,currentCatalog)
+    expect(equivalent(report.performed,'Aductores')).toBe(.5)
+    expect(equivalent(report.remaining,'Aductores')).toBe(1)
+    expect(equivalent(report.performed,'Glúteos')).toBe(1.5)
+    expect(equivalent(report.remaining,'Glúteos')).toBe(3)
+    expect(equivalent(report.performed,'Isquiotibiales')).toBe(0)
+    expect(equivalent(report.remaining,'Isquiotibiales')).toBe(3)
+    expect(JSON.stringify({items,sets})).toBe(before)
+  })
+
 })

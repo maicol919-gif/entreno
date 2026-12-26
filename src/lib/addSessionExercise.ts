@@ -1,3 +1,4 @@
+import { exerciseSearchNames } from './exerciseNames'
 import type { Exercise, RoutineItem, SavedWorkout } from '../types'
 import { isSmithEquipment } from './smithWorkout'
 
@@ -26,7 +27,7 @@ export function additionalExerciseOptions(plan: SavedWorkout, catalog: readonly 
   const terms = exerciseSearchText(query).split(/\s+/).filter(Boolean)
   return catalog.filter(ex => ex.available && !included.has(ex.id)
     && (plan.special !== 'smith' || isSmithEquipment(ex))
-    && terms.every(term => exerciseSearchText(`${ex.name} ${ex.muscle_primary} ${ex.equipment ?? ''}`).includes(term)))
+    && terms.every(term => exerciseSearchText(`${exerciseSearchNames(ex)} ${ex.muscle_primary} ${ex.equipment ?? ''}`).includes(term)))
 }
 
 export function addSessionExercise(plan: SavedWorkout, ex: Exercise, dayId: string, sets: number) {

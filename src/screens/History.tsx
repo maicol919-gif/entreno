@@ -1,3 +1,4 @@
+import { exerciseDisplayName } from '../lib/exerciseNames'
 import { nominalMachineBase, nominalSuffix, nominalMachineNote } from '../lib/nominalLoad'
 import { useEffect, useState } from 'react'
 import DiscomfortDetails from './DiscomfortDetails'
@@ -53,7 +54,7 @@ export default function HistoryTab() {
           <h3>{muscle}</h3>
           {list.map((e) => (
             <button key={e.id} className="exrow" onClick={() => setOpen(e)}>
-              <span><strong>{e.name}</strong></span>
+              <span><strong>{exerciseDisplayName(e)}</strong></span>
               <span className="count">›</span>
             </button>
           ))}
@@ -109,7 +110,8 @@ function ExerciseHistory({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
   return (
     <div className="screen">
       <button className="link back" onClick={onBack}>← Historial</button>
-      <h2>{ex.name}</h2>
+      <h2>{exerciseDisplayName(ex)}</h2>
+      {exerciseDisplayName(ex)!==ex.name && <p className="muted">Antes: {ex.name}. Mismo ejercicio y registros.</p>}
       {nominalMachineBase(ex)!=null && <p className="muted">{nominalMachineNote(ex)}</p>}
       {past?.[0]&&<section className="card"><h3>Última vez</h3><span className="muted">{fmtDate(past[0].date)}{past[0].method ? ' · Método '+past[0].method : ''}</span><p>{formatSummary(past[0])}</p></section>}
       {error&&<p className="err" role="alert">{error}</p>}
@@ -158,7 +160,7 @@ function Spark({ values, metric, sessions, loadType, seconds }: { values: (numbe
   const yFor = (value: number) => h - pad - ((value - min) / (max - min || 1)) * (h - pad * 2)
   const pts = points.map((point) => `${xFor(point.index)},${yFor(point.value)}`).join(' ')
   const unit = metric === 'load' ? `kg${loadType === 'assistance' ? ' de asistencia' : loadType==='per_hand' ? '/mano' : loadType==='per_side' || loadType==='plates_per_side_plus_bar' ? '/lado' : ''}` : metric === 'reps' ? (seconds?'s':'reps') : 'RIR'
-  const label = metric === 'load' ? 'Carga máxima registrada' : metric === 'reps' ? (seconds?'Mayor duración de una serie':'Repeticiones máximas en una serie') : 'RIR medio de la sesión'
+  const label = metric === 'load' ? (loadType === 'assistance' ? 'Menor asistencia registrada' : 'Carga máxima registrada') : metric === 'reps' ? (seconds?'Mayor duración de una serie':'Repeticiones máximas en una serie') : 'RIR medio de la sesión'
   const first = points[0].value, last = points[points.length - 1].value
   const suffix = ' ' + unit
   return (
