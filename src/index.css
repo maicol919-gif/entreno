@@ -1013,3 +1013,34 @@ label { color: #a4b1ad; }
 .equipment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .equipment-grid select{min-width:0;font-size:16px}
 .equipment-inline details{margin:.3rem 0}
+
+/* Product accessibility: clear focus and avoid fixed bottom controls obscuring
+   focused workout fields (WCAG 2.2 2.4.7 / 2.4.11). */
+html { scroll-padding-block-start: 82px; scroll-padding-block-end: calc(92px + env(safe-area-inset-bottom)); }
+html:has(.restbar) { scroll-padding-block-end: calc(231px + env(safe-area-inset-bottom)); }
+main:focus { outline: none; }
+a:focus-visible, summary:focus-visible, .filebtn:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.connection-notice { margin: 8px 0; border: 1px solid var(--warn); border-radius: 12px; color: var(--warn); padding: 10px 12px; line-height: 1.4; font-size: .85rem; }
+.online-chip.offline { border-color: var(--warn); color: var(--warn); }
+.online-chip.offline i { background: var(--warn); box-shadow: none; }
+
+/* Checkbox/radio controls must not inherit full-size text-input heights.
+   Their labels form the larger touch target. */
+input:is([type=checkbox],[type=radio]) { min-height: 0; width: 22px; height: 22px; flex: 0 0 auto; padding: 0; accent-color: var(--accent); }
+.check-row, .hoy-controls label:has(> input[type=checkbox]), .hoy-controls label:has(> input[type=radio]) { display:flex; align-items:center; gap: .65rem; min-height: 44px; cursor:pointer; }
+.filebtn { position:relative; }
+.filebtn input[type=file] { position:absolute; inset:0; width:100%; height:100%; opacity:0; padding:0; margin:0; cursor:pointer; }
+.filebtn:has(input:disabled) { opacity:.5; cursor:not-allowed; }
+
+/* Narrow screens: keep the current layout but permit long exercise labels
+   and grid cells to shrink without clipping. */
+.exercise-library-heading > span:first-child, .exrow > span:first-child, .equipment-photo-content li > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+  .subtabs button { min-width:0; padding-inline:4px; }
+  .online-chip { white-space: normal; max-width:110px; letter-spacing:.04em; font-size:.62rem; }
+  .online-chip i { flex:0 0 7px; }
+  .equipment-photo-content li { flex-wrap:wrap; align-items:flex-start; }
+  .set:not(.timed) { grid-template-columns: 19px minmax(0,1.05fr) minmax(0,.9fr) minmax(0,1.05fr) 44px; gap:4px; }
+  .set:not(.timed) input,.set:not(.timed) select { min-width:0; padding-inline:3px; }
+}
+.evolution-muscle-row .count::after { content: attr(data-symbol); }

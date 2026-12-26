@@ -46,7 +46,7 @@ describe('recentLoad',()=>{
       expect(x.referenceOnly).toBe(true)
     }
   })
-  it('guards a large automatic machine jump without changing the recorded work',()=>{
+  it('guards a large automatic load jump without changing the recorded work',()=>{
     const prior = past('2026-12-04',20,12,2)
     const r = recentLoad({...base, last:prior, increment:5},exercise,day,[])
     expect(weights(r)).toEqual([20,20,20])
@@ -54,9 +54,16 @@ describe('recentLoad',()=>{
     expect(r.message).toContain('De 20 a 25 kg')
     expect(prior.sets).toHaveLength(3)
     expect(weights(recentLoad({...base,last:prior,increment:2},exercise,day,[]))).toEqual([22,22,22])
-    expect(weights(recentLoad({...base,last:prior,increment:5},{...exercise,equipment:'Barra'},day,[]))).toEqual([25,25,25])
+    expect(weights(recentLoad({...base,last:prior,increment:5},{...exercise,equipment:'Barra'},day,[]))).toEqual([20,20,20])
     const demonstrated = {...prior, sets:[...prior.sets,{load_kg:25, reps:8, rir:2,set_number:4}]}
     expect(weights(recentLoad({...base,last:demonstrated,increment:5},exercise,day,[]))).toEqual([25,25,25])
+  })
+  it('guards oversized fixed dumbbell steps but uses the recorded bar weight for a loaded bar',()=>{
+    const dumbbell=past('2026-12-04',2.5,12,2)
+    const result=recentLoad({...base,last:dumbbell,loadType:'per_hand',increment:2.5},{...exercise,load_type:'per_hand'},day,[])
+    expect(result.kind).toBe('repeat');expect(weights(result)).toEqual([2.5,2.5,2.5]);expect(result.message).toContain('kg por mano')
+    const bar=past('2026-12-04',20,12,2)
+    expect(weights(recentLoad({...base,last:bar,loadType:'plates_per_side_plus_bar',increment:2.5},{...exercise,load_type:'plates_per_side_plus_bar',bar_kg:20},day,[]))).toEqual([22.5,22.5,22.5])
   })
   it('fresh history must have all prescribed sets at the top and the RIR actually recorded',()=>{
     const done = past('2026-12-04',35,12,2)

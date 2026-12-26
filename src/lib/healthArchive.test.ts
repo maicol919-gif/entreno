@@ -16,9 +16,20 @@ describe('localized HealthData archive',()=>{
   it('rejects traversal and nested unrelated xml',()=>expect(()=>extractHealthXml(zip({'../export.xml':health,'a/b/export.xml':health,'notes.xml':'<Other><HealthData/></Other>'}))).toThrow(/No se encontró/))
   it('bounds candidates',()=>expect(()=>extractHealthXml(zip(Object.fromEntries(Array.from({length:9},(_,i)=>[i+'.xml',health]))))).toThrow(/demasiados XML/))
   it('bounds declared expansion before inflation',()=>{
-    const bytes=zip({'export.xml':health});const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
-    for(let i=0;i<bytes.length-25;i++)if(view.getUint32(i,true)===0x02014b50){view.setUint32(i+24,81*1024*1024,true);break}
+    // Use a stored entry so fflate's new deflate ratio check does not intercept
+    // this fixture first. It must still hit our own stricter 80 MB budget.
+    const bytes=zipSync({'export.xml':strToU8(health)},{level:0});const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+    let central=false
+    for(let i=0;i<bytes.length-25;i++)if(view.getUint32(i,true)===0x02014b50){view.setUint32(i+24,81*1024*1024,true);central=true;break}
+    expect(central).toBe(true)
     expect(()=>extractHealthXml(bytes)).toThrow(/80 MB/)
+  })
+  it('rejects an impossible declared deflate ratio before allocating output',()=>{
+    const bytes=zip({'export.xml':health});const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+    let central=false
+    for(let i=0;i<bytes.length-25;i++)if(view.getUint32(i,true)===0x02014b50){view.setUint32(i+24,81*1024*1024,true);central=true;break}
+    expect(central).toBe(true)
+    expect(()=>extractHealthXml(bytes)).toThrow(/No se pudo leer este ZIP/)
   })
   it('rejects invalid archive',()=>expect(()=>extractHealthXml(strToU8('not zip'))).toThrow(/No se pudo leer/))
   it('supports direct XML regardless of localized basename',async()=>{

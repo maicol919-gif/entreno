@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const { chromium, webkit }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
 const runtime=runtimeModule?.default ?? runtimeModule;
-const [phase, season, port]=process.argv.slice(2);
+const [phase='hand', season='spring', port=process.env.QA_PORT||'4192']=process.argv.slice(2);
 const apiOrigin=process.env.QA_ROUTE_ORIGIN || 'https://entreno-qa.invalid';
 const storageKey='sb-'+new URL(apiOrigin).hostname.split('.')[0]+'-auth-token';
 
@@ -61,6 +61,7 @@ async function main(){
  db.sets.push({id:'s-done',session_id:'active',exercise_id:activeEx.id,set_number:3,load_kg:55,reps:11,rir:3,done:false,is_warmup:true});
  db.sets.push({id:'s-warm',session_id:'active',exercise_id:activeEx.id,set_number:0,load_kg:20,reps:6,rir:3,done:false,is_warmup:true});
  db.session_exercise_notes.push({session_id:'active',exercise_id:activeEx.id,note:'Nota actual ficticia',note_type:'otra',rating:4,uncomfortable:false});
+ for(const set of db.sets)set.user_id=authUser.id;
  const frozen=JSON.stringify([db.sets.find(x=>x.id==='s-done'),db.sets.find(x=>x.id==='s-warm'),db.session_exercise_notes]);
  const writes=[],volumeReads=[],attempts=[];
  let readSeen=false, holdRead=false, serverRelease, readRelease;
@@ -73,6 +74,8 @@ async function main(){
  const ctx=await br.newContext({viewport:{width:narrow?375:390,height:narrow?667:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block',reducedMotion:'reduce'});
  await ctx.addInitScript(({jwt,user,storageKey})=>{if(location.protocol!=='http:')return;localStorage.setItem(storageKey,JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser,storageKey});
  function compare(row,k,v){
+  // One-account synthetic fixtures: omitted legacy owner fields belong to the mock account only.
+  if(k==='user_id' && row.user_id===undefined)return v==='eq.'+authUser.id;
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
@@ -99,7 +102,7 @@ async function main(){
    let result=table.map(r=>name==='sessions'?{...r,sets:db.sets.filter(s=>s.session_id===r.id)}:selected.includes('sessions!inner')?{...r,sessions:db.sessions.find(s=>s.id===r.session_id)??null}:r)
      .filter(r=>rawFilters.every(([k,v])=>compare(r,k,v)));
    if(selected.includes('sets!inner'))result=result.filter(r=>r.sets.length);
-   if(u.searchParams.has('limit'))result=result.slice(0,Number(u.searchParams.get('limit')));
+   const offset=Number(u.searchParams.get('offset')||0);if(u.searchParams.has('limit'))result=result.slice(offset,offset+Number(u.searchParams.get('limit')));else if(offset)result=result.slice(offset);
    if(method==='GET' && holdRead && name==='sets' && rawFilters.some(([k,v])=>k==='session_id'&&v==='eq.active') && rawFilters.some(([k,v])=>k==='exercise_id'&&v==='eq.'+activeEx.id)){
       holdRead=false; const stale=JSON.parse(JSON.stringify(result));readSeen=true;
       await readGate;return respond(200,stale);
@@ -107,7 +110,7 @@ async function main(){
    if(method==='HEAD')return respond(200,undefined,{'content-range':result.length?'0-'+(result.length-1)+'/'+result.length:'*/0'});
    if(method==='POST'){
       const input=q.postDataJSON(), rows=Array.isArray(input)?input:[input];
-      result=rows.map(x=>name==='sessions'?{id:'s'+(++serial),source:'app',day_id:null,status:'in_progress',started_at:mockStart,ended_at:null,...x}:name==='sets'?{id:'set'+(++serial),done:false,rir:null,is_warmup:false,...x}:{id:'row'+(++serial),...x});
+      result=rows.map(x=>name==='sessions'?{id:'s'+(++serial),source:'app',day_id:null,status:'in_progress',started_at:mockStart,ended_at:null,...x}:name==='sets'?{id:'set'+(++serial),user_id:authUser.id,done:false,rir:null,is_warmup:false,...x}:{id:'row'+(++serial),...x});
       writes.push([name,method,rows]); table.push(...result);
    } else if(method==='DELETE'){
       writes.push([name,method,result]);
@@ -140,7 +143,7 @@ async function main(){
    await p.getByRole('button',{name:/Más tarde/}).tap();
    await p.getByRole('heading',{name:exercises.find(ex=>ex.id==='rear').name,exact:true}).waitFor();
    await button('← Sesión').tap();
-   await p.getByText('Pendiente',{exact:false}).first().waitFor();
+   await p.locator('.exrow').filter({hasText:activeEx.name}).getByText(/Pendiente/).waitFor();
    holdRead=true;
    await open();await waitFor(()=>readSeen);
    if(phase==='ack-first'){serverRelease();await waitFor(()=>db.sets.find(x=>x.id==='s1').load_kg===47.5);await p.waitForTimeout(150);}
@@ -148,14 +151,15 @@ async function main(){
    await field.waitFor();assert.equal(await field.inputValue(),'47.5');
    const row=p.locator('.set').filter({has:field});
    await row.getByRole('combobox').selectOption('2');
-   serverRelease();
+   serverRelease();releaseFirst?.();
+   if(phase==='ref-retry'){await p.waitForTimeout(300);if(await button('Reintentar sincronización').count())await button('Reintentar sincronización').tap()}
    await waitFor(()=>db.sets.find(x=>x.id==='s1').rir===2);
    await button('← Sesión').tap();await open();
    await field.waitFor();assert.equal(await field.inputValue(),'47.5');
    await p.reload();
    await open();await field.waitFor();assert.equal(await field.inputValue(),'47.5');
    assert.equal(await p.locator('.set').filter({has:field}).getByRole('combobox').inputValue(),'2');
-   assert.deepEqual(attempts.map(x=>[x.id,x.load_kg,x.reps,x.rir]),[['s1',47.5,9,1],['s1',47.5,9,2]]);
+   assert(attempts.length>=2);assert(attempts.every(x=>x.id==='s1'&&x.load_kg===47.5&&x.reps===9));assert.equal(attempts[0].rir,1);assert.equal(attempts.at(-1).rir,2);
    assert.equal(JSON.stringify([db.sets.find(x=>x.id==='s-done'),db.sets.find(x=>x.id==='s-warm'),db.session_exercise_notes]),frozen);
    holdCompletion=phase!=='offline';
    const check=p.locator('.set').filter({has:field}).getByRole('button',{name:'Serie hecha'});

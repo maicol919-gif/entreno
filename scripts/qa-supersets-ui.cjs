@@ -15,6 +15,8 @@ const exercises=[
 ['plank','Plancha frontal','Abdomen'],['pallof','Pallof press de pie','Abdomen'],['dead','Dead Bug','Abdomen'],
 ['goblet','Sentadilla goblet sin banco','Cuádriceps'],
 ].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:id==='plank' ? 'Peso corporal' : id==='tri' ? 'Mancuernas' : 'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
+const optionalNames=['Rotación de antebrazo con mancuerna a una mano','Curl inverso con barra Z','Curl de muñeca neutro con mancuernas','Extensión de muñeca con barra Z','Flexión de muñeca con barra Z','Flexión de muñeca con barra en polea de pie','Extensión de muñeca con barra en polea de pie','Rotación de antebrazo con barra en polea baja','Flexión de muñeca con barra detrás del cuerpo en polea baja','Plancha lateral','Giro ruso con kettlebell','Rueda abdominal','Elevaciones de piernas colgado'];
+exercises.push(...optionalNames.map((name,i)=>({...exercises[0],id:'optional-'+i,name,muscle_primary:i<9?'Antebrazo':'Abdomen'})));
 const days=[{id:dayId,weekday:3,name:'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
 const items=exercises.slice(0,6).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:2,rep_min:8,rep_max:12,rir_target:2}));
 const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
@@ -26,10 +28,12 @@ async function main(){
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
+  // One-account synthetic fixtures: omitted legacy owner fields belong to the mock account only.
+  if(k==='user_id' && row.user_id===undefined)return v==='eq.'+authUser.id;
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
-  if(op==='eq') return String(row[k])===val;
+  if(op==='eq') return (k==='workout_plan' ? JSON.stringify(row[k]) : String(row[k]))===val;
   if(op==='neq') return String(row[k])!==val;
   if(op==='lt') return row[k]<val;
   if(op==='not'&&val==='is.null')return row[k]!=null;
@@ -74,6 +78,9 @@ async function main(){
    await button('90 min').click();
    assert.equal(await choice.count(),0);
    await button('60 min').click();
+   const abdomen=p.getByLabel('Añadir abdomen opcional al final');
+   assert.equal(await choice.count(),0);
+   await abdomen.check();
    await choice.waitFor();
    assert.equal(await choice.isChecked(),true);
    const est=()=>p.locator('dl.whole-time dt').filter({hasText:'Total estimado'}).locator('xpath=following-sibling::dd[1]').innerText().then(parseFloat);
@@ -86,7 +93,7 @@ async function main(){
    await trial.getByRole('button',{name:'Fuerza',exact:true}).click();
    await trial.getByRole('button',{name:/Curl martillo/}).click();
    const check=(scope=p)=>scope.getByRole('button',{name:'Serie hecha',exact:true});
-   const standard=p.getByRole('timer');
+   const standard=p.locator('.restbar[role="timer"]');
    const saveA=async()=>{await p.locator('.set select').first().selectOption('2'); await check().first().click()};
    await saveA();
    assert.equal(await standard.count(),0);

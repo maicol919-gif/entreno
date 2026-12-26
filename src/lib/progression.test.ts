@@ -85,6 +85,20 @@ describe('suggest', () => {
     expect(r.kind).toBe('raise')
     expect(r.targets[0].load_kg).toBe(6.8)
   })
+  it('does not increase load on incomplete or mixed heavier attempts', () => {
+    const good = [[12,50,2],[12,50,2],[12,50,2]] as [number,number,number|null][]
+    const last = mk([...good,[12,52.5,2],[6,52.5,0]])
+    expect(suggest({...base,last})).toMatchObject({kind:'repeat',effortLimited:true})
+    const unmeasured = {...mk(good),sets:[...mk(good).sets,{set_number:4,load_kg:52.5,reps:null,rir:null}]}
+    expect(suggest({...base,last:unmeasured}).kind).toBe('repeat')
+    const missingSameLoad = {...mk(good),sets:[...mk(good).sets,{set_number:4,load_kg:50,reps:null,rir:2}]}
+    expect(suggest({...base,last:missingSameLoad}).kind).toBe('repeat')
+  })
+  it('does not propose added kg for bodyweight or a lower assistance load from zero', () => {
+    const last=mk([[12,0,2],[12,0,2],[12,0,2]])
+    expect(suggest({...base,last,loadType:'bodyweight'}).kind).toBe('repeat')
+    expect(suggest({...base,last,loadType:'assistance'})).toMatchObject({kind:'repeat',targets:[{reps:12,load_kg:0},{reps:12,load_kg:0},{reps:12,load_kg:0}]})
+  })
   it('la ayuda nunca baja de 0', () => {
     const r = suggest({ ...base, loadType: 'assistance', increment: 6.8, last: mk([[12, 3, 2], [12, 3, 2], [12, 3, 2]]) })
     expect(r.targets[0].load_kg).toBe(0)

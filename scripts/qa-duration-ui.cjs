@@ -37,6 +37,8 @@ const exercises=[
  ['extend','Extensión de muñeca polea baja','Antebrazo'],
 ]:[]),
 ].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
+const optionalNames=['Rotación de antebrazo con mancuerna a una mano','Curl inverso con barra Z','Curl de muñeca neutro con mancuernas','Extensión de muñeca con barra Z','Flexión de muñeca con barra Z','Flexión de muñeca con barra en polea de pie','Extensión de muñeca con barra en polea de pie','Rotación de antebrazo con barra en polea baja','Flexión de muñeca con barra detrás del cuerpo en polea baja','Plancha lateral','Giro ruso con kettlebell','Rueda abdominal','Elevaciones de piernas colgado'];
+for(const [i,name] of optionalNames.entries())if(!exercises.some(e=>e.name===name))exercises.push({...exercises[0],id:'optional-'+i,name,muscle_primary:i<9?'Antebrazo':'Abdomen'});
 if(qaBlock) for(const [id,name,muscle_primary] of (qaLegB?[['curlleg','Curl femoral sentado','Isquiotibiales'],['hip','Hip thrust','Glúteos'],['adduct','Encogimiento aductor','Aductores'],['calf','Elevación gemelo máquina','Gemelos'],['abduct','Abductor máquina','Abductores']]:[['legp','Prensa de piernas','Cuádriceps'],['legs','Sentadilla Smith','Cuádriceps'],['lege','Extensión de cuádriceps','Cuádriceps'],['calf','Elevación gemelo máquina','Gemelos']])) exercises.push({id,name,muscle_primary,muscles_secondary:[],equipment:'máquina',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:120,fixed_note:null,available:true});
 const days=[{id:dayId,weekday:qaBlock?(qaLegB?4:1):focus?2:3,name:qaBlock?(qaLegB?'Pierna B':'Pierna A'):focus?'Espalda y bíceps':'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
 const items=(qaBlock?exercises.filter(e=>(qaLegB?['curlleg','hip','adduct','calf','abduct']:['legp','legs','lege','calf']).includes(e.id)):focus?exercises.filter(e=>['row','lat','curl'].includes(e.id)):exercises.slice(0,6)).map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
@@ -54,6 +56,8 @@ async function main(){
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
+  // One-account synthetic fixtures: omitted legacy owner fields belong to the mock account only.
+  if(k==='user_id' && row.user_id===undefined)return v==='eq.'+authUser.id;
   if(k.startsWith('sessions.')){
     const field=k.split('.')[1]; const val=v.slice(v.indexOf('.')+1);
     return v.startsWith('neq.') ? String(row.sessions?.[field])!==val : String(row.sessions?.[field])===val;
@@ -521,23 +525,23 @@ async function main(){
      await button('Evolución').click();
      await p.getByRole('heading',{name:'Objetivo de masa muscular'}).waitFor();
      await p.getByText('Sesión en curso · Pecho, hombros y tríceps',{exact:true}).waitFor();
-     const muscle=(label) => p.locator('.evolution-muscle').filter({has:p.getByRole('button',{name:new RegExp('^'+label+':')})});
-     assert.equal(await muscle('Pecho').locator('.evolution-active-sets').innerText(),'0 hechas en esta sesión · 4 pendientes');
-     assert.equal(await muscle('Tríceps').locator('.evolution-active-sets').innerText(),'2 hechas en esta sesión · 4 pendientes');
+     const muscle=(label) => p.locator('.evolution-muscle').filter({has:p.getByRole('button',{name:new RegExp('^'+label+' ')})});
+     assert.equal(await muscle('Pecho').locator('.evolution-active-sets').innerText(),'0 equivalentes hechas · 4 pendientes en esta sesión');
+     assert.equal(await muscle('Tríceps').locator('.evolution-active-sets').innerText(),'2 equivalentes hechas · 4 pendientes en esta sesión');
      assert.equal(await muscle('Antebrazo').locator('.evolution-active-sets').count(),0);
-     await p.getByRole('button',{name:'Tríceps: 12 de 12 series equivalentes por semana'}).click();
+     await p.getByRole('button',{name:'Tríceps: 12 de 12'}).click();
      await p.getByText('0 directas · 6 indirectas',{exact:true}).waitFor();
      await p.getByText('9 directas · 0 indirectas',{exact:true}).waitFor();
-     await p.getByRole('button',{name:'Pecho: 6 de 12 series equivalentes por semana'}).waitFor();
-     await p.getByRole('button',{name:'Antebrazo: 0 de 12 series equivalentes por semana'}).waitFor();
+     await p.getByRole('button',{name:'Pecho: 6 de 12'}).waitFor();
+     await p.getByRole('button',{name:'Antebrazo: 0 de 12'}).waitFor();
      await button('30 días').click();
-     await p.getByRole('button',{name:'Tríceps: 3,03 de 12 series equivalentes por semana'}).waitFor();
-     assert.equal(await muscle('Tríceps').locator('.evolution-active-sets').innerText(),'2 hechas en esta sesión · 4 pendientes');
+     await p.getByRole('button',{name:'Tríceps: 3,03 de 12'}).waitFor();
+     assert.equal(await muscle('Tríceps').locator('.evolution-active-sets').innerText(),'2 equivalentes hechas · 4 pendientes en esta sesión');
      goalOpen.status='done';
      await button('Historial').click();
      await button('Progreso').click();
      await p.getByText('Inicia una rutina en Hoy para ver aquí sus series pendientes.',{exact:true}).waitFor();
-     await p.getByRole('button',{name:'Tríceps: 14 de 12 series equivalentes por semana'}).waitFor();
+     await p.getByRole('button',{name:'Tríceps: 14 de 12'}).waitFor();
      assert.equal(await p.locator('.evolution-active-sets').count(),0);
      assert.deepEqual(writes,[]);
      assert.deepEqual(errors,[]);
@@ -636,22 +640,28 @@ async function main(){
    await button('Preparar entrenamiento').click();
    const details = async(target) => {
      await button(target+' min').click();
-     const mins = label => p.locator('dl.whole-time dt').filter({hasText:label}).locator('xpath=following-sibling::dd[1]').innerText().then(s=>parseInt(s));
-     return { target,total:await mins('Total estimado'),warmup:await mins('Calentamiento'),strength:await mins('Fuerza'),core:await mins('Core'),cardio:await mins('Cardio · al final') };
+     const mins = async (label, optional=false) => {
+       const row=p.locator('dl.whole-time dt').filter({hasText:label}).locator('xpath=following-sibling::dd[1]');
+       if(optional && await row.count()===0) return 0;
+       return parseInt(await row.innerText());
+     };
+     return { target,total:await mins('Total estimado'),warmup:await mins('Calentamiento'),strength:await mins('Fuerza'),core:await mins('Core',true),cardio:await mins('Cardio · al final') };
    };
    if(qaCore){
+     await p.getByLabel('Añadir abdomen opcional al final').check();
      await button('90 min').click();
      await button('Empezar sesión').click();
-     const entry=p.getByRole('button',{name:/Core guiado Con temporizador/});
+     await button('Cambiar a core guiado').click();
+     const entry=p.getByRole('button',{name:/Ver bloque guiado/});
      await entry.click();
      const original=db.sessions[0].workout_plan;
      const timer=p.getByRole('timer',{name:'Tiempo de la fase'});
-     assert.equal(await timer.textContent(),'0:20');
+     assert.equal(await timer.textContent(),'0:15');
      await ctx.route('https://music.amazon.es/**',route=>route.fulfill({body:'Página de música simulada'}));
      const music=p.getByRole('link',{name:/Amazon Music/});
      assert.equal(await music.getAttribute('href'),'https://music.amazon.es/tracks/B09VRHSQY5');
      const [pop]=await Promise.all([p.waitForEvent('popup'),music.click()]);
-     assert.equal(await timer.textContent(),'0:20');
+     assert.equal(await timer.textContent(),'0:15');
      await pop.close();
      assert.equal(writes.length,1);
      await button('‹ Volver al entreno').click();
@@ -661,16 +671,16 @@ async function main(){
      await p.clock.fastForward(5000);
      await button('Pausar').click();
      const paused=await timer.textContent();
-     assert(!['0:20','0:00'].includes(paused));
+     assert(!['0:15','0:00'].includes(paused));
      await p.clock.fastForward(17000);
      assert.equal(await timer.textContent(),paused);
      await button('Reanudar').click();
-     await p.clock.fastForward(15500);
+     await p.clock.fastForward(10500);
      assert.match(await p.locator('#guided-core-title').textContent(),/Cambio/);
-     await p.clock.fastForward(100000);
+     await p.clock.fastForward(200000);
      await button('Guardar core guiado').click();
      await p.getByText('✓ Core guiado',{exact:false}).waitFor();
-     assert.equal(db.sessions[0].workout_plan.guidedCore.seconds,110);
+     assert.equal(db.sessions[0].workout_plan.guidedCore.seconds,165);
      assert.deepEqual(db.sessions[0].workout_plan.items,original.items);
      assert.equal(db.sessions[0].workout_plan.cardioMinutes,original.cardioMinutes);
      assert.equal(db.sets.length,0);
@@ -681,7 +691,8 @@ async function main(){
      assert.equal(await entry.count(),0);
      assert.equal(writes.length,2);
      await p.getByRole('button',{name:/Cardio en cinta/}).click();
-     await p.getByRole('button',{name:/Mi caminata inclinada/}).waitFor();
+     await p.getByRole('heading',{name:'Cardio de hoy',exact:true}).waitFor();
+     await p.getByRole('button',{name:/Correr en cinta/}).waitFor();
      assert.deepEqual(errors,[]);
      console.log('PASS mobile core guided: external music alone, timer, pause, transitions, saved plan, reload and cardio isolation');
      return;
@@ -725,6 +736,7 @@ async function main(){
    await suggested.click();
    assert.equal(await suggested.getAttribute('aria-pressed'),'true');
    const rows=[];
+   assert.equal(await p.getByLabel('Añadir abdomen opcional al final').isChecked(),false);
    for (const target of [45,60,90,105,120]) rows.push(await details(target));
    for (let i=0;i<rows.length;i++) {
      assert(Math.abs(rows[i].target-rows[i].total)<=4,JSON.stringify(rows[i]));
@@ -732,9 +744,11 @@ async function main(){
      if (i>0) assert(rows[i].total>rows[i-1].total);
    }
    assert.deepEqual(rows.map(x=>x.warmup),[3,3,5,5,5]);
-   assert.equal(rows[3].total,105,JSON.stringify(rows[3]));
-   assert.equal(rows[3].cardio,23);
-   assert.equal(rows[3].strength,59);
+   // Optional abdomen is off: no fictitious core minutes fill the target.
+   assert(rows.every(row=>row.core===0));
+   // Long targets use the allowed cardio maximum and increase strength instead.
+   assert.equal(rows[3].cardio,25);
+   assert.equal(rows[4].cardio,rows[3].cardio);
    assert(rows[4].strength>rows[3].strength);
    assert(rows[4].cardio <= 25 && rows[3].cardio <= 25);
    assert.equal(writes.length,0);
@@ -748,7 +762,9 @@ async function main(){
    assert.equal(trialMoves.length,5);
    await trial.getByRole('button',{name:'Fuerza',exact:true}).click();
    await trial.locator('button.choice').first().click();
-   await trial.getByRole('region',{name:'Aproximación'}).waitFor();
+   await trial.locator('details.warmup-context summary').waitFor();
+   if(await trial.locator('details.warmup-context').getAttribute('open')===null)await trial.locator('details.warmup-context summary').click();
+   await trial.locator('details.warmup-context').getByText(/Son orientativas y no se guardan/).waitFor();
    await trial.locator('.set select').first().selectOption('2');
    await trial.getByRole('button',{name:'Serie hecha'}).first().click();
    await p.getByRole('timer').waitFor();
@@ -769,17 +785,22 @@ async function main(){
      assert.equal(await previewSeconds(),duration*60);
    }
    await button('← Opciones de cardio').click();
-   await p.getByRole('button',{name:/Mi caminata inclinada/}).click();
+   await button('← Cardio recomendado').click();
+   const feel=p.getByRole('button',{name:/Cargadas/i});
+   if(await feel.count()) await feel.first().click();
    for (const duration of [10,15,20]) {
      await button(duration+' min').click();
      assert.equal(await previewSeconds(),duration*60);
    }
    await button('10 min').click();
-   await button('Empezar caminata').click();
+   await button('Iniciar cardio').click();
    assert.match(await p.getByText('Cardio total:',{exact:false}).innerText(),/de 10:00$/);
    await button('Terminar antes').click();
    await button('Volver a la prueba').click();
    await trial.getByRole('button',{name:'Cardio',exact:true}).click();
+   await p.getByRole('button',{name:/Normales/i}).click();
+   await button('Cambiar').click();
+   await button('Ver otros protocolos o máquinas').click();
    await p.getByRole('button',{name:/Intervalos 4×4 en cinta/}).click();
    await button('Normales').click();
    await button('Alta').click();
@@ -796,9 +817,10 @@ async function main(){
    await button('Frescas').click();
    assert.notDeepEqual(await treadmillSettings(),normalLow);
    assert.match((await treadmillSettings()).join(' '),/4.5 km\/h/);
-   await button('4×4 Completo · 38 min').click();
-   assert.equal(await button('Empezar intervalos').isDisabled(),true);
+   assert.equal(await button('4×4 Completo · 38 min').isDisabled(),true);
+   assert.equal(await button('Empezar caminata por tramos').isDisabled(),false);
    await button('Alta').click();
+   await button('4×4 Completo · 38 min').click();
    assert.equal(await p.locator('ol.seglist .fast').count(),4);
    assert.match((await treadmillSettings()).join(' '),/10 %/);
    await button('Normales').click();
@@ -806,7 +828,9 @@ async function main(){
    await button('Cargadas').click();
    assert.equal(await button('Alta').isDisabled(),false);
    assert.equal(await button('Alta').getAttribute('aria-pressed'),'true');
-   assert.equal(await button('Empezar intervalos').isDisabled(),true);
+   // The recommendation is visible but does not silently override an explicit choice.
+   await p.getByText(/Recomendada: Baja/).waitFor();
+   assert.equal(await button('Empezar intervalos').isDisabled(),false);
    await button('Frescas').click();
    await button('10 min · 2×2').click();
    await button('Empezar intervalos').click();
@@ -832,9 +856,11 @@ async function main(){
    assert.deepEqual(snap.preparation.general.steps.map(x=>x.label),trialMoves);
    assert.equal(snap.targetMinutes,120); assert.equal(snap.maxMinutes,null);
    assert.equal(snap.cardioMinutes,rows[4].cardio);
-   assert.equal(snap.items.filter(i=>['machine','crunch','pallof','plank','dead'].includes(i.exercise_id)).length,3);
+   assert(snap.items.every(i=>db.exercises.find(ex=>ex.id===i.exercise_id)?.muscle_primary!=='Abdomen'));
+   assert(snap.items.filter(i=>db.exercises.find(ex=>ex.id===i.exercise_id)?.muscle_primary==='Antebrazo').length>=3);
    assert(snap.items.some(i=>i.id.includes('-extra-')));
    assert(snap.items.some(i=>i.exercise_id==='wrist'));
+   assert.equal(snap.items.filter(i=>i.exercise_id==='wrist').length,1);
    assert.equal(snap.preparation.general.minutes,5);
    assert.equal(snap.preparation.general.steps.reduce((n,x)=>n+x.seconds,0),300);
    assert.equal(snap.preparation.approach.plan.betweenSeconds,60);
@@ -851,10 +877,11 @@ async function main(){
    await card.waitFor();
    assert.deepEqual(await card.locator('li strong').allTextContents(),moves);
    await p.locator('#training-plan button.exrow').first().click();
-   const approach=p.getByRole('region',{name:'Aproximación'});
+   const approach=p.locator('details.warmup-context');
    await approach.waitFor();
+   if(await approach.getAttribute('open')===null)await approach.locator('summary').click();
    assert.match(await approach.innerText(),/Descansa 1 min/);
-   assert.match(await approach.innerText(),/2 min antes de la primera serie de trabajo/);
+   assert.match(await approach.innerText(),/2 min antes de empezar las series de trabajo/);
    assert.equal(snap.items[0].sets,3);
    await button('← Sesión').click();
    await p.clock.fastForward(123*60000);

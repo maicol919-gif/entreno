@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
 
@@ -9,7 +10,24 @@ const BUILD_ID = Date.now().toString(36)
 // versión visible = mayor.menor de package.json (ej. 2.0)
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
-export default defineConfig({
+export default defineConfig(({command,mode}) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const publicKey = process.env.VITE_SUPABASE_KEY ?? env.VITE_SUPABASE_KEY
+  const publicUrl = process.env.VITE_SUPABASE_URL ?? env.VITE_SUPABASE_URL
+  let serviceRole = false
+  if (publicKey?.split('.').length === 3) {
+    try {
+      const payload = JSON.parse(Buffer.from(publicKey.split('.')[1], 'base64url').toString('utf8'))
+      serviceRole = payload.role === 'service_role'
+    } catch { /* publishable keys are opaque; synthetic fixtures are permitted */ }
+  }
+  if (publicKey?.startsWith('sb_secret_') || serviceRole) {
+    throw new Error('No se permite una clave privada de Supabase en una compilación del navegador.')
+  }
+  if (command === 'build' && (!publicKey || !publicUrl)) {
+    throw new Error('Configura VITE_SUPABASE_URL y una clave pública de Supabase antes de compilar.')
+  }
+  return {
   define: {
     __VERSION__: JSON.stringify(pkg.version.replace(/\.0$/,'')),
     __BUILD_ID__: JSON.stringify(BUILD_ID),
@@ -30,10 +48,13 @@ export default defineConfig({
     },
     VitePWA({
       registerType: 'prompt',
+      includeAssets: ['apple-touch-icon.png'],
       workbox: {
         // La guía es un documento HTML independiente: sin esta exclusión, la navegación
         // de la PWA puede responder index.html de la app en vez del archivo de la demo.
         navigateFallbackDenylist: [/^\/entreno\/demos\//],
+        globPatterns: ['**/*.{js,css,html}'],
+        globIgnores: ['**/exercise-guides/**', '**/demos/**'],
       },
       manifest: {
         name: 'Entreno',
@@ -45,9 +66,15 @@ export default defineConfig({
         display: 'standalone',
         start_url: '/entreno/',
         scope: '/entreno/',
-        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+        ],
       },
     }),
   ],
   test: { environment: 'node' },
+  }
 })

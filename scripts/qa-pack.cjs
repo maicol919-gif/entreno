@@ -1,7 +1,14 @@
+// LEGACY (pre-continuous-cycle UX): kept as historical reference, not a release gate.
+// The current regression suite splits these flows across qa-wrist-block-ui.cjs,
+// qa-leg-baseline-ui.cjs, qa-session-lifecycle-ui.cjs, qa-history-cardio-ui.cjs,
+// qa-duration-ui.cjs and qa-exercise-sides-ui.cjs. The older optional-wrist,
+// football-cardio and closure labels below do not describe the current product.
+// Do not interpret executing this legacy script as current coverage.
 const assert=require('node:assert/strict');
 const { join }=require('node:path');
 const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const runtime=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
+const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
+const runtime=runtimeModule?.default ?? runtimeModule;
 const day='2026-12-05';
 const dayId='d1', baseDate='2026-12-05T13:00:00Z';
 const exercises=[

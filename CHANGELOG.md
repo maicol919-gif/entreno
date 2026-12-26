@@ -1,3 +1,12 @@
+## 4.0.53 — Auditoría de fiabilidad y calidad de producto
+
+- Integridad de sesión: serie pendiente guardada localmente por cuenta, confirmación real del servidor, recuperación tras recarga, conflicto explícito ante cambios concurrentes, cierre de sesión protegido y doble pulsación controlada. Sin prometer funcionamiento completo offline ni edición simultánea del mismo dato. Corrección de lecturas truncadas y errores de carga.
+- Seguridad: refuerzo del aislamiento de relaciones y privilegios en tablas de Entreno, validación de valores futuros sin modificar historial, esquema de instalación corregido, dependencias compatibles actualizadas. Sin claves privadas en la compilación.
+- Evolución y entrenamiento: unidades de carga y segundos correctos, fechas/periodos y promedios coherentes, historial paginado, datos inválidos y recuperación tratados de forma conservadora; 33 alternativas canónicas añadidas solo a nuevas cuentas. Rutinas y referencias personales conservadas.
+- Plataforma: inicio de cuenta reintentable y aislado, ajustes compartidos conservados; actualización PWA segura, iconos instalables, exportación paginada de entrenamiento que rechaza errores y anuncia su alcance; avisos de dependencias y CI sintético sin despliegue automático.
+- Accesibilidad móvil: foco, nombres accesibles, estado de conexión, descanso separado por cuenta y errores de fotos; control de carga/recuperación y navegación. Sin tocar integración de Salud ni otros productos.
+- [Preparación comercial](COMMERCIAL_READINESS.md): puertas de lanzamiento por resolver antes de ofrecer el producto de pago. Las mejoras técnicas no certifican cumplimiento ni disponibilidad comercial.
+
 ## 4.0.52 — Identificación y volumen muscular más precisos
 
 - Etiquetas descriptivas para tres ejercicios: fondos asistidos (cuando el equipo y la unidad indican asistencia), aducción en máquina y giro de barra con dedos y muñecas. Conserva nombres internos, IDs, máquinas, cargas, variantes y registros; permite buscar ambos nombres y mantiene la guía original. El histórico de asistencia indica correctamente la menor ayuda registrada.

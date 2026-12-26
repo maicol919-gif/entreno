@@ -1,3 +1,4 @@
+import { CANONICAL_NEW_ACCOUNT_VARIANTS } from './seedCatalogueAdditions'
 import { GOBLET_SQUAT_NAME } from './exerciseNames'
 import { supabase } from './supabase'
 import type { LoadType } from '../types'
@@ -22,9 +23,10 @@ const goblet = {
 } satisfies ExDef
 
 /** Add the optional variant to an existing account without overwriting its preferences. */
-export async function ensureGoblet() {
+export async function ensureGoblet(account: string) {
+  await ensureSeedAccount(account)
   const { data, error } = await supabase.from('exercises').upsert({
-    name: goblet.name, muscle_primary: goblet.primary, muscles_secondary: goblet.secondary,
+    user_id: account, name: goblet.name, muscle_primary: goblet.primary, muscles_secondary: goblet.secondary,
     equipment: goblet.equipment, load_type: goblet.load, min_increment_kg: goblet.incr,
     rep_min: goblet.reps[0], rep_max: goblet.reps[1], fixed_note: goblet.note,
   }, { onConflict: 'user_id,name', ignoreDuplicates: true }).select('*').maybeSingle()
@@ -156,56 +158,127 @@ const ROUTINE: { weekday: number; calendarWeekday: number; name: string; items: 
   },
 ]
 
-/** Siembra catálogo y rutina la primera vez. Devuelve true si sembró. */
-export async function seedIfEmpty(): Promise<boolean> {
-  const { count, error } = await supabase.from('exercises').select('id', { count: 'exact', head: true })
-  if (error) throw error
-  if ((count ?? 0) > 0) return false
+/** Stable initial IDs make replays safe when the first response is lost, including across devices. */
+export async function bootstrapId(account: string, key: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('entreno-bootstrap-v1:' + account + ':' + key))).slice(0, 16)
+  bytes[6] = (bytes[6] & 15) | 0x80 // custom UUID version 8
+  bytes[8] = (bytes[8] & 63) | 0x80
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+  return hex.slice(0,8) + '-' + hex.slice(8,12) + '-' + hex.slice(12,16) + '-' + hex.slice(16,20) + '-' + hex.slice(20)
+}
 
-  const { data: ex, error: e1 } = await supabase
-    .from('exercises')
-    .insert(
-      EX.map((e) => ({
-        name: e.name,
-        muscle_primary: e.primary,
-        muscles_secondary: e.secondary,
-        equipment: e.equipment,
-        load_type: e.load,
-        bar_kg: e.bar ?? 0,
-        min_increment_kg: e.incr,
-        rep_min: e.reps[0],
-        rep_max: e.reps[1],
-        fixed_note: e.note ?? null,
-      })),
-    )
-    .select('id,name')
-  if (e1) throw e1
-  const idByName = new Map(ex!.map((r) => [r.name as string, r.id as string]))
-  const idByKey = new Map(EX.map((e) => [e.key, idByName.get(e.name)!]))
+export function bootstrapDate(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
+}
 
-  const { data: days, error: e2 } = await supabase
-    .from('routine_days')
-    .insert(ROUTINE.map((d) => ({ weekday: d.weekday, calendar_weekday: d.calendarWeekday, is_active: true, name: d.name })))
-    .select('id,weekday')
-  if (e2) throw e2
-  const dayByWeekday = new Map(days!.map((d) => [d.weekday as number, d.id as string]))
+export async function initialTemplate(account: string) {
+  const initialExercises: ExDef[] = [...EX, ...CANONICAL_NEW_ACCOUNT_VARIANTS]
+  const exercises = await Promise.all(initialExercises.map(async (e) => ({
+    id: await bootstrapId(account, 'exercise:' + e.key), user_id: account,
+    name: e.name, muscle_primary: e.primary, muscles_secondary: e.secondary,
+    equipment: e.equipment, load_type: e.load, bar_kg: e.bar ?? 0,
+    min_increment_kg: e.incr, rep_min: e.reps[0], rep_max: e.reps[1], fixed_note: e.note ?? null,
+  })))
+  const idByKey = new Map(initialExercises.map((e, i) => [e.key, exercises[i].id]))
+  const days = await Promise.all(ROUTINE.map(async d => ({
+    id: await bootstrapId(account, 'day:' + d.weekday), user_id: account, weekday: d.weekday,
+    calendar_weekday: d.calendarWeekday, is_active: true, name: d.name,
+  })))
+  const items = await Promise.all(ROUTINE.flatMap((d, index) => d.items.map(async ([key, sets, repMin, repMax, rir, startWeek], i) => ({
+    id: await bootstrapId(account, 'item:' + d.weekday + ':' + (i+1)), user_id: account,
+    day_id: days[index].id, exercise_id: idByKey.get(key)!, position: i+1, sets,
+    rep_min: repMin, rep_max: repMax, rir_target: rir, start_week: startWeek ?? 1,
+  }))))
+  return { exercises, days, items }
+}
 
-  const items = ROUTINE.flatMap((d) =>
-    d.items.map(([key, sets, repMin, repMax, rir, startWeek], i) => ({
-      day_id: dayByWeekday.get(d.weekday)!,
-      exercise_id: idByKey.get(key)!,
-      position: i + 1,
-      sets,
-      rep_min: repMin,
-      rep_max: repMax,
-      rir_target: rir,
-      start_week: startWeek ?? 1,
-    })),
-  )
-  const { error: e3 } = await supabase.from('routine_items').insert(items)
-  if (e3) throw e3
+// Only exact records produced by this bootstrap qualify for automatic completion.
+// An edited or legacy catalogue is never overwritten or interpreted as unfinished onboarding.
+export function isUnchangedBootstrap<T extends { id: string }>(actual: T[], expected: T[], keys: readonly (keyof T)[]): boolean {
+  const byId = new Map(expected.map(row => [row.id, row]))
+  return actual.every(row => {
+    const original = byId.get(row.id)
+    return !!original && keys.every(key => JSON.stringify(row[key]) === JSON.stringify(original[key]))
+  })
+}
 
-  const { error: e4 } = await supabase.from('settings').upsert({ mesocycle_start: '2026-09-28', rest_seconds: 120 })
-  if (e4) throw e4
+async function ensureSeedAccount(account: string) {
+  const { data, error } = await supabase.auth.getSession()
+  if (error || data.session?.user.id !== account) throw new Error('La cuenta cambió. Vuelve a abrir Entreno.')
+}
+
+const initializations = new Map<string, Promise<boolean>>()
+export function seedIfEmpty(account: string): Promise<boolean> {
+  const pending = initializations.get(account)
+  if (pending) return pending
+  const next = initialize(account).finally(() => {
+    if (initializations.get(account) === next) initializations.delete(account)
+  })
+  initializations.set(account, next)
+  return next
+}
+
+async function initialize(account: string): Promise<boolean> {
+  await ensureSeedAccount(account)
+  const [present, settings] = await Promise.all([
+    supabase.from('exercises').select('id', { count:'exact', head:true }).eq('user_id', account),
+    supabase.from('settings').select('user_id').eq('user_id', account).maybeSingle(),
+  ])
+  if (present.error || settings.error || present.count == null) throw new Error('No se pudo comprobar el catálogo inicial.')
+  // Legacy/custom catalogs are never automatically expanded. For a seeded
+  // account the final deterministic item proves initialization completed even
+  // when a sister app created the settings row before Entreno's first launch.
+  if (present.count > 0) {
+    const firstId = await bootstrapId(account, 'exercise:' + EX[0].key)
+    const marker = await supabase.from('exercises').select('id').eq('user_id', account).eq('id', firstId).maybeSingle()
+    if (marker.error) throw marker.error
+    if (!marker.data) return false
+    if (settings.data) {
+      const finalDay = ROUTINE[ROUTINE.length-1]
+      const lastId = await bootstrapId(account, 'item:' + finalDay.weekday + ':' + finalDay.items.length)
+      const completed = await supabase.from('routine_items').select('id').eq('user_id', account).eq('id', lastId).maybeSingle()
+      if (completed.error) throw completed.error
+      if (completed.data) return false
+    }
+  }
+  const { exercises, days, items } = await initialTemplate(account)
+  const [existingEx, existingDays, existingItems, past] = await Promise.all([
+    supabase.from('exercises').select('*').eq('user_id', account),
+    supabase.from('routine_days').select('*').eq('user_id', account),
+    supabase.from('routine_items').select('*').eq('user_id', account),
+    supabase.from('sessions').select('id', { count:'exact', head:true }).eq('user_id', account),
+  ])
+  if ([existingEx, existingDays, existingItems, past].some(result => result.error) || past.count == null) {
+    throw new Error('No se pudo comprobar el estado inicial de tu rutina.')
+  }
+  if (past.count !== 0 ||
+    !isUnchangedBootstrap(existingEx.data ?? [], exercises, ['user_id','name','muscle_primary','muscles_secondary','equipment','load_type','bar_kg','min_increment_kg','rep_min','rep_max','fixed_note']) ||
+    !isUnchangedBootstrap(existingDays.data ?? [], days, ['user_id','weekday','calendar_weekday','is_active','name']) ||
+    !isUnchangedBootstrap(existingItems.data ?? [], items, ['user_id','day_id','exercise_id','position','sets','rep_min','rep_max','rir_target','start_week'])) {
+    return false // Protect any existing records/preferences/routine or history; require no guessing.
+  }
+  // Each bulk stage is a single write. When settings existed before Entreno,
+  // an exact completed exercise stage followed by an empty items stage is a
+  // recoverable bootstrap fingerprint; refuse arbitrary partial edited stages.
+  if (settings.data && present.count > 0 &&
+    ((existingEx.data?.length ?? 0) !== exercises.length ||
+      ![0,days.length].includes(existingDays.data?.length ?? 0) ||
+      (existingItems.data?.length ?? 0) !== 0)) return false
+  // Existing IDs are immutable; repeated/concurrent writes ignore conflicts rather than update user data.
+  for (const [table, rows] of [['exercises', exercises], ['routine_days', days], ['routine_items', items]] as const) {
+    await ensureSeedAccount(account)
+    const upload: Array<{id:string;user_id:string}&Record<string,unknown>> = rows
+    const result = await supabase.from(table).upsert(upload, { onConflict:'id', ignoreDuplicates:true })
+    if (result.error) throw new Error('No se pudo completar el catálogo inicial. Pulsa Reintentar para continuar sin duplicados.')
+    // Ensure the expected rows are durable before inserting dependent rows or marking this account ready.
+    const check = await supabase.from(table).select('id').eq('user_id', account).in('id', rows.map(row=>row.id))
+    const found = new Set((check.data ?? []).map(row => row.id))
+    if (check.error || rows.some(row=>!found.has(row.id))) throw new Error('No se pudo confirmar el catálogo inicial. Pulsa Reintentar.')
+  }
+  if (!settings.data) {
+    await ensureSeedAccount(account)
+    const result = await supabase.from('settings').upsert({ user_id:account, mesocycle_start:bootstrapDate(), rest_seconds:120 }, { onConflict:'user_id', ignoreDuplicates:true })
+    if (result.error) throw new Error('No se pudo completar la configuración inicial. Pulsa Reintentar.')
+  }
   return true
 }

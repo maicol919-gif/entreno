@@ -24,18 +24,20 @@ export function useRest(): RestCtx {
   return v
 }
 
-function readEnd(): number | null {
+function readEnd(key: string | null): number | null {
+  if (!key) return null
   try {
-    return recoverRestEnd(localStorage.getItem(KEY), Date.now())
+    return recoverRestEnd(localStorage.getItem(key), Date.now())
   } catch {
     return null
   }
 }
 
-function writeEnd(v: number | null) {
+function writeEnd(key: string | null, v: number | null) {
+  if (!key) return
   try {
-    if (v == null) localStorage.removeItem(KEY)
-    else localStorage.setItem(KEY, String(v))
+    if (v == null) localStorage.removeItem(key)
+    else localStorage.setItem(key, String(v))
   } catch {
     /* sin almacenamiento: el contador sigue funcionando en memoria */
   }
@@ -55,6 +57,7 @@ export function beep() {
       g.connect(ctx.destination)
       o.start(ctx.currentTime + i * 0.25)
       o.stop(ctx.currentTime + i * 0.25 + 0.15)
+      if (i===2) o.onended=()=>{void ctx.close().catch(()=>{})}
     }
   } catch {
     /* el navegador puede bloquear el audio: la vibración y el aviso visual bastan */
@@ -62,10 +65,14 @@ export function beep() {
 }
 
 /** El descanso se guarda como hora de fin: no se pierde al cambiar de pantalla, recargar o bloquear el celular. */
-export function RestProvider({ children, practice = false }: { children: ReactNode; practice?: boolean }) {
-  const [endsAt, setEndsAt] = useState<number | null>(() => practice ? null : readEnd())
+export function RestProvider({ children, practice = false, account }: { children: ReactNode; practice?: boolean; account?: string }) {
+  // A legacy device-wide timer has no known owner and is deliberately never
+  // assigned to a different person. Account-keyed DataProvider remounts here.
+  const key = !practice && account ? KEY + ':' + account : null
+  const kindKey = !practice && account ? KIND_KEY + ':' + account : null
+  const [endsAt, setEndsAt] = useState<number | null>(() => readEnd(key))
   const [kind, setKind] = useState<RestKind>(() => {
-    try { const saved = !practice && readEnd() ? localStorage.getItem(KIND_KEY) : null; return saved === 'side' || saved === 'method' ? saved : 'set' }
+    try { const saved = kindKey && readEnd(key) ? localStorage.getItem(kindKey) : null; return saved === 'side' || saved === 'method' ? saved : 'set' }
     catch { return 'set' }
   })
   const [now, setNow] = useState(() => Date.now())
@@ -100,20 +107,20 @@ export function RestProvider({ children, practice = false }: { children: ReactNo
     if (endsAt != null && remaining === 0 && visible && !document.hidden && !alerted.current) {
       alerted.current = true
       if (recoverRestEnd(String(endsAt), Date.now()) == null) {
-        if (!practice) writeEnd(null)
+        if (!practice) writeEnd(key, null)
         setEndsAt(null)
         return
       }
       if (!practice) { navigator.vibrate?.([300, 150, 300, 150, 300]); beep() }
       setFinished(true)
-      if (!practice) writeEnd(null)
+      if (!practice) writeEnd(key, null)
       const t = window.setTimeout(() => {
         setFinished(false)
         setEndsAt(null)
       }, 8000)
       return () => window.clearTimeout(t)
     }
-  }, [endsAt, remaining, visible, practice])
+  }, [endsAt, remaining, visible, practice, key])
 
   const start = useCallback((seconds: number, nextKind: RestKind = 'set') => {
     setKind(nextKind)
@@ -123,26 +130,26 @@ export function RestProvider({ children, practice = false }: { children: ReactNo
     setNow(Date.now())
     setEndsAt(end)
     if (!practice) {
-      writeEnd(end)
-      try { localStorage.setItem(KIND_KEY, nextKind) } catch { /* el contador sigue en memoria */ }
+      writeEnd(key, end)
+      try { kindKey && localStorage.setItem(kindKey, nextKind) } catch { /* el contador sigue en memoria */ }
     }
-  }, [practice])
+  }, [practice, key, kindKey])
 
   const add = useCallback((seconds: number) => {
     setEndsAt((cur) => {
       if (cur == null) return cur
       const next = Math.max(Date.now() + 1000, cur + seconds * 1000)
-      if (!practice) writeEnd(next)
+      if (!practice) writeEnd(key, next)
       return next
     })
-  }, [practice])
+  }, [practice, key])
 
   const clear = useCallback(() => {
     alerted.current = true
     setFinished(false)
     setEndsAt(null)
-    if (!practice) writeEnd(null)
-  }, [practice])
+    if (!practice) writeEnd(key, null)
+  }, [practice, key])
 
   return <Ctx.Provider value={{ remaining, finished, kind, start, add, clear }}>{children}</Ctx.Provider>
 }
@@ -156,15 +163,15 @@ export function RestBar() {
     <div className={`restbar ${finished ? 'done' : ''}`} role="timer" aria-live="off">
       {finished ? (
         <>
-          <div className="restbar-finished"><span>{kind === 'side' ? 'CAMBIO DE LADO' : 'DESCANSO'}</span><strong>{kind === 'side' ? 'Ya puedes hacer el otro lado' : kind === 'set' ? '¿Listo para la siguiente serie?' : '¡Listo para la siguiente serie!'}</strong></div>
-          <div className="restbar-actions">{kind === 'set' && <button onClick={() => start(30)} aria-label="Descansar 30 segundos más">+30 s</button>}<button className="restbar-primary" onClick={clear}>OK</button></div>
+          <div className="restbar-finished" role="status"><span>{kind === 'side' ? 'CAMBIO DE LADO' : 'DESCANSO'}</span><strong>{kind === 'side' ? 'Ya puedes hacer el otro lado' : kind === 'set' ? '¿Listo para la siguiente serie?' : '¡Listo para la siguiente serie!'}</strong></div>
+          <div className="restbar-actions">{kind === 'set' && <button onClick={() => start(30)} aria-label="+30 s, descansar 30 segundos más">+30 s</button>}<button className="restbar-primary" onClick={clear}>OK</button></div>
         </>
       ) : (
         <>
           <div className="restbar-readout"><span>{kind === 'side' ? 'CAMBIO DE LADO' : 'DESCANSO'}</span><strong className="clock">{mm}:{ss}</strong></div>
           <div className="restbar-actions">
-            <button onClick={() => add(-30)} aria-label="Restar 30 segundos">−30</button>
-            <button onClick={() => add(30)} aria-label="Sumar 30 segundos">+30</button>
+            <button onClick={() => add(-30)} aria-label="−30, restar 30 segundos">−30</button>
+            <button onClick={() => add(30)} aria-label="+30, sumar 30 segundos">+30</button>
             <button className="restbar-primary" onClick={clear}>Saltar</button>
           </div>
         </>

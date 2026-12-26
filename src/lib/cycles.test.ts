@@ -100,3 +100,9 @@ it('cuenta cada repetición solo dentro de su ciclo, sin duplicar sesiones', () 
   expect(routineCounts(st.current, real)).toEqual({3:1})
   expect(routineCounts(computeCycles([]).current, real)).toEqual({})
 })
+
+it('ignora días fuera de la rutina y duplicados de sesión antes de cerrar ciclos',()=>{
+   const rows=[1,2,3,4,0,6].map((n,i)=>s(String(i),'2026-12-01',n));
+   expect(computeCycles([...rows,rows[0]]).completed).toBe(0)
+   expect(computeCycles([...rows,s('valid','2026-12-02',5),...rows]).completed).toBe(1)
+})

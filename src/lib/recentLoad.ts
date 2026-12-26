@@ -1,5 +1,6 @@
 import type { Exercise, PastSession } from '../types'
-import { baseLoad, round, suggest } from './progression'
+import { baseLoad, round, suggest, totalLoad } from './progression'
+import { loadUnit } from './trainingBlock'
 import { comparableCandidates } from './workoutFlow'
 
 type Params = Parameters<typeof suggest>[0]
@@ -33,16 +34,21 @@ export function recentLoad(params: Params, ex: Exercise, today: string, entries:
   if (kg == null) return standard
   if (!stale && !discomfort && !flagged(last) && !deload) {
     const next = standard.targets[0].load_kg
-    // Match the existing 10% guard for inferred loads. Allow a large jump
-    // only if the same exercise has already been done at that weight with reserve.
-    if (standard.kind === 'raise' && params.loadType === 'total' && /m[áa]quina|polea/i.test(ex.equipment ?? '')
-      && kg > 0 && next != null && next > kg * 1.10 + 1e-8
+    // ACSM position stand (PMID 19204579): gradual increases, usually 2–10%.
+    // Use the same recorded loading convention; a bigger available plate jump is not
+    // automatically earned just because the user reached the rep ceiling. Assistance
+    // is excluded: its % change doesn't tell us the change in net resistance.
+    const effectiveLoad = (v:number) => params.loadType === 'plates_per_side_plus_bar'
+      ? totalLoad(v, params.loadType, Math.max(0, ex.bar_kg || 0))! : v
+    if (standard.kind === 'raise' && !['bodyweight','assistance'].includes(params.loadType)
+      && effectiveLoad(kg) > 0 && next != null && effectiveLoad(next) > effectiveLoad(kg) * 1.10 + 1e-8
       && !last.sets.some(s => s.load_kg === next && (s.reps ?? 0) >= params.repMin && (s.rir ?? -1) >= params.rirTarget)) {
       const number = (n: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(n)
+      const unit = loadUnit[params.loadType]
       return {
         kind: 'repeat' as const,
         showReason: true,
-        message: `De ${number(kg)} a ${number(next)} kg es un salto grande para este ejercicio. Mantén ${number(kg)} kg; si tu máquina permite un paso más pequeño, puedes anotarlo manualmente.`,
+        message: `De ${number(kg)} a ${number(next)} ${unit} es un salto grande para este ejercicio. Mantén ${number(kg)} ${unit}; si el equipo admite un paso más pequeño, puedes anotarlo manualmente.`,
         targets: Array.from({ length: params.sets }, () => ({ reps: params.repMax, load_kg: kg })),
       }
     }

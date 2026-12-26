@@ -6,6 +6,7 @@ import OtherMachine from './OtherMachine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fmtDate } from '../lib/history'
+import { civilDaysAgo } from '../lib/progressMetrics'
 import { TREADMILL_DURATION_OPTIONS, cardioDurationLabel, guidedMinutes, preferredCardioOption } from '../lib/cardioDuration'
 import { toISODate, type CardioPlan } from '../lib/plan'
 import { canRecordCardioSpeech, cardioElapsedSeconds, cardioStartBudget, readRun, writeRun, type Run } from '../lib/cardioRun'
@@ -19,6 +20,8 @@ import {
   cardioPhase,
   discomfortHold,
   intervalWarnings,
+  isGuidedRunningLog,
+  lastGuidedRunningLog,
   kindOf,
   speechWindow,
   buildSession as buildSessionFull,
@@ -50,6 +53,7 @@ import { NORWEGIAN_WALK_NAME, WALK_INTERVAL_OPTIONS, availableWalkVariant, isWal
 
 interface LogRow extends PastCardio {
   session_id?:string | null
+  machine?:string | null
   id: string
   discomfort_severity: Severity | null
   resolved_at: string | null
@@ -57,11 +61,11 @@ interface LogRow extends PastCardio {
   rpe: number | null
   speech_test: SpeechTest | null
   discomfort: boolean
-  protocol: (Partial<IntervalConfig> & { phase?: number; elapsed_seconds?: number; protocol_id?: string; walk_effort?: Level; walk_variant?: string; walk_complete?: boolean }) | null
+  protocol: (Partial<IntervalConfig> & { phase?: number; short?:boolean; type?:string; elapsed_seconds?: number; protocol_id?: string; walk_effort?: Level; walk_variant?: string; walk_complete?: boolean }) | null
 }
 
 function sevenDaysAgo(): string {
-  return toISODate(new Date(Date.now() - 6 * 86400000))
+  return civilDaysAgo(toISODate(new Date()),6)
 }
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
@@ -150,32 +154,27 @@ export default function Cardio({ plan, sessionId, sessionDate, legCtx, week, ext
   useEffect(() => {
     void supabase
       .from('cardio_logs')
-      .select('id,session_id,date,kind,minutes,rpe,speech_test,discomfort,protocol,created_at,discomfort_severity,resolved_at')
-      .gte('date', toISODate(new Date(Date.now() - 60 * 86400000)))
+      .select('id,session_id,date,kind,machine,minutes,rpe,speech_test,discomfort,protocol,created_at,discomfort_severity,resolved_at')
+      .gte('date', civilDaysAgo(today,60))
+      .lte('date',today)
       .order('date', { ascending: false })
       .order('created_at', { ascending: false })
       .then(({ data }) => setLogs((data ?? []) as LogRow[]))
-  }, [])
+  }, [today])
 
-  // una sesión corta solo puede bajar la exigencia (si el habla no pasó de la mitad); para subirla cuenta la última sesión completa
-  const isShortLog = (l: LogRow) => !!(l.protocol as { short?: boolean } | null)?.short
-  const lastOf = (kind: string): LastInterval | null => {
-    const same = (logs ?? []).filter((x) => x.kind === kind)
-    const first = same[0]
-    if (!first) return null
-    const l = isShortLog(first) && first.speech_test !== 'mitad' ? same.find((x) => !isShortLog(x)) : first
-    return l ? { protocol: l.protocol ?? null, speech_test: l.speech_test, discomfort: l.discomfort } : null
+  const hold = useMemo(() => discomfortHold((logs ?? []).filter((l) => l.kind !== 'otra' || l.discomfort).map((l) => ({ date: l.date, discomfort: l.discomfort, severity: l.discomfort_severity, resolved: !!l.resolved_at, protocol: l.protocol }))), [logs])
+  // Only actual running protocols with the same mode provide a progression signal.
+  // A short effort can lower the recommendation or report discomfort, never raise it.
+  const lastOf = (kind:'intervalos'|'media'):LastInterval|null => {
+    const l=lastGuidedRunningLog(logs??[],kind)
+    return l ? {protocol:l.protocol??null,speech_test:l.speech_test,discomfort:l.discomfort||hold.active}:null
   }
-  const recentHard = (): LastInterval[] =>
-    (logs ?? [])
-      .filter((x) => x.kind === 'intervalos' && !isShortLog(x))
-      .slice(0, 3)
-      .map((l) => ({ protocol: l.protocol ?? null, speech_test: l.speech_test, discomfort: l.discomfort }))
-  const nextHard = useMemo(() => nextInterval(lastOf('intervalos'), recentHard()), [logs]) // eslint-disable-line react-hooks/exhaustive-deps
-  const nextMed = useMemo(() => nextMedium(lastOf('media')), [logs]) // eslint-disable-line react-hooks/exhaustive-deps
+  const recentHard = (): LastInterval[] => (logs??[]).filter(l=>isGuidedRunningLog(l,'intervalos') && !l.protocol?.short)
+    .slice(0,3).map(l=>({protocol:l.protocol??null,speech_test:l.speech_test,discomfort:l.discomfort}))
+  const nextHard = useMemo(() => nextInterval(lastOf('intervalos'), recentHard()), [logs,hold.active]) // eslint-disable-line react-hooks/exhaustive-deps
+  const nextMed = useMemo(() => nextMedium(lastOf('media')), [logs,hold.active]) // eslint-disable-line react-hooks/exhaustive-deps
   const warnings = useMemo(() => intervalWarnings((logs ?? []).map(l => (isWalkingIntervalProtocol(l.protocol?.protocol_id) || l.protocol?.protocol_id === 'recommended_walk') && (!l.protocol?.walk_effort || l.protocol.walk_effort === 'dura') ? {...l, kind: 'intervalos'} : l), today, sevenDaysAgo()), [logs, today])
   const hints = useMemo(() => legHints(legCtx), [legCtx])
-  const hold = useMemo(() => discomfortHold((logs ?? []).filter((l) => l.kind !== 'otra' || l.discomfort).map((l) => ({ date: l.date, discomfort: l.discomfort, severity: l.discomfort_severity, resolved: !!l.resolved_at, protocol: l.protocol }))), [logs])
 
   // El contexto recomienda, nunca anula una selección explícita.
   const capEff: Level = capLevel(plan.cap, hold.active ? 'suave' : 'dura')

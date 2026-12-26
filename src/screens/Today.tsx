@@ -1,4 +1,5 @@
 import { exerciseDisplayName } from '../lib/exerciseNames'
+import { pendingExerciseRows } from '../lib/exerciseWrites'
 import { nominalMachineBase, nominalSuffix } from '../lib/nominalLoad'
 import { holdWorkoutUpdate, useWorkoutUpdateHold } from '../lib/updateSafety'
 import ClosedWorkoutEditor from './ClosedWorkoutEditor'
@@ -37,7 +38,6 @@ import { strengthApproach } from '../lib/strengthApproach'
 import { RestBar, RestProvider, useRest, ManualRestControl } from '../rest'
 import { useKeepAwake } from '../lib/keepAwake'
 import { loadPast, fmtDate, fmtSets } from '../lib/history'
-import { totalLoad } from '../lib/progression'
 import { additionalExerciseOptions, addSessionExercise } from '../lib/addSessionExercise'
 import { isManualExercise, manualExerciseOptions, SEATED_CALF, SEATED_CALF_SEED, LINEAR_LEG_PRESS_SEED, ROMAN_CHAIR_LEGS, ROMAN_CHAIR_LEGS_SEED, replaceUnstartedCalf } from '../lib/manualExercise'
 import { cappedCycleMovements, inRotationPool, replaceCappedStrength } from '../lib/cycleRotation'
@@ -290,6 +290,8 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
   const [pendingSoreness, setPendingSoreness] = useState<Session | null>(null)
   const [lastSoreness, setLastSoreness] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
+  const [refreshError,setRefreshError]=useState(false)
+  const refreshRevision=useRef(0)
   const [openCardio, setOpenCardio] = useState(false)
   const [coreRun,setCoreRun] = useState<{sessionId:string; phases:CorePhase[]} | null>(null)
   const [coreEligible,setCoreEligible] = useState<string | null>(null)
@@ -315,13 +317,19 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
   const regularExercises = useMemo(() => exercises.filter(e=> !smithOnlyNames.has(e.name) || items.some(i=>i.exercise_id===e.id)),[exercises,items])
 
   const refresh = useCallback(async () => {
-    const { data: s } = await supabase.from('sessions').select('*').eq('date', today).order('started_at', { ascending: false })
+    const request=++refreshRevision.current
+    const latest=()=>refreshRevision.current===request
+    try {
+    const { data: s,error:sessionError } = await supabase.from('sessions').select('*').eq('date', today).order('started_at', { ascending: false })
+    if(!latest())return
+    if(sessionError)throw sessionError
     const todays = (s ?? []) as Session[]
     // puede haber varias sesiones hoy (por ejemplo dos días distintos): la en curso, si no la del día seleccionado, si no la última
     const normal = todays.filter(x=>!x.workout_plan?.freeStyle)
     const cur = todays.find((x) => x.status === 'in_progress') ?? normal.find((x) => sessionDayKey(x) === dayIdRef.current) ?? normal[0] ?? null
     const freeHistory = await supabase.from('sessions').select('*').eq('status','done').not('workout_plan->>freeStyle','is',null).order('started_at',{ascending:false}).limit(1)
-    setLatestFree((freeHistory.data?.[0] ?? null) as Session | null)
+    if(!latest())return
+    if(!freeHistory.error)setLatestFree((freeHistory.data?.[0] ?? null) as Session | null)
     setSession(cur)
 
     // un cardio guiado en curso se reabre solo, aunque la página se haya recargado
@@ -332,19 +340,29 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
     }
 
     // ciclos: un ciclo se completa al hacer los 5 días (en cualquier orden); un día repetido no cuenta doble
-    const { data: doneRows, error: doneError } = await supabase
-      .from('sessions')
+    const cyclePage=200
+    const readDonePage=(offset:number)=>supabase.from('sessions')
       .select('id,date,day_id,started_at,ended_at,workout_plan,sets!inner(id,exercise_id,is_warmup)')
-      .eq('source', 'app')
-      .eq('status', 'done')
-      .eq('sets.done', true)
-      .not('day_id', 'is', null)
-      .order('date', { ascending: true })
-      .order('started_at', { ascending: true })
+      .eq('source','app').eq('status','done').eq('sets.done',true).not('day_id','is',null).lte('date',today)
+      .order('date',{ascending:true}).order('started_at',{ascending:true}).order('id',{ascending:true})
+      .range(offset,offset+cyclePage-1)
+    const doneRows:Array<ClosedWorkoutRef & {workout_plan:SavedWorkout|null;sets:{id:string;exercise_id:string;is_warmup:boolean|null}[]}>=[]
+    const cycleIds=new Set<string>()
+    for(let offset=0;;offset+=cyclePage) {
+      const page=await readDonePage(offset)
+      if(!latest())return
+      if(page.error||!page.data)throw page.error??Error('Respuesta incompleta')
+      const countBefore=doneRows.length
+      for(const row of page.data)if(!cycleIds.has(row.id)){cycleIds.add(row.id);doneRows.push(row as typeof doneRows[number])}
+      if(page.data.length>=cyclePage&&countBefore===doneRows.length)throw Error('Paginación incompleta')
+      if(page.data.length<cyclePage)break
+    }
+    const doneError=false
     const coreHistoryResult = await supabase.from('sessions')
       .select('id,workout_plan,sets(exercise_id,is_warmup)')
       .eq('status','done').eq('sets.done',true).lte('date',today)
       .order('date',{ascending:false}).order('started_at',{ascending:false}).order('id',{ascending:false}).limit(75)
+    if(!latest())return
     if (!coreHistoryResult.error && coreHistoryResult.data) {
       setRecentCore(completedCoreHistory(coreHistoryResult.data, exercises))
     } else if (!doneError && doneRows) {
@@ -360,6 +378,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
         .not('workout_plan->exerciseSwaps','is',null)
         .order('date',{ascending:true}).order('started_at',{ascending:true}).order('id',{ascending:true})
         .range(offset,offset+swapPage-1)
+      if(!latest())return
       if (explicit.error || !explicit.data?.length) break
       extraSwapRows.push(...explicit.data)
       if (explicit.data.length < swapPage) break
@@ -389,6 +408,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
       .eq('source', 'app').eq('status', 'in_progress').eq('sets.done', true)
       .lt('date', today).not('day_id', 'is', null)
       .order('date', { ascending: false }).limit(12)
+    if(!latest())return
     if (!unfinishedError) {
       const sessionKey = (r: { date: string; day_id: string | null }) => r.date + ':' + r.day_id
       const closed = new Set((doneRows ?? []).map(sessionKey))
@@ -418,6 +438,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
       const ids = incl.last.sessionIds
       const { count } = await supabase.from('sets').select('id', { count: 'exact', head: true }).in('session_id', ids).eq('done', true)
       const { data: cl } = await supabase.from('cardio_logs').select('minutes,protocol').in('session_id', ids)
+      if(!latest())return
       setSummary({
         sessions: ids.length,
         sets: count ?? 0,
@@ -434,12 +455,21 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
     }
     if (cur) {
       if (cur.status === 'in_progress' || !touched.current) setDayId((d) => sessionDayKey(cur) ?? d)
-      const { data: sets } = await supabase.from('sets').select('exercise_id').eq('session_id', cur.id).eq('done', true).eq('is_warmup', false)
-      const c: Record<string, number> = {}
-      for (const r of sets ?? []) c[r.exercise_id as string] = (c[r.exercise_id as string] ?? 0) + 1
-      setDoneCount(c)
-      const { data: cl } = await supabase.from('cardio_logs').select('minutes,protocol').eq('session_id', cur.id)
-      setCardioMin((cl ?? []).reduce((a, r) => a + Number(r.minutes), 0))
+      const localBefore=pendingExerciseRows().filter(r=>r.session_id===cur.id&&!r.is_warmup)
+      const { data: sets,error:setsError } = await supabase.from('sets').select('id,exercise_id').eq('session_id', cur.id).eq('done', true).eq('is_warmup', false)
+      if(!latest())return
+      if(!setsError&&sets) {
+        const byId=new Map(sets.map(r=>[r.id,r.exercise_id]))
+        for(const row of [...localBefore,...pendingExerciseRows().filter(r=>r.session_id===cur.id&&!r.is_warmup)]) {
+          if(row.done)byId.set(row.id,row.exercise_id);else byId.delete(row.id)
+        }
+        const c:Record<string,number>={}
+        for(const exerciseId of byId.values())c[exerciseId]=(c[exerciseId]??0)+1
+        setDoneCount(c)
+      }
+      const { data: cl,error:cardioError } = await supabase.from('cardio_logs').select('minutes,protocol').eq('session_id', cur.id)
+      if(!latest())return
+      if(!cardioError&&cl)setCardioMin(cl.reduce((a, r) => a + Number(r.minutes), 0))
     }
     // agujetas pendientes de la última sesión de pierna terminada antes de hoy
     const legDayIds = days.filter((d) => d.name.startsWith('Pierna')).map((d) => d.id)
@@ -454,6 +484,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
         .lt('date', today)
         .order('date', { ascending: false })
         .limit(2)
+      if(!latest())return
       const list = (legs ?? []) as Session[]
       const dayMs = 86400000
       const yesterdayISO = toISODate(new Date(Date.now() - dayMs))
@@ -465,7 +496,8 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
       setPendingSoreness(list.find((x) => x.soreness == null && x.status === 'done') ?? null)
       setLastSoreness(list.find((x) => x.soreness != null)?.soreness ?? null)
     }
-    setLoading(false)
+    if(latest())setRefreshError(false)
+    } catch {if(latest())setRefreshError(true)} finally {if(latest())setLoading(false)}
   }, [today, days, exercises])
 
   useEffect(() => {
@@ -576,7 +608,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
 
   const starting = useRef(false)
   async function startSmith() {
-    if (starting.current || rawSession?.status === 'in_progress') return
+    if (refreshError || starting.current || rawSession?.status === 'in_progress') return
     const releaseUpdate = holdWorkoutUpdate()
     starting.current=true
     setStartingSession(true)
@@ -618,7 +650,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
 
   async function start() {
     if (today!==toISODate(new Date())) return
-    if (!dayId || rawSession?.status==='in_progress' || starting.current || !readyStrength) return
+    if (refreshError || !dayId || rawSession?.status==='in_progress' || starting.current || !readyStrength) return
     const releaseUpdate = holdWorkoutUpdate()
     starting.current = true
     setStartingSession(true)
@@ -1145,6 +1177,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
   }
 
   if (loading) return <div className="screen"><p>Cargando…</p></div>
+  if(refreshError&&!rawSession)return <div className="screen"><section className="card"><p role="alert">No se pudo verificar tu historial y sesión. No inicies otra rutina hasta recuperar la conexión.</p><button className="primary" onClick={()=>void refresh()}>Reintentar</button></section></div>
 
   const showSummary = !!summary && !!session && ack !== session.id
   const latestClosed=[...latestClosedByDay.values()].sort((a,b)=>compareClosedWorkout(b,a))[0]
@@ -1158,6 +1191,7 @@ export default function Today({ notificationTarget, returnRequest=0 }: { notific
 
   return (
     <div className="screen">
+      {refreshError&&<section className="card"><p role="alert">No se pudieron verificar todos los datos. Conservamos la última información disponible.</p><button className="ghost" onClick={()=>void refresh()}>Reintentar</button></section>}
       <section className={'today-hero ' + (session?.status === 'in_progress' ? 'is-live' : '')}>
         <div className="hero-copy hoy-hero-copy">
           <span className="eyebrow"><i /> {session?.status === 'done' ? 'Entreno completado' : session ? 'Sesión en marcha' : touched.current && day ? 'Rutina elegida' : day ? 'Sugerencia de hoy' : 'Descanso'} · {dateLabel}</span>
@@ -1404,6 +1438,7 @@ interface WorkoutSetSummary {
   name: string
   sets: { reps: number | null; load_kg: number | null; rir: number | null; is_warmup: boolean }[]
   loadType: Exercise['load_type']
+  timed:boolean
   currentTop: number | null
   previousTop: number | null
   currentBestReps: { reps: number; load: number | null } | null
@@ -1448,25 +1483,25 @@ function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardi
         let highlight: string | null = null
         if (work.length && prior.length === 0) highlight = 'Primer registro guardado de este ejercicio.'
         else if (work.length && prior.length > 0) {
-          const normalizedLoad = (set: { load_kg: number | null }) => totalLoad(set.load_kg, ex.load_type, ex.bar_kg)
+          const normalizedLoad = (set: { load_kg: number | null }) => set.load_kg // same exact variant; use the stored unit
           const currentLoads = work.map(normalizedLoad).filter((n): n is number => n != null)
           const oldLoads = prior.flatMap((session) => session.sets.map(normalizedLoad)).filter((n): n is number => n != null)
           if (currentLoads.length && oldLoads.length) {
             const currentTop = ex.load_type === 'assistance' ? Math.min(...currentLoads) : Math.max(...currentLoads)
             const oldTop = ex.load_type === 'assistance' ? Math.min(...oldLoads) : Math.max(...oldLoads)
             const improved = ex.load_type === 'assistance' ? currentTop < oldTop : currentTop > oldTop
-            if (improved) highlight = `Nueva mejor marca de carga: ${currentTop} kg${ex.load_type === 'assistance' ? ' de asistencia' : ''}.`
+            if (improved) highlight = `Nueva mejor marca de carga: ${currentTop} ${loadUnit[ex.load_type]}.`
             else {
               const sameTop = (a: number, b: number) => Math.abs(a - b) < 0.001
               const currentNormalizedTop = ex.load_type === 'assistance' ? Math.min(...currentLoads) : Math.max(...currentLoads)
               const currentReps = Math.max(...work.filter((s) => normalizedLoad(s) != null && sameTop(normalizedLoad(s)!, currentNormalizedTop)).map((s) => s.reps ?? 0))
               const oldReps = Math.max(...prior.flatMap((s) => s.sets.filter((set) => normalizedLoad(set) != null && sameTop(normalizedLoad(set)!, currentNormalizedTop)).map((set) => set.reps ?? 0)), 0)
-              if (currentReps > oldReps && oldReps > 0) highlight = `Más repeticiones con ${currentNormalizedTop} kg: ${currentReps} (antes ${oldReps}).`
+              if (currentReps > oldReps && oldReps > 0) highlight = `Más repeticiones con ${currentNormalizedTop} ${loadUnit[ex.load_type]}: ${currentReps} (antes ${oldReps}).`
             }
           }
         }
         return {
-          exerciseId, name: exerciseDisplayName(ex), sets, loadType: ex.load_type, currentTop, previousTop,
+          exerciseId, name: exerciseDisplayName(ex), sets, loadType: ex.load_type, timed:isometricCore(ex.name), currentTop, previousTop,
           currentBestReps: currentBestReps ? { reps: currentBestReps.reps, load: currentBestReps.load_kg } : null,
           previousBestReps: previousBestReps ? { reps: previousBestReps.reps, load: previousBestReps.load_kg } : null,
           previousDate: previous ? previous.date : null,
@@ -1489,17 +1524,18 @@ function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardi
   const selected = rows.find((row) => row.exerciseId === selectedId) ?? rows[0]
   const effectiveSets = rows.reduce((n, row) => n + row.sets.filter((set) => !set.is_warmup).length, 0)
   const records = rows.filter((row) => row.highlight?.startsWith('Nueva mejor marca') || row.highlight?.startsWith('Más repeticiones'))
-  const chartValues = metric === 'load' ? [selected.previousTop, selected.currentTop] : [selected.previousBestReps?.reps ?? null, selected.currentBestReps?.reps ?? null]
+  const selectedMetric=selected.timed?'reps':metric
+  const chartValues = selectedMetric === 'load' ? [selected.previousTop, selected.currentTop] : [selected.previousBestReps?.reps ?? null, selected.currentBestReps?.reps ?? null]
   const currentDateLabel = fmtDate(sessionDate)
   const previousDateLabel = selected.previousDate ? fmtDate(selected.previousDate) : 'Primera referencia'
   const delta = chartValues[0] != null && chartValues[1] != null ? Math.round((chartValues[1] - chartValues[0]) * 10) / 10 : null
-  const positiveChange = delta != null && (metric === 'load' && selected.loadType === 'assistance' ? delta < 0 : delta > 0)
+  const positiveChange = delta != null && (selectedMetric === 'load' && selected.loadType === 'assistance' ? delta < 0 : delta > 0)
   const loadLabel = selected.loadType === 'per_side' ? 'kg/lado' : selected.loadType === 'per_hand' ? 'kg/mano' : selected.loadType === 'assistance' ? 'kg ayuda' : selected.loadType === 'plates_per_side_plus_bar' ? 'kg/lado' : 'kg'
   const story = selected.previousDate
-    ? metric === 'load' && delta != null
-      ? delta === 0 ? 'Repetiste la carga principal de la sesión anterior.' : selected.loadType === 'assistance' ? delta < 0 ? `Hoy necesitaste ${Math.abs(delta)} kg menos de ayuda.` : `Hoy usaste ${delta} kg más de ayuda.` : delta > 0 ? `Hoy moviste ${delta} kg más que la última vez.` : `Hoy registraste ${Math.abs(delta)} kg menos que la última vez.`
-      : metric === 'reps' && delta != null
-        ? delta === 0 ? 'Igualaste las repeticiones máximas de la última sesión.' : delta > 0 ? `Sumaste ${delta} repeticiones en tu mejor serie.` : `Tu mejor serie tuvo ${Math.abs(delta)} repeticiones menos que la anterior.`
+    ? selectedMetric === 'load' && delta != null
+      ? delta === 0 ? 'Repetiste la carga principal de la sesión anterior.' : selected.loadType === 'assistance' ? delta < 0 ? `Hoy necesitaste ${Math.abs(delta)} kg menos de ayuda.` : `Hoy usaste ${delta} kg más de ayuda.` : delta > 0 ? `Hoy moviste ${delta} ${loadLabel} más que la última vez.` : `Hoy registraste ${Math.abs(delta)} ${loadLabel} menos que la última vez.`
+      : selectedMetric === 'reps' && delta != null
+        ? selected.timed ? (delta===0?'Igualaste el mejor tiempo de la última sesión.':delta>0?`Sumaste ${delta} segundos en tu mejor serie.`:`Tu mejor serie duró ${Math.abs(delta)} segundos menos.`) : delta === 0 ? 'Igualaste las repeticiones máximas de la última sesión.' : delta > 0 ? `Sumaste ${delta} repeticiones en tu mejor serie.` : `Tu mejor serie tuvo ${Math.abs(delta)} repeticiones menos que la anterior.`
         : 'Aún no hay registros suficientes para comparar esta métrica.'
     : 'Primera referencia de este ejercicio: ya tienes un punto de comparación para la próxima vez.'
   const ringColors = ['#c7ff72', '#70dfb0', '#65b8ff', '#ffb86a', '#c19aff', '#ff7f91', '#70dedb', '#f2e66f']
@@ -1528,12 +1564,12 @@ function WorkoutReview({ sessionId, sessionDate, exercises, exerciseOrder, cardi
       <div className="workout-simple-foot"><span>{rows.length} ejercicios</span>{cardioMin > 0 && <span>{cardioDurationLabel(cardioMin * 60)} de cardio</span>}{records.length > 0 && <span className="workout-record-badge">✦ {records.length} marca{records.length === 1 ? '' : 's'}</span>}</div>
     </section>
     <section className="workout-compare-simple">
-      <div className="workout-compare-head"><div><span className="eyebrow">TU PROGRESO</span><h5>{selected.name}</h5></div><div className="workout-mini-switch" aria-label="Métrica"><button className={metric === 'load' ? 'active' : ''} onClick={() => setMetric('load')}>{loadLabel}</button><button className={metric === 'reps' ? 'active' : ''} onClick={() => setMetric('reps')}>reps</button></div></div>
+      <div className="workout-compare-head"><div><span className="eyebrow">TU PROGRESO</span><h5>{selected.name}</h5></div><div className="workout-mini-switch" aria-label="Métrica">{!selected.timed&&<button className={selectedMetric === 'load' ? 'active' : ''} onClick={() => setMetric('load')}>{loadLabel}</button>}<button className={selectedMetric === 'reps' ? 'active' : ''} onClick={() => setMetric('reps')}>{selected.timed?'segundos':'reps'}</button></div></div>
       <div className="workout-simple-values">{chartValues.map((value, i) => <div key={i} className={i === 1 ? 'today' : ''}><span>{i === 0 ? 'ANTES' : 'HOY'}</span><strong>{value == null ? '—' : value}</strong><small>{i === 0 ? previousDateLabel : currentDateLabel}</small></div>)}<b className="workout-simple-arrow" aria-hidden="true">{delta == null ? '·' : delta === 0 ? '↔' : positiveChange ? '↗' : '↘'}</b></div>
       <p className="workout-simple-story">{story}</p>
     </section>
     <details className="workout-review-details"><summary>Ver detalle de series</summary>
-      {rows.map((row) => <div className="workout-review-exercise" key={row.exerciseId}><strong>{row.name}</strong><span>{fmtSets(row.sets.filter((set) => !set.is_warmup).map((set, i) => ({ ...set, set_number: i + 1 })),nominalMachineBase(exercises.find(e=>e.id===row.exerciseId))!=null ? kg=>`${kg} kg/lado${nominalSuffix(exercises.find(e=>e.id===row.exerciseId),kg)}` : undefined) || 'Sin series efectivas registradas'}</span>{row.highlight && <small>{row.highlight}</small>}</div>)}
+      {rows.map((row) => <div className="workout-review-exercise" key={row.exerciseId}><strong>{row.name}</strong><span>{row.timed?row.sets.filter(set=>!set.is_warmup).map(set=>`${set.reps??'—'} s`).join(' · '):fmtSets(row.sets.filter((set) => !set.is_warmup).map((set, i) => ({ ...set, set_number: i + 1 })),nominalMachineBase(exercises.find(e=>e.id===row.exerciseId))!=null ? kg=>`${kg} kg/lado${nominalSuffix(exercises.find(e=>e.id===row.exerciseId),kg)}` : undefined) || 'Sin series efectivas registradas'}</span>{row.highlight && <small>{row.highlight}</small>}</div>)}
     </details>
   </div>
 }

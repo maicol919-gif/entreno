@@ -64,6 +64,8 @@ async function main(){
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
+  // One-account synthetic fixtures: omitted legacy owner fields belong to the mock account only.
+  if(k==='user_id' && row.user_id===undefined)return v==='eq.'+authUser.id;
   if(k.startsWith('sets.'))return true; // embedded filters applied below
   if(k.startsWith('sessions.'))return !!row.sessions&&compare(row.sessions,k.slice('sessions.'.length),v);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
@@ -71,6 +73,8 @@ async function main(){
   if(op==='eq') return String(row[k])===val;
   if(op==='neq') return String(row[k])!==val;
   if(op==='lt') return row[k]<val;
+  if(op==='lte') return row[k]<=val;
+  if(op==='gte') return row[k]>=val;
   if(op==='not'&&val==='is.null')return row[k]!=null;
   if(op==='is'&&val==='null')return row[k]==null;
   if(op==='in')return val.slice(1,-1).split(',').map(s=>s.replace(/^"|"$/g,'')).includes(String(row[k]));
@@ -113,9 +117,10 @@ async function main(){
    await button('Evolución').click();
    await p.getByRole('heading',{name:'Objetivo de masa muscular'}).waitFor();
    await p.getByText('Sesión en curso · Pecho, hombros y tríceps',{exact:true}).waitFor();
-   const muscle=(name,total)=>p.getByRole('button',{name:name+': '+total+' de 12 series equivalentes por semana',exact:true});
+   const muscle=(name,total)=>p.getByRole('button',{name:name+' '+total+' / 12',exact:true});
    const card=(name,total)=>muscle(name,total).locator('..');
    await muscle('Aductores','2,5').waitFor();
+   assert.equal(await muscle('Aductores','2,5').getAttribute('aria-describedby'),'muscle-equivalent-description');
    await muscle('Isquiotibiales','1,5').waitFor();
    await muscle('Aductores','2,5').click();
    assert.match(await card('Aductores','2,5').innerText(),/2 directas · 6 indirectas/);

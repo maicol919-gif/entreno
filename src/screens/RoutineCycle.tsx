@@ -35,7 +35,7 @@ export default function RoutineCycle({ cycle, order, counts = {}, names, free, o
             {count > 1 && <span className="routine-repeat" aria-hidden="true">×{count}</span>}
           </> : <span aria-hidden="true">·</span>
         return <li key={i} aria-label={label} title={label} className={value ? 'filled' : ''}>
-          {icon && onOpen ? <button type="button" className="routine-cycle-open" aria-label={'Editar última sesión de '+name} onClick={()=>onOpen(value)}>{content}</button> : content}
+          {icon && onOpen ? <button type="button" className="routine-cycle-open" aria-label={icon.label + (count > 1 ? ' ×' + count : '') + ' · Editar última sesión de ' + name} onClick={()=>onOpen(value)}>{content}</button> : content}
         </li>
       })}
     </ol>

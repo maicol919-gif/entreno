@@ -31,7 +31,11 @@ export interface CycleState {
 const emptyCycle = (): Cycle => ({ sessionIds: [], days: {}, endedOn: null })
 
 export function computeCycles(sessions: CycleSession[], total = DAYS_PER_CYCLE): CycleState {
-  const sorted = [...sessions].sort((a, b) => a.date.localeCompare(b.date) || a.startedAt.localeCompare(b.startedAt))
+  const seen=new Set<string>()
+  const sorted = [...sessions].filter(s=>{
+    if(!Number.isInteger(s.dayNumber) || s.dayNumber<1 || s.dayNumber>total || seen.has(s.id))return false
+    seen.add(s.id);return true
+  }).sort((a,b)=>a.date.localeCompare(b.date)||a.startedAt.localeCompare(b.startedAt)||a.id.localeCompare(b.id))
   let cur = emptyCycle()
   let last: Cycle | null = null
   let completed = 0

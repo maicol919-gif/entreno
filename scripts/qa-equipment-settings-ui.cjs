@@ -35,6 +35,8 @@ async function main(){
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
+  // One-account synthetic fixtures: omitted legacy owner fields belong to the mock account only.
+  if(k==='user_id' && row.user_id===undefined)return v==='eq.'+authUser.id;
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
@@ -141,6 +143,7 @@ async function main(){
    await plan.getByRole('button',{name:/^Press de pecho máquina horizontal/}).click();
    const first=p.locator('fieldset .set').first();
    assert.equal(await first.getByRole('combobox').inputValue(),'');
+   await first.getByLabel('Repeticiones de la serie 1',{exact:true}).fill('10');
    await first.getByLabel('Carga de la serie 1',{exact:true}).fill('80');
    await first.getByRole('button',{name:'Serie hecha'}).click();
    await p.getByText('¿Cuántas repeticiones te quedaban?',{exact:false}).waitFor();
@@ -148,6 +151,7 @@ async function main(){
    await button('No sé · guardar sin RIR').click();
    await p.waitForFunction(()=>document.querySelector('fieldset .set button.check.on') !== null);
    const second=p.locator('fieldset .set').nth(1);
+   await second.getByLabel('Repeticiones de la serie 2',{exact:true}).fill('10');
    await second.getByLabel('Carga de la serie 2',{exact:true}).fill('80');
    await second.getByRole('combobox').selectOption('2');
    await second.getByRole('button',{name:'Serie hecha'}).click();

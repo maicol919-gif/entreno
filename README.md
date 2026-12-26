@@ -1,73 +1,39 @@
 # Entreno
 
-App web instalable (PWA) para llevar un entrenamiento de fuerza con progresión y cardio en cinta. Pensada para un solo usuario y para usarse en el gimnasio desde el celular.
+Registro de entrenamiento de fuerza y cardio en una web instalable (PWA), pensada para usar en el gimnasio desde el móvil. El desarrollo actual es de uso personal; una comercialización requiere completar los controles de [preparación comercial](COMMERCIAL_READINESS.md).
 
 ## Qué hace
 
-- **Rutina semanal**: lunes Pierna A; martes espalda, bíceps y core; miércoles pecho, hombros y tríceps; jueves descanso; viernes Pierna B; sábado torso completo, brazos y core; domingo descanso. Las sesiones antiguas conservan su rutina original.
-- **Core dos veces por semana**: flexión de tronco en máquina, dead bug con recorrido corto y Pallof press, con pautas para cuidar el rango cómodo de cadera y hombros.
-- **Registro por serie**: repeticiones, peso y **RIR obligatorio** (repeticiones que te quedaban en reserva). Se guarda al instante.
-- **"Última vez" siempre visible** al abrir un ejercicio, con las series, el RIR y tu nota anterior.
-- **Carga base automática** (doble progresión): toma el peso más exigente que repetiste en 2 o más series la última vez y propone una repetición más; si llegaste al tope del rango con el RIR objetivo, propone subir. En ejercicios con ayuda (fondos asistidos) la progresión es bajar la ayuda.
-- **Descanso global**: contador siempre visible, que sobrevive a cambiar de pantalla o recargar, con vibración y sonido.
-- **Guía de técnica** por ejercicio (preparación, ejecución paso a paso, errores) con animación 3D propia dentro de Entreno, sin accesos externos.
-- **Piernas con arranque suave**: semanas 1-3 con menos series y RIR alto; descarga cada 7.ª semana; las agujetas (0-10) que anotas ajustan el volumen de la siguiente sesión de pierna.
-- **Cardio con opciones**: plan guiado de resistencia, caminata inclinada con el protocolo personalizado o registro de otra máquina. El test de habla aparece solo durante el plan guiado.
-- **Progreso**: series de los últimos 7 días por músculo contra su rango objetivo, ejercicios que suben o están estancados, cardio y peso corporal.
-- **Cierre de ciclo**: al terminar el Día 5 muestra un resumen del ciclo y el siguiente día de entreno avisa que empieza uno nuevo.
-- **Ejercicios incómodos**: botón "Me incomodó" con el motivo; la próxima vez la app propone reemplazos del mismo músculo (priorizando máquinas y poleas si el problema es apoyo o dolor) y cambias con un toque, conservando el historial.
-- **Actualizaciones**: cuando hay una versión nueva, la app pide actualizar antes de continuar; no se recarga sola, y el cardio o descanso en curso se conservan.
-- **Mi gimnasio**: marca qué ejercicios/máquinas tienes disponibles y sube fotos privadas de las máquinas (se guardan en Supabase Storage).
+- **Ciclo de cinco rutinas**: Pierna A, Tirón, Empuje, Pierna B y Torso. Base de tres días por semana, progresión continua sin penalizar descansos y sábado opcional. Los principales se mantienen como referencia durante el bloque; los accesorios pueden variar. El core es opcional, fuera del volumen de fuerza de pierna.
+- **Registro de fuerza**: peso, unidad, repeticiones o segundos y RIR (repeticiones que quedaban en reserva). Si no lo conoces, queda sin registrar. Las referencias comparan el mismo ejercicio/variante; no equiparan máquinas distintas ni inventan cargas.
+- **Guías**: animaciones 3D propias y explicación escrita de preparación, ejecución y errores en la biblioteca y entrenamiento. Sin derivar al usuario a YouTube. El catálogo inicial y las variantes disponibles dependen del equipamiento y de la cuenta.
+- **Sesión**: acceso a cualquier ejercicio, descanso global y temporizador en ejercicios por tiempo; opciones manuales y sustituciones. Se conserva el historial.
+- **Cardio**: caminata inclinada, carrera cuando proceda, intervalos y registro de otras modalidades; duración 10–45 minutos e intensidad seleccionable según el contexto. Una recomendación no es una obligación.
+- **Evolución**: fuerza, cardio y volumen muscular estimado (1 serie directa + 0,5 indirecta relevante; [fundamentos y límites](MUSCLE_VOLUME.md)). No es una medición exacta ni se aumentan series para perseguir una cifra.
+- **Gimnasio y ajustes**: equipamiento, preferencias, fotos privadas y exportación de datos de entrenamiento. Algunas preferencias, temporizadores y el radar físico se conservan solo en ese navegador; no se garantiza uso sin conexión ni restauración desde la exportación.
+- **Salud**: importación manual de agregados con vista previa y autorización expresa, fuentes separadas, sin recomendaciones automáticas basadas en esas métricas; integración con Atajos de iPhone descrita en [HEALTH_IMPORT.md]. No promete sincronización nativa ni disponibilidad de todas las métricas. Instalar o actualizar la app no activa esta integración.
 
-## Alimentación
+La aplicación ofrece registro y orientación general de actividad física; no diagnostica ni trata enfermedades, no sustituye al entrenador o profesional sanitario y no garantiza resultados. Ajusta la técnica, carga y recorrido a tu nivel; si hay dolor o una molestia importante, detén el ejercicio y consulta con un profesional cualificado.
 
-La alimentación, el peso y la cintura viven en la app hermana **Nutrición** (repositorio `maicol919-gif/nutricion`). Las dos comparten la cuenta y este mismo proyecto de Supabase; el esquema completo está en `supabase/schema.sql`.
+## Desarrollo y pruebas
 
-## Stack
+Requisitos: Node.js 24 LTS (o versión compatible con las restricciones `engines` de Vite/Vitest/Supabase), npm y un entorno de datos aislado. No uses cuentas ni datos reales para las pruebas. Las versiones exactas están en `package-lock.json`.
 
-- Front: React + TypeScript + Vite, PWA (`vite-plugin-pwa`).
-- Datos y login: [Supabase](https://supabase.com) (Postgres con seguridad por filas, email + contraseña).
-- Pruebas: Vitest (reglas de progresión, cardio y planificación).
+1. Prepara un proyecto Supabase de **desarrollo** vacío. `supabase/schema.sql` es el esquema base compartido con Nutrición/Vértice; después deben validarse y aplicarse en orden cronológico los archivos de `supabase/migrations/` aún no aplicados, y los despliegues de funciones que correspondan. No reejecutes el esquema base sobre producción ni apliques migraciones de datos a ciegas: prueba primero con datos ficticios, verifica RLS, claves y regresión, y prepara respaldo/plan de recuperación. Para Salud, consulta su documentación y decide el alcance antes de desplegar.
+2. Crea `.env.local` con `VITE_SUPABASE_URL=https://TU-PROYECTO.supabase.co` y `VITE_SUPABASE_KEY=tu_clave_publica`. Solo una clave pública publishable/anon, **nunca** la clave de servicio ni un token privado. No incluyas este archivo en Git.
+3. Ejecuta `npm ci`, `npm run dev`, `npx vitest run`, `npm run build`. Las pruebas móviles aisladas de `scripts/qa-*.cjs` usan un build con `VITE_SUPABASE_URL=https://entreno-qa.invalid VITE_SUPABASE_KEY=qa-only-anon`, Playwright y Chromium; revisa cada script para su entrada, entorno y fixture. No publiques ese build ficticio. No crear cuentas reales durante QA.
+4. Para pruebas de alta y recuperación de contraseña usa Auth local o staging aislado; configura las URL de retorno permitidas. No dependas del SMTP de demostración para clientes.
 
-## Puesta en marcha
+## Despliegue
 
-1. Crea un proyecto en Supabase y ejecuta [`supabase/schema.sql`](supabase/schema.sql) en el SQL Editor.
-   Si la base ya existe, aplica las migraciones en orden: [`20261107_exercise_note_type.sql`](supabase/migrations/20261107_exercise_note_type.sql) y [`20261124_evidence_routine_core.sql`](supabase/migrations/20261124_evidence_routine_core.sql). La última conserva las rutinas antiguas para leer el historial y activa la rutina semanal nueva.
-2. Crea `.env.local` con la URL y la clave pública (publishable/anon) de tu proyecto:
+La PWA utiliza `base: '/entreno/'` y genera `version.json` para detectar nuevas versiones; la URL, el ámbito PWA y las rutas de los assets deben coincidir con el hosting. La publicación personal actual usa GitHub Pages; **no usar este hosting gratuito para comercializar un SaaS**, según sus [condiciones](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features). Antes de publicar comprueba TypeScript, unitarias, QA móvil, assets y versión pública; conserva una forma de volver al último build conocido. No cambies la base de producción ni la ubicación de datos durante este proceso.
 
-   ```
-   VITE_SUPABASE_URL=https://TU-PROYECTO.supabase.co
-   VITE_SUPABASE_KEY=tu_clave_publica
-   ```
+## Código y documentación
 
-3. Instala y arranca:
+- `src/lib/seed.ts`: catálogo y rutina de inicio; `src/lib/plan.ts`: cálculo del ciclo y prescripción; `src/lib/progression.ts`: progresión de cargas.
+- `src/screens/`: Hoy, sesiones, cardio, progreso, historial, biblioteca, gimnasio, salud y ajustes.
+- `src/data/guides.ts`, `src/data/animatedGuideAssets.json`, `public/exercise-guides/`: instrucciones y recursos 3D.
+- `supabase/schema.sql`, `supabase/migrations/`: esquema y migraciones; preservar datos y confirmar aislamiento multiusuario.
+- [CHANGELOG.md](CHANGELOG.md), [MUSCLE_VOLUME.md](MUSCLE_VOLUME.md), [HEALTH_IMPORT.md](HEALTH_IMPORT.md), [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md).
 
-   ```bash
-   npm install
-   npm run dev      # servidor de desarrollo
-   npm test         # pruebas
-   npm run build    # compilación en dist/
-   ```
-
-4. Abre la app, toca "Primera vez: crear cuenta" y confirma tu correo. La primera vez que entras se crean el catálogo de ejercicios y la rutina de ejemplo (ver `src/lib/seed.ts`).
-
-> La app usa `base: '/entreno/'` en `vite.config.ts` (pensada para GitHub Pages en un repo llamado `entreno`). Cámbialo según tu hosting.
-
-## Dónde está cada cosa
-
-| Ruta | Contenido |
-|---|---|
-| `src/lib/seed.ts` | Catálogo de ejercicios y rutina de 5 días de ejemplo |
-| `src/lib/progression.ts` | Doble progresión y carga base |
-| `src/lib/plan.ts` | Semana del ciclo, series/RIR por semana, descarga, día pendiente, plan de cardio |
-| `src/lib/treadmill.ts` | Protocolo de cinta, test de habla y reglas de progresión |
-| `src/data/guides.ts` | Guías de técnica y videos |
-| `src/screens/` | Pantallas: Hoy, ejercicio, cardio, progreso, historial, gimnasio, ajustes |
-| `src/rest.tsx` | Contador de descanso global |
-| `supabase/schema.sql` | Esquema de la base de datos |
-
-## Notas
-
-- Las tablas llevan `user_id` y políticas de seguridad: cada usuario solo ve sus datos. La clave pública puede estar en el front; **nunca** uses la clave de servicio (`service_role`) aquí.
-- El protocolo de cinta (velocidades, bloques, recuperaciones) es un ejemplo configurable en `src/lib/treadmill.ts`. Ajústalo a tu nivel y consulta a un profesional si tienes lesiones o molestias.
-- La app sugiere cargas y reglas generales basadas en prácticas habituales de entrenamiento; no sustituye el consejo de un entrenador o médico.
+Las apps hermanas Nutrición y Vértice comparten cuenta/proyecto. La eliminación global de una cuenta o una migración de esquema puede afectar a las tres; no debe ejecutarse desde una función aislada de Entreno.

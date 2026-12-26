@@ -22,7 +22,8 @@ import GuidePanel from './GuidePanel'
 import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
-import { createSetHydration } from '../lib/setHydration'
+import { saveExerciseRow, beginExerciseServerRead, exerciseScopeActive, exerciseHydration as setHydration, exercisePendingCount, exerciseStorageFailed, pendingExerciseRows, rememberServerExerciseRows, isExerciseWritePending, conflictingExerciseRows, discardConflictingExerciseWrite, hasPendingExerciseWrites, syncExerciseWritesBeforeClose } from '../lib/exerciseWrites'
+export { hasPendingExerciseWrites, syncExerciseWritesBeforeClose }
 import { referenceLoadChanges } from '../lib/referenceLoad'
 import { previousWorkoutHeadline } from '../lib/exerciseRecord'
 import EquipmentSettings from './EquipmentSettings'
@@ -40,53 +41,8 @@ const LOAD_LABEL: Record<Exercise['load_type'], string> = {
 
 const inflight = new Map<string, Promise<SetRow[]>>()
 
-/** Series que no se pudieron guardar (sin señal). Se reintenta fuera de cualquier pantalla: sigue aunque cambies de ejercicio. */
-const unsaved = new Map<string, SetRow>()
-const writing = new Set<string>()
-const setHydration = createSetHydration()
-export const hasPendingExerciseWrites = () => unsaved.size > 0 || writing.size > 0
-
-async function saveRow(row: SetRow): Promise<void> {
-  unsaved.set(row.id, row)
-  setHydration.noteWrite(row)
-  if (writing.has(row.id)) return
-  writing.add(row.id)
-  try {
-    let current: SetRow | undefined
-    while ((current = unsaved.get(row.id))) {
-      const { error } = await supabase.from('sets').update({ reps: current.reps, load_kg: current.load_kg, rir: current.rir, done: current.done }).eq('id', current.id)
-      if (error) return
-      if (unsaved.get(row.id) === current) unsaved.delete(row.id)
-    }
-  } catch { /* la próxima sincronización insistirá con el estado más reciente */ } finally { writing.delete(row.id) }
-}
-
-function flushUnsaved() {
-  for (const row of [...unsaved.values()]) if (!writing.has(row.id)) void saveRow(row)
-}
-
-/** El cierre necesita que el servidor haya recibido las series de esta misma sesión. */
-export async function syncExerciseWritesBeforeClose(sessionId: string): Promise<boolean> {
-  const relevant = () => [...unsaved.values()].filter(row => row.session_id === sessionId)
-  if (relevant().length === 0) return true
-  const stop = Date.now() + 3500
-  let nextRetry = -Infinity
-  while (Date.now() < stop) {
-    const rows = relevant()
-    if (!rows.length) return true
-    if (Date.now() >= nextRetry) {
-      for (const row of rows) if (!writing.has(row.id)) void saveRow(row)
-      nextRetry = Date.now() + 900
-    }
-    await new Promise(resolve => setTimeout(resolve, 70))
-  }
-  return relevant().length === 0
-}
-
-if (typeof window !== 'undefined') {
-  window.setInterval(flushUnsaved, 5000)
-  window.addEventListener('online', flushUnsaved)
-}
+// One insert/delete at a time even when navigating between exercise cards.
+const changingRows = new Set<string>()
 
 export interface SupersetControl {
   side: 'first' | 'second'
@@ -145,6 +101,7 @@ function ExerciseNoteField({value,onChange,onBlur,disabled}:{
 }
 
 export default function ExerciseView({ exercise, sessionId, rx, restSeconds, warmup = 0, approach, onBack, nextName, onNext, flag, getAlternatives, onReplace, allowRemoveFromSession=false, onDefer, postponed, remainingMinutes, durationIsTarget, plannedExerciseIds, curl37Active = false, onCurl37Started, practice = false, practiceRows, superset, onWorkingCount, exerciseNavigation }: Props) {
+  const viewScope=useRef(beginExerciseServerRead()).current
   const [sets, setSets] = useState<SetRow[] | null>(null)
   const [mode, setMode] = useState<'normal'|'3/7'>('normal')
   const [activating,setActivating] = useState(false)
@@ -193,7 +150,12 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [feedbackPanel, setFeedbackPanel] = useState<'rating'|'discomfort'|null>(null)
   const [needRir, setNeedRir] = useState<string | null>(null)
   const setsRef = useRef<SetRow[] | null>(null)
-  const [pending, setPending] = useState(0)
+  const [pending, setPending] = useState(exercisePendingCount)
+  const [syncRevision,setSyncRevision] = useState(0)
+  const [conflicts,setConflicts] = useState<SetRow[]>([])
+  const previousConflicts=useRef(new Set<string>())
+  const [mutatingRows,setMutatingRows] = useState(false)
+  const movementKey=sessionId+':'+exercise.id
   const [showApproach, setShowApproach] = useState(true)
   const [showGuide, setShowGuide] = useState(false)
   const [confirmRemove,setConfirmRemove]=useState(false)
@@ -252,7 +214,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         : []
       if (cancelled) return
       const s = timed
-        ? timedProgression({ past: p, sets: rx.sets, baseSeconds: rx.repMin, today, discomfort: !!flag, deload: rx.label === 'Descarga' })
+        ? timedProgression({ past: p, sets: rx.sets, baseSeconds: rx.repMin, today, discomfort: !!flag, deload: rx.label?.startsWith('Descarga') ?? false })
         : recentLoad({
         last: p[0] ?? null,
         sets: rx.sets,
@@ -261,7 +223,7 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         rirTarget: rx.rirTarget,
         loadType: exercise.load_type,
         increment: exercise.min_increment_kg,
-      }, exercise, today, comparable, !!flag, rx.label === 'Descarga')
+      }, exercise, today, comparable, !!flag, rx.label?.startsWith('Descarga') ?? false)
       if (practice) {
         const rows: SetRow[] = practiceRows?.get(exercise.id) ?? s.targets.map((t, i) => ({
           id: 'practice:' + exercise.id + ':' + i, session_id: sessionId, exercise_id: exercise.id,
@@ -274,8 +236,10 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         setSugg(s)
         return
       }
-      const hydration = setHydration.begin(sessionId, exercise.id, unsaved.values())
+      if(cancelled||!exerciseScopeActive(viewScope))return
+      const hydration = setHydration.begin(sessionId, exercise.id, pendingExerciseRows())
       closeHydration = hydration.close
+      const readRevision=beginExerciseServerRead()
       const cur = await supabase.from('sets').select('*').eq('session_id', sessionId).eq('exercise_id', exercise.id).order('set_number')
       const nt = await supabase.from('session_exercise_notes').select('note,note_type,uncomfortable,discomfort_reason,rating').eq('session_id', sessionId).eq('exercise_id', exercise.id).maybeSingle()
       let noteData = nt.data as { note?: string | null; note_type?: string | null; rating?: number | null; uncomfortable?: boolean; discomfort_reason?: string | null } | null
@@ -285,25 +249,30 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         noteData = legacy.data
         canClassifyNotes = false
       }
+      if(cancelled||!exerciseScopeActive(readRevision))return
+      if (cur.error) throw cur.error
+      rememberServerExerciseRows((cur.data ?? []) as SetRow[],readRevision)
       let rows = hydration.merge((cur.data ?? []) as SetRow[]).filter(r=>r.done || r.set_number<=rx.sets)
       if (cancelled) return
-      if (!cur.error && rows.length === 0 && !curl37Active) {
+      if ((cur.data ?? []).length === 0 && !curl37Active) {
         const key = `${sessionId}:${exercise.id}`
         let pending = inflight.get(key)
         if (!pending) {
           pending = (async () => {
+            if(!exerciseScopeActive(readRevision))throw Error('Cuenta cambiada')
             const ins = await supabase
               .from('sets')
-              .insert(s.targets.map((t, i) => ({ session_id: sessionId, exercise_id: exercise.id, set_number: i + 1, reps: t.reps, load_kg: flag || p[0]?.uncomfortable ? null : !timed && s.kind === 'raise' && p[0] ? baseLoad(p[0].sets, rx.repMin, exercise.load_type) : t.load_kg })))
+              .insert(s.targets.map((t, i) => ({ user_id:readRevision.owner,session_id: sessionId, exercise_id: exercise.id, set_number: i + 1, reps: t.reps, load_kg: flag || p[0]?.uncomfortable ? null : !timed && s.kind === 'raise' && p[0] ? baseLoad(p[0].sets, rx.repMin, exercise.load_type) : t.load_kg })))
               .select('*')
+            if(ins.error)throw ins.error
+            rememberServerExerciseRows((ins.data ?? []) as SetRow[],readRevision)
             return ((ins.data ?? []) as SetRow[]).sort((a, b) => a.set_number - b.set_number)
           })()
           inflight.set(key, pending)
         }
-        rows = await pending
-        inflight.delete(key)
+        try { rows = await pending } finally { if(inflight.get(key)===pending)inflight.delete(key) }
       }
-      if (cancelled) return
+      if (cancelled || !exerciseScopeActive(readRevision)) return
       setPast(p)
       setSugg(s)
       rows = hydration.merge(rows)
@@ -319,22 +288,29 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     })().catch(()=>{ if(!cancelled) setMethodError('No pude cargar el ejercicio. Revisa la conexión y vuelve a abrirlo.') }).finally(() => closeHydration?.())
     return () => { cancelled = true; closeHydration?.() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, rx.label, timed, curl37Active, candidateKey, !!flag, practice, practiceRows])
+  }, [exercise.id, sessionId, rx.sets, rx.repMin, rx.repMax, rx.rirTarget, rx.label, timed, curl37Active, candidateKey, !!flag, practice, practiceRows, syncRevision])
 
-  async function save(row: SetRow) {
-    if (practice) return
-    await saveRow(row)
-    setPending(unsaved.size)
+  async function save(row: SetRow, debounce=false) {
+    if (practice || !exerciseScopeActive(viewScope)) return
+    if(!await saveExerciseRow(row,debounce)){setMethodError('No se pudo confirmar la base de esta serie. Recuperamos el último registro disponible.');setSyncRevision(x=>x+1)}
+    setPending(exercisePendingCount())
   }
 
   // indicador de lo pendiente (el reintento en sí vive fuera del componente)
   useEffect(() => {
     if (practice) return
-    const t = window.setInterval(() => setPending(unsaved.size), 1000)
+    const syncStatus=()=>{
+      setPending(exercisePendingCount())
+      const rows=conflictingExerciseRows(sessionId,exercise.id), current=new Set(rows.map(row=>row.id))
+      if([...previousConflicts.current].some(id=>!current.has(id)))setSyncRevision(x=>x+1)
+      previousConflicts.current=current;setConflicts(rows)
+    }
+    syncStatus()
+    const t = window.setInterval(syncStatus, 1000)
     return () => window.clearInterval(t)
-  }, [practice])
+  }, [practice,sessionId,exercise.id])
 
-  function patch(id: string, p: Partial<SetRow>, persist = false) {
+  function patch(id: string, p: Partial<SetRow>, persist: boolean | 'deferred' = false) {
     const cur = setsRef.current
     if (!cur) return
     const next = cur.map((r) => (r.id === id ? { ...r, ...p } : r))
@@ -342,15 +318,15 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     setSets(next)
     if (practice) practiceRows?.set(exercise.id, next)
     // se guarda aquí y no dentro de setSets: así un cambio de pantalla inmediato no lo cancela
-    if (persist) void save(next.find((r) => r.id === id)!)
+    if (persist) void save(next.find((r) => r.id === id)!,persist==='deferred')
   }
 
   function parsedLoad(value: string): number | null | undefined {
     const normalized = value.trim().replace(',', '.')
     if (normalized === '') return null
-    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return undefined
+    if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(normalized)) return undefined
     const parsed = Number(normalized)
-    return Number.isFinite(parsed) ? parsed : undefined
+    return Number.isFinite(parsed) && parsed<=5000 ? parsed : undefined
   }
 
   function commitLoad(id: string) {
@@ -367,12 +343,19 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
 
   async function activateCurl37() {
     if (practice || !onCurl37Started || activation.current || !curl37Eligible(exercise.name,remainingMinutes,!!setsRef.current?.length,!!setsRef.current?.some(r=>r.done))) return
-    if (setsRef.current?.some(r=>unsaved.has(r.id))) { setMethodError('Espera a que se guarden tus cambios.'); return }
+    if (setsRef.current?.some(r=>isExerciseWritePending(r.id))) { setMethodError('Espera a que se guarden tus cambios.'); return }
+    if (!exerciseScopeActive(viewScope)) return
+    const scope = beginExerciseServerRead()
+    if (!exerciseScopeActive(scope)) return
     activation.current=true;setActivating(true);setMethodError('')
     try {
       const {data,error}=await supabase.rpc('start_curl37',{p_session:sessionId,p_exercise:exercise.id})
+      if (!exerciseScopeActive(scope)) return
       const rows=(data??[]) as SetRow[]
       if(error || rows.length!==CURL37_REPS.length) {setMethodError('No pude iniciar el 3/7. Revisa la conexión y vuelve a intentarlo.');return}
+      // The transactional RPC returns the actual new rows. Register their
+      // server baselines before accepting any edit, even before rehydration.
+      rememberServerExerciseRows(rows,scope)
       setLoadDrafts({});setsRef.current=rows;setSets(rows);onCurl37Started()
     } catch {setMethodError('No pude iniciar el 3/7. Revisa la conexión y vuelve a intentarlo.')}
     finally {activation.current=false;setActivating(false)}
@@ -419,6 +402,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       saveWorkingSet(row)
       return
     }
+    if (current && !current.done && (!Number.isSafeInteger(current.reps) || Number(current.reps)<=0)) {setMethodError('Indica las repeticiones que hiciste.');return}
+    setMethodError('')
     if (!row.done && current?.rir == null && !unknownRir) {
       setNeedRir(row.id)
       return
@@ -429,29 +414,63 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   }
 
   async function addSet() {
-    const last = sets?.[sets.length - 1]
+    if (!setsRef.current || changingRows.has(movementKey))return
+    const last=setsRef.current.at(-1)
     if (practice) {
       const n = (last?.set_number ?? 0) + 1
       const next = [...(setsRef.current ?? []), { id: 'practice:' + exercise.id + ':extra:' + n, session_id: sessionId, exercise_id: exercise.id, set_number:n, reps:last?.reps ?? rx.repMin, load_kg:last?.load_kg ?? null, done:false, rir:null, is_warmup:false }]
       setsRef.current = next; setSets(next); practiceRows?.set(exercise.id, next)
       return
     }
-    const { data } = await supabase
-      .from('sets')
-      .insert({ session_id: sessionId, exercise_id: exercise.id, set_number: (last?.set_number ?? 0) + 1, reps: last?.reps ?? rx.repMin, load_kg: last?.load_kg ?? null })
-      .select('*')
-      .single()
-    if (data) setSets((cur) => [...(cur ?? []), data as SetRow])
+    if(!exerciseScopeActive(viewScope))return
+    const scope=beginExerciseServerRead()
+    if(!exerciseScopeActive(scope))return
+    changingRows.add(movementKey);setMutatingRows(true);setMethodError('')
+    try {
+      // A lost insert response or prior unconfirmed extra is recovered, not
+      // duplicated. Read the actual server sequence before choosing a number.
+      const existing=await supabase.from('sets').select('*').eq('session_id',sessionId).eq('exercise_id',exercise.id).eq('user_id',scope.owner).order('set_number')
+      if(!exerciseScopeActive(scope))return
+      if(existing.error)throw existing.error
+      const rows=(existing.data??[]) as SetRow[]
+      rememberServerExerciseRows(rows,scope)
+      const visible=new Set((setsRef.current??[]).map(r=>r.id))
+      const recovered=rows.find(r=>!r.is_warmup&&!visible.has(r.id))
+      let added: SetRow
+      if(recovered)added=recovered
+      else {
+        const {data,error}=await supabase.from('sets').insert({ user_id:scope.owner,session_id:sessionId,exercise_id:exercise.id,set_number:Math.max(0,...rows.map(r=>r.set_number))+1,reps:last?.reps??rx.repMin,load_kg:last?.load_kg??null }).select('*').single()
+        if(error||!data)throw error??Error('Respuesta incompleta')
+        added=data as SetRow
+        rememberServerExerciseRows([added],scope)
+      }
+      if(!exerciseScopeActive(scope))return
+      const next=[...(setsRef.current??[]),added].sort((a,b)=>a.set_number-b.set_number)
+      setsRef.current=next;setSets(next)
+    } catch {setMethodError('No se pudo confirmar la nueva serie. Pulsa + Serie para comprobarlo e intentarlo de nuevo.')}
+    finally {changingRows.delete(movementKey);setMutatingRows(false)}
   }
 
   async function removeSet(row: SetRow) {
+    if(changingRows.has(movementKey)||row.done||setsRef.current?.at(-1)?.id!==row.id ||isExerciseWritePending(row.id))return
     if (practice) {
       const next = (setsRef.current ?? []).filter(r => r.id !== row.id)
       setsRef.current = next; setSets(next); practiceRows?.set(exercise.id, next)
       return
     }
-    await supabase.from('sets').delete().eq('id', row.id)
-    setSets((cur) => (cur ?? []).filter((r) => r.id !== row.id))
+    if(!exerciseScopeActive(viewScope))return
+    const scope=beginExerciseServerRead()
+    if(!exerciseScopeActive(scope))return
+    changingRows.add(movementKey);setMutatingRows(true);setMethodError('')
+    try {
+      const {data,error}=await supabase.from('sets').delete().eq('id',row.id).eq('session_id',sessionId).eq('exercise_id',exercise.id).eq('user_id',scope.owner).eq('done',false).select('id')
+      if(!exerciseScopeActive(scope))return
+      // Do not hide a row when deletion failed or another device completed it.
+      if(error||data?.length!==1)throw error??Error('No se confirmó el borrado')
+      const next=(setsRef.current??[]).filter(r=>r.id!==row.id)
+      setsRef.current=next;setSets(next)
+    } catch {setMethodError('No se pudo confirmar que se quitara la serie. Tus datos permanecen visibles; vuelve a abrir el ejercicio para comprobarlos.')}
+    finally {changingRows.delete(movementKey);setMutatingRows(false)}
   }
 
   async function saveExerciseNote(extra: Record<string, unknown> = {}) {
@@ -574,7 +593,8 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
       </div>
       {canAdjustEquipment && <EquipmentSettings key={exercise.id + String(practice)} exercise={exercise} practice={practice}/> }
       <p className="muted">{exercise.muscle_primary} · {curl37Active ? 'Método 3/7' : <>{timed ? `${rx.sets} series por tiempo` : `${rx.sets} × ${rx.repMin}–${rx.repMax} · RIR objetivo ${rx.rirTarget}`}</>}</p>
-      {pending > 0 && <p className="muted">Por sincronizar: {pending} serie(s) pendientes de guardar.</p>}
+      {pending > 0 && <p className="muted" role="status">Por sincronizar: {pending} serie(s) pendientes de guardar. {exerciseStorageFailed() ? 'El navegador no permite conservar la cola: no cierres ni recargues la app hasta guardar.' : 'Conservadas en este dispositivo hasta que el servidor las confirme.'}</p>}
+      {conflicts.map(row=><section className="card" key={row.id}><p role="alert">La serie {row.set_number} cambió en el servidor o ya no existe. No la sobrescribimos. Tu registro pendiente: {row.reps??'—'} {timed?'s':'reps'} · {row.load_kg??'—'} kg · RIR {row.rir??'—'}.</p><button className="ghost" onClick={()=>{if(window.confirm('¿Descartar solo este cambio pendiente y conservar el estado del servidor?')&&discardConflictingExerciseWrite(row.id)){setSyncRevision(x=>x+1);setConflicts(conflictingExerciseRows(sessionId,exercise.id));setPending(exercisePendingCount())}}}>Conservar el registro del servidor</button></section>)}
       {exercise.fixed_note && !/^anota la inclinaci[oó]n del banco/i.test(exercise.fixed_note.trim()) && !timed && <p className="fixed">{exercise.fixed_note}</p>}
       {(flag || last?.uncomfortable) && <section className="card" aria-label="Molestia anterior">
         <h3>Te molestó la última vez</h3>
@@ -702,17 +722,17 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         {nominalMachineBase(exercise)!=null && <p className="muted">{nominalMachineNote(exercise)}</p>}
         {sideSeconds != null && <p className="exercise-side-guide"><strong>Cambio de lado: {sideSeconds} s.</strong> Haz las {timed ? 'indicaciones de tiempo' : 'repeticiones indicadas'} por lado. Al completar ambos {superset && pairedTurn?.side === 'first' ? 'pasas al otro ejercicio de la superserie.' : 'termina la serie.'}</p>}
         {timed && (()=>{const row=sets?.find(r=>!r.done&&!r.is_warmup);if(!row)return null;const side=sideSeconds==null?'single':firstSide===row.id?'second':'first';const key=effortKey(sessionId,exercise.id,row.id,side);const first=firstEffortSeconds(effortKey(sessionId,exercise.id,row.id,'first'));return <>
-          <EffortTimer key={key} clockKey={key} series={row.set_number} side={side} disabled={side==='second'&&restKind==='side'&&restRemainingSeconds>0 || !!pairedTurn&&partnerIsNext} onMeasured={seconds=>{const measured=side==='second'?bilateralSeconds(first??row.reps,seconds):seconds;patch(row.id,{reps:measured});setMethodError('')}} />
+          <EffortTimer key={key} clockKey={key} series={row.set_number} side={side} disabled={side==='second'&&restKind==='side'&&restRemainingSeconds>0 || !!pairedTurn&&partnerIsNext} onMeasured={seconds=>{const measured=side==='second'?bilateralSeconds(first??row.reps,seconds):seconds;patch(row.id,{reps:measured},'deferred');setMethodError('')}} />
           {side==='second'&&first!=null&&<p className="muted">Primer lado: {first} s. Si mides el segundo lado con el cronómetro, se usa el menor tiempo de ambos en el registro por lado.</p>}
         </>})()}
         <div className={'set head' + (timed ? ' timed' : '')}><span>#</span><span>{timed ? 'Segundos' : 'Reps'}{sideSeconds != null ? '/lado' : ''}</span>{!timed && <><span>Carga</span><span>RIR</span></>}<span /></div>
-        <fieldset disabled={activating} style={{border:0,padding:0,margin:0,minWidth:0}}>
+        <fieldset disabled={activating || mutatingRows || conflicts.length>0} style={{border:0,padding:0,margin:0,minWidth:0}}>
         {(sets ?? []).map((r) => (
           <div className={`set ${r.done ? 'done' : ''}${timed ? ' timed' : ''}`} key={r.id}>
             <span>{r.set_number}</span>
-            <input aria-label={`${timed ? 'Segundos' : 'Repeticiones'} de la serie ${r.set_number}`} disabled={curl37Active&&r.done} inputMode="numeric" value={r.reps ?? ''} onChange={(e) => {if(timed){const side=sideSeconds==null?'single':firstSide===r.id?'second':'first';const key=effortKey(sessionId,exercise.id,r.id,side);if(effortState(key).stopped)clearEffortState(key)}patch(r.id, {reps:e.target.value===''?null:Number(e.target.value)})}} onBlur={() => save(setsRef.current!.find((x) => x.id === r.id)!)} />
-            {!timed && <><input disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} aria-label={`Carga de la serie ${r.set_number}`} type="text" inputMode="decimal" value={loadDrafts[r.id] ?? (r.load_kg == null ? '' : String(r.load_kg))} onChange={(e) => { const raw = e.target.value; setLoadDrafts((cur) => ({ ...cur, [r.id]: raw })); const value = parsedLoad(raw); if (value !== undefined) patch(r.id, { load_kg: value }) }} onBlur={() => commitLoad(r.id)} />
-            <select disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} className={needRir === r.id ? 'bad' : ''} value={r.rir == null ? '' : Math.min(r.rir, 3)} onChange={(e) => patch(r.id, { rir: e.target.value === '' ? null : Number(e.target.value) }, true)}>
+            <input aria-label={`${timed ? 'Segundos' : 'Repeticiones'} de la serie ${r.set_number}`} disabled={curl37Active&&r.done} inputMode="numeric" value={r.reps ?? ''} onChange={(e) => {if(timed){const side=sideSeconds==null?'single':firstSide===r.id?'second':'first';const key=effortKey(sessionId,exercise.id,r.id,side);if(effortState(key).stopped)clearEffortState(key)}const raw=e.target.value;if(raw!==''&&!/^\d+$/.test(raw))return;const reps=raw===''?null:Number(raw);if(reps!=null&&(!Number.isSafeInteger(reps)||reps>(timed?7200:999)))return;patch(r.id, {reps},'deferred')}} onBlur={() => {const current=setsRef.current?.find(x=>x.id===r.id);if(!current)return;if(current.done&&(!Number.isSafeInteger(current.reps)||Number(current.reps)<1)){setMethodError('Una serie hecha necesita repeticiones o segundos válidos. Recuperamos el último registro.');setSyncRevision(x=>x+1);return}void save(current)}} />
+            {!timed && <><input disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} aria-label={`Carga de la serie ${r.set_number}`} type="text" inputMode="decimal" value={loadDrafts[r.id] ?? (r.load_kg == null ? '' : String(r.load_kg))} onChange={(e) => { const raw = e.target.value; setLoadDrafts((cur) => ({ ...cur, [r.id]: raw })); const value = parsedLoad(raw); if (value !== undefined) patch(r.id, { load_kg: value },'deferred') }} onBlur={() => commitLoad(r.id)} />
+            <select aria-label={`RIR de la serie ${r.set_number}`} disabled={isometricCore(exercise.name)||(curl37Active&&r.done)} className={needRir === r.id ? 'bad' : ''} value={r.rir == null ? '' : Math.min(r.rir, 3)} onChange={(e) => patch(r.id, { rir: e.target.value === '' ? null : Number(e.target.value) }, true)}>
               <option value="">RIR</option>
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 3 ? '3+' : n}</option>)}
             </select></>}
@@ -724,9 +744,9 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
         </fieldset>
         {needRir && <div><p className="err">¿Cuántas repeticiones te quedaban? Selecciona el RIR de esta serie.</p><button type="button" className="ghost" onClick={()=>{const row=setsRef.current?.find(r=>r.id===needRir);if(row)toggleDone(row,true)}}>No sé · guardar sin RIR</button></div>}
         {!curl37Active && !superset && <div className="row">
-          <button disabled={activating} onClick={addSet}>+ Serie</button>
+          <button disabled={activating || !sets || mutatingRows || conflicts.length>0} onClick={addSet}>+ Serie</button>
           {sets && sets.length > 0 && !sets[sets.length - 1].done && sets.length > 1 && (
-            <button className="link" onClick={() => removeSet(sets[sets.length - 1])}>Quitar última</button>
+            <button className="link" disabled={mutatingRows || conflicts.length>0 || isExerciseWritePending(sets[sets.length-1].id)} onClick={() => removeSet(sets[sets.length - 1])}>Quitar última</button>
           )}
         </div>}
       <section className="exercise-feedback-inline" aria-label="Tu opinión del ejercicio">

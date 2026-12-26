@@ -3,6 +3,8 @@ const { createServer } = require('node:http')
 const { join, resolve, extname, sep } = require('node:path')
 const assert = require('node:assert/strict')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null
+const runtime=runtimeModule?.default ?? runtimeModule
 const dist = resolve(__dirname, '../dist')
 const mime = { '.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.json':'application/json' }
 const server = createServer(async (req,res) => {
@@ -18,7 +20,7 @@ async function run(){
  const jwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' + Buffer.from(JSON.stringify({sub:account,exp:2070000000})).toString('base64url') + '.dummy'
  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
  const url = 'http://127.0.0.1:' + server.address().port + '/entreno/'
- const browser = await chromium.launch({channel:process.env.QA_BROWSER_CHANNEL || 'chrome',headless:true})
+ const browser = await chromium.launch(runtime ? {executablePath:await runtime.executablePath(),args:runtime.args,headless:true} : {channel:process.env.QA_BROWSER_CHANNEL || 'chrome',headless:true})
  try {
   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',timezoneId:'Europe/Madrid'})
   let writes=0
@@ -27,10 +29,11 @@ async function run(){
     const p=new URL(r.request().url()), method=r.request().method()
     const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,DELETE,HEAD,OPTIONS','content-type':'application/json'}
     if(method==='OPTIONS')return r.fulfill({status:204,headers})
+    if(method==='HEAD')return r.fulfill({status:200,headers:{...headers,'content-range':'0-0/1'},body:''})
     if(p.pathname.startsWith('/auth/'))return r.fulfill({status:200,headers,json:{user}})
     if(!['GET','HEAD'].includes(method)) writes++
     const obj=(r.request().headers().accept||'').includes('vnd.pgrst.object')
-    return r.fulfill({status:200,headers,json:obj ? (p.pathname.endsWith('/settings') ? {mesocycle_start:'2026-12-01',rest_seconds:60,week_offset:0} : null) : []})
+    return r.fulfill({status:200,headers,json:obj ? (p.pathname.endsWith('/settings') ? {user_id:account,mesocycle_start:'2026-12-01',rest_seconds:60,week_offset:0} : null) : []})
   })
   const p=await ctx.newPage(); p.on('pageerror', e=>console.error('pageerror',e.message))
   p.setDefaultTimeout(7000)

@@ -1,0 +1,52 @@
+name: Entreno quality checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_SUPABASE_URL: https://entreno-qa.invalid
+      VITE_SUPABASE_KEY: synthetic-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/qa-training-tenant-sql.mjs
+      - run: node scripts/qa-curl37-sql.cjs
+      - run: node scripts/qa-health-sync-sql.mjs
+      - run: node scripts/generate-third-party-notices.mjs --check
+      - name: Synthetic mobile platform smoke test
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/entreno-qa" --no-audit --no-fund playwright@1.66.1 axe-core@4.14.1
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/entreno-qa/node_modules/playwright"
+          export AXE_CORE="$RUNNER_TEMP/entreno-qa/node_modules/axe-core/axe.min.js"
+          "$RUNNER_TEMP/entreno-qa/node_modules/.bin/playwright" install --with-deps chromium
+          export ENTRENO_QA_URL=http://127.0.0.1:4197/entreno/
+          export CHROMIUM="$(node -e 'process.stdout.write(require(process.env.PLAYWRIGHT_MODULE).chromium.executablePath())')"
+          npm run preview -- --host 127.0.0.1 --port 4197 --strictPort >/tmp/entreno-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS "$ENTRENO_QA_URL" >/dev/null && break; sleep 1; done
+          curl -fsS "$ENTRENO_QA_URL" >/dev/null
+          node scripts/qa-platform-ui.cjs
+          node scripts/qa-set-outbox-ui.cjs 4197
+          node scripts/qa-muscle-volume-ui.cjs
+          node scripts/qa-progress-metrics-ui.cjs
+          node scripts/qa-native-guides-ui.cjs
+          node scripts/qa-curl37-ui.cjs
+          node scripts/qa-history-cardio-ui.cjs
+          node scripts/qa-leg-baseline-ui.cjs
+          node scripts/qa-leg-baseline-ui.cjs B
+          node scripts/qa-commercial-mobile-ui.cjs

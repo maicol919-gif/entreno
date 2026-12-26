@@ -34,6 +34,8 @@ async function main(){
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
+  // One-account synthetic fixtures: omitted legacy owner fields belong to the mock account only.
+  if(k==='user_id' && row.user_id===undefined)return v==='eq.'+authUser.id;
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
@@ -104,7 +106,7 @@ async function main(){
    assert.equal(await sheet.getByRole('button',{name:/^Elevación lateral en polea/}).count(),0);
    await button('Cerrar').click();
    await p.getByText('Cambio de lado: 15 s.',{exact:true}).waitFor();
-   await p.locator('select').first().selectOption('2');
+   await p.locator('.set select').first().selectOption('2');
    await p.getByRole('button',{name:'Primer lado hecho',exact:true}).first().click();
    await p.getByRole('timer').getByText('CAMBIO DE LADO',{exact:true}).waitFor();
    assert.equal(await p.getByRole('button',{name:'Segundo lado hecho',exact:true}).isDisabled(),true);

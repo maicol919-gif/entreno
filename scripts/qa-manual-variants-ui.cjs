@@ -2,7 +2,9 @@ const assert=require('node:assert/strict');
 const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtimeModule=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODULE) : null;
 const runtime=runtimeModule?.default ?? runtimeModule;
-const [phase, season, port]=process.argv.slice(2);
+const [phase='curl', season='spring', port=new URL(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/').port]=process.argv.slice(2);
+assert(['curl','bench','decline'].includes(phase), 'phase must be curl, bench or decline');
+assert(/^\d+$/.test(port), 'QA must use a local numeric port');
 const apiOrigin=process.env.QA_ROUTE_ORIGIN || 'https://entreno-qa.invalid';
 const storageKey='sb-'+new URL(apiOrigin).hostname.split('.')[0]+'-auth-token';
 
@@ -72,6 +74,8 @@ async function main(){
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block',reducedMotion:'reduce'});
  await ctx.addInitScript(({jwt,user,storageKey})=>{if(location.protocol!=='http:')return;localStorage.setItem(storageKey,JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser,storageKey});
  function compare(row,k,v){
+  // One-account synthetic fixtures: omitted legacy owner fields belong to the mock account only.
+  if(k==='user_id' && row.user_id===undefined)return v==='eq.'+authUser.id;
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
@@ -127,7 +131,7 @@ async function main(){
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto('http://127.0.0.1:'+port+'/entreno/');
-   const chooser=button('+ Añadir ejercicio');
+   const chooser=button('+ Añadir ejercicio / abdomen opcional');
    await chooser.waitFor();
    const before=JSON.stringify(db.sessions[1].workout_plan.items);
    const name=phase==='curl'?'Curl predicador a un brazo con mancuerna':phase==='bench'?'Rodilla al codo en banco':'Crunch en banco declinado con pies sujetos';

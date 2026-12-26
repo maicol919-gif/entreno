@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../store'
 import { compareFirstSeries } from '../lib/comparableProgress'
-import { totalLoad } from '../lib/progression'
+import { progressMetricFor, progressMetricUnit, progressMetricValue, bodyWeightWeekStats, bodyWeightInput, civilDaysAgo, type BodyWeightRecord, type ProgressMetric } from '../lib/progressMetrics'
+import { isometricCore } from '../lib/sessionDesign'
+import { recordedCardioSeconds, cardioDurationLabel } from '../lib/cardioDuration'
 import { equivalentPerWeek, muscleVolume, muscleVolumePeriodStart, sumMuscleContributions, MUSCLES, WEEKLY_MUSCLE_GOAL } from '../lib/muscleVolume'
 import { remainingMuscleVolume, selectedVolumeSession, type VolumeSession } from '../lib/plannedMuscleVolume'
 import { reviewMuscleVolume } from '../lib/muscleVolumeTrends'
@@ -23,7 +25,7 @@ interface Row {
   sessions: { date: string; started_at?: string | null; status: string; workout_plan?: {curl37ExerciseId?: string} | null } | { date: string; started_at?: string | null; status: string; workout_plan?: {curl37ExerciseId?: string} | null }[]
 }
 
-async function loadAllSets(): Promise<Row[]> {
+async function loadAllSets(today:string): Promise<Row[]> {
   const out: Row[] = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
@@ -33,6 +35,8 @@ async function loadAllSets(): Promise<Row[]> {
       .eq('is_warmup', false)
       .eq('sessions.status', 'done')
       .neq('sessions.source', 'app_incomplete')
+      .gte('sessions.date', muscleVolumePeriodStart(today,90))
+      .lte('sessions.date',today)
       .order('id')
       .range(from, from + 999)
     if (error) throw error
@@ -52,8 +56,11 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
   const today = toISODate(new Date())
 
   useEffect(() => {
-    loadAllSets().then(setRows).catch((e) => setErr(String(e.message ?? e)))
-  }, [])
+    let current = true
+    setErr(null)
+    loadAllSets(today).then(data=>{if(current)setRows(data)}).catch((e) => {if(current)setErr(String(e.message ?? e))})
+    return ()=>{current=false}
+  }, [today])
 
   useEffect(() => {
     let current = true
@@ -116,7 +123,7 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
           </section>
           <section className="card">
             <h3>Objetivo de masa muscular</h3>
-            <p className="muted">Tu referencia: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>. Estimamos 1 por serie directa y ½ por trabajo indirecto relevante; el calentamiento no cuenta. No es una medida exacta ni un mínimo obligatorio. No sumes los grupos: una serie puede contribuir a varios músculos.</p>
+            <p className="muted" id="muscle-equivalent-description">Tu referencia: <strong>{WEEKLY_MUSCLE_GOAL} series equivalentes por músculo y semana</strong>. Estimamos 1 por serie directa y ½ por trabajo indirecto relevante; el calentamiento no cuenta. No es una medida exacta ni un mínimo obligatorio. No sumes los grupos: una serie puede contribuir a varios músculos.</p>
             <p className="muted">{period === 7 ? 'Últimos 7 días.' : 'Promedio semanal en los últimos ' + period + ' días.'} Toca un grupo para ver qué ejercicios aportan y cuántas series directas e indirectas has registrado en el periodo.</p>
             {active?.date === today && (
               <div className="evolution-active-session">
@@ -146,9 +153,9 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
               const expanded = selectedMuscle === m
               return (
                 <div className="evolution-muscle" key={m}>
-                  <button className="evolution-muscle-row" aria-expanded={expanded} aria-label={m + ': ' + fmt(total) + ' de ' + WEEKLY_MUSCLE_GOAL + ' series equivalentes por semana'} onClick={() => setSelectedMuscle(expanded ? null : m)}>
+                  <button className="evolution-muscle-row" aria-expanded={expanded} aria-describedby="muscle-equivalent-description" onClick={() => setSelectedMuscle(expanded ? null : m)}>
                     <span>{m}</span><span className="evolution-muscle-track"><i className={reached?'ok':''} style={{ width: `${Math.min(100, (total / WEEKLY_MUSCLE_GOAL) * 100)}%` }} /></span>
-                    <strong className={reached?'ok':''}>{fmt(total)}<small> / {WEEKLY_MUSCLE_GOAL}</small></strong><span className="count">{expanded ? '−' : '+'}</span>
+                    <strong className={reached?'ok':''}>{fmt(total)}<small> / {WEEKLY_MUSCLE_GOAL}</small></strong><span className="count" aria-hidden="true" data-symbol={expanded ? '−' : '+'} />
                   </button>
                   {(currentDone > 0 || currentLeft > 0) && <p className="evolution-active-sets">
                     {fmt(currentDone)} equivalentes hechas · <strong>{fmt(currentLeft)} pendientes</strong> en esta sesión
@@ -177,23 +184,20 @@ export default function Progress({ onRadar }: { onRadar: () => void }) {
 function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises: Exercise[]; dateOf: (r: Row) => string }) {
   const logged = exercises.filter((ex) => rows.some((r) => r.exercise_id === ex.id)).sort((a, b) => exerciseDisplayName(a).localeCompare(exerciseDisplayName(b),'es'))
   const [exerciseId, setExerciseId] = useState('')
-  const [metric, setMetric] = useState<'load' | 'reps' | 'rir'>('load')
+  const [requestedMetric, setMetric] = useState<ProgressMetric>('load')
   const activeId = logged.some((e) => e.id === exerciseId) ? exerciseId : logged[0]?.id ?? ''
   const ex = logged.find((e) => e.id === activeId)
+  const timed = !!ex && isometricCore(ex.name)
+  const metric = progressMetricFor(ex,requestedMetric)
   const points = useMemo(() => {
     if (!ex) return []
     const by = new Map<string, Row[]>()
     for (const r of rows.filter((x) => x.exercise_id === ex.id)) by.set(r.session_id, [...(by.get(r.session_id) ?? []), r])
-    return [...by.values()].map((sets) => {
-      const loads = sets.map((s) => totalLoad(s.load_kg, ex.load_type, ex.bar_kg)).filter((x): x is number => x != null)
-      const load = loads.length ? (ex.load_type === 'assistance' ? Math.min(...loads) : Math.max(...loads)) : null
-      const reps = sets.map((s) => s.reps).filter((x): x is number => x != null)
-      const rirs = sets.map((s) => s.rir).filter((x): x is number => x != null)
-      return { date: dateOf(sets[0]), value: metric === 'load' ? load : metric === 'reps' ? (reps.length ? Math.max(...reps) : null) : (rirs.length ? Math.round(rirs.reduce((a, b) => a + b, 0) / rirs.length * 10) / 10 : null) }
-    }).filter((p): p is { date: string; value: number } => p.value != null).sort((a, b) => a.date.localeCompare(b.date))
+    return [...by.values()].map(sets=>({date:dateOf(sets[0]),startedAt:(Array.isArray(sets[0].sessions)?sets[0].sessions[0]:sets[0].sessions).started_at??'', value:progressMetricValue(ex,sets,metric)}))
+      .filter((p):p is {date:string;startedAt:string;value:number}=>p.value!=null).sort((a,b)=>a.date.localeCompare(b.date)||a.startedAt.localeCompare(b.startedAt))
   }, [rows, ex, metric, dateOf])
-  const unit = metric === 'load' ? (ex?.load_type === 'assistance' ? ' kg de asistencia' : ' kg') : metric === 'reps' ? ' reps en una serie' : ' RIR medio'
-  const comparison = ex ? compareFirstSeries(ex,rows.map(row=>({...row,date:dateOf(row),startedAt:(Array.isArray(row.sessions)?row.sessions[0]:row.sessions).started_at}))) : null
+  const unit = progressMetricUnit(ex,metric)
+  const comparison = ex && !timed ? compareFirstSeries(ex,rows.map(row=>({...row,date:dateOf(row),startedAt:(Array.isArray(row.sessions)?row.sessions[0]:row.sessions).started_at}))) : null
   const fmtDay = (date:string) => new Date(date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'})
   const notation = (load:number,reps:number,rir:number) => {
     const unit = ex?.load_type==='assistance' ? 'kg de ayuda' : ex?.load_type==='per_hand' ? 'kg por mano' : ex?.load_type==='per_side' ? 'kg por lado' : ex?.load_type==='plates_per_side_plus_bar' ? 'kg en discos por lado' : 'kg'
@@ -204,15 +208,15 @@ function ExerciseProgress({ rows, exercises, dateOf }: { rows: Row[]; exercises:
     <div className="section-heading"><div><span className="eyebrow">TENDENCIA INDIVIDUAL</span><h3>Cómo evoluciona un ejercicio</h3></div></div>
     <label>Ejercicio<select value={activeId} onChange={(e) => setExerciseId(e.target.value)}>{logged.map((e) => <option key={e.id} value={e.id}>{exerciseDisplayName(e)}</option>)}</select></label>
     <div className="subtabs history-metrics" aria-label="Métrica de ejercicio">
-      <button className={metric === 'load' ? 'active' : ''} onClick={() => setMetric('load')}>Carga</button>
-      <button className={metric === 'reps' ? 'active' : ''} onClick={() => setMetric('reps')}>Reps</button>
-      <button className={metric === 'rir' ? 'active' : ''} onClick={() => setMetric('rir')}>RIR</button>
+      {!timed && ex?.load_type !== 'bodyweight' && <button className={metric === 'load' ? 'active' : ''} onClick={() => setMetric('load')}>{ex?.load_type === 'assistance' ? 'Asistencia' : 'Carga'}</button>}
+      <button className={metric === 'reps' ? 'active' : ''} onClick={() => setMetric('reps')}>{timed ? 'Duración' : 'Reps'}</button>
+      {!timed && <button className={metric === 'rir' ? 'active' : ''} onClick={() => setMetric('rir')}>RIR</button>}
     </div>
     {points.length > 0 ? <>
       <ProgressLineChart points={points} unit={unit} />
       <div className="progress-chart-insight"><strong>{points.length > 1 ? `${points.length} sesiones registradas` : 'Primer dato de este periodo'}</strong><span>{points.length > 1 ? `${points[0].value}${unit} → ${points[points.length - 1].value}${unit}` : `${points[0].value}${unit}`}</span></div>
-      <p className="muted">{direction}</p>{nominalMachineBase(ex)!=null && <p className="muted">El gráfico conserva los discos añadidos, sin base. {nominalMachineNote(ex)}</p>}
-    </> : <p className="muted">No hay registros de {metric === 'rir' ? 'RIR' : metric === 'load' ? 'carga' : 'repeticiones'} para este ejercicio en el periodo.</p>}
+      <p className="muted">{direction}</p>{nominalMachineBase(ex)!=null && <p className="muted">El gráfico muestra los discos añadidos por lado, sin la base. {nominalMachineNote(ex)}</p>}
+    </> : <p className="muted">No hay registros de {metric === 'rir' ? 'RIR' : metric === 'load' ? 'carga' : timed ? 'duración' : 'repeticiones'} para este ejercicio en el periodo.</p>}
     {comparison && <aside className="progress-chart-insight comparison-insight" aria-label="Comparación de rendimiento">
       <strong>Comparación de rendimiento</strong>
       {comparison.latest && comparison.previous ? <>
@@ -248,40 +252,47 @@ function ProgressLineChart({ points, unit }: { points: { date: string; value: nu
 }
 
 function BodyWeight() {
-  const [list, setList] = useState<{ date: string; kg: number }[]>([])
+  const [list, setList] = useState<BodyWeightRecord[]>([])
   const [value, setValue] = useState('')
+  const [saving,setSaving] = useState(false)
+  const [error,setError] = useState<string|null>(null)
+  const [message,setMessage] = useState('')
+  const today = toISODate(new Date())
 
   async function load() {
-    const { data } = await supabase.from('body_weight').select('date,kg').not('kg', 'is', null).order('date', { ascending: false }).limit(30)
-    setList((data ?? []) as { date: string; kg: number }[])
+    const { data,error } = await supabase.from('body_weight').select('date,kg').not('kg', 'is', null).lte('date',today).order('date', { ascending: false }).limit(30)
+    if(error){setError('No se pudo cargar el peso corporal. Inténtalo de nuevo.');return}
+    setError(null)
+    setList(((data ?? []) as BodyWeightRecord[]).filter(row=>Number.isFinite(row.kg)&&row.kg>0&&row.date<=today))
   }
-  useEffect(() => {
-    void load()
-  }, [])
+  useEffect(() => { void load() }, [today]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function save() {
-    const kg = Number(value.replace(',', '.'))
-    if (!kg) return
-    await supabase.from('body_weight').upsert({ date: toISODate(new Date()), kg })
-    setValue('')
-    await load()
+    if (saving) return
+    const kg = bodyWeightInput(value)
+    if (kg == null) {setError('Escribe un peso positivo válido en kg, con hasta dos decimales.');setMessage('');return}
+    setSaving(true);setError(null);setMessage('')
+    try {
+      const {error} = await supabase.from('body_weight').upsert({ date: today, kg })
+      if(error) {setError('No se guardó el peso. Tu dato queda aquí para volver a intentar.');return}
+      setValue('');setMessage('Peso guardado.');await load()
+    } catch {setError('No se pudo confirmar el guardado. Comprueba la conexión e inténtalo de nuevo.')}
+    finally {setSaving(false)}
   }
 
-  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
-  const cur = avg(list.slice(0, 7).map((x) => x.kg))
-  const prev = avg(list.slice(7, 14).map((x) => x.kg))
-
+  const stats = bodyWeightWeekStats(list,today)
   return (
     <section className="card">
       <h3>Peso corporal</h3>
       <div className="row">
-        <input inputMode="decimal" placeholder="kg de hoy" value={value} onChange={(e) => setValue(e.target.value)} />
-        <button onClick={save}>Guardar</button>
+        <input aria-label="Peso corporal de hoy en kg" inputMode="decimal" placeholder="kg de hoy" value={value} onChange={(e) => setValue(e.target.value)} disabled={saving}/>
+        <button onClick={save} disabled={saving}>{saving?'Guardando…':'Guardar'}</button>
       </div>
-      {cur != null && (
-        <p>
-          Media 7 días: <strong>{cur.toFixed(1)} kg</strong>
-          {prev != null && <span className="muted"> ({cur - prev >= 0 ? '+' : ''}{(cur - prev).toFixed(2)} vs. semana anterior)</span>}
+      {error && <p className="err" role="alert">{error}</p>}
+      {message && <p role="status">{message}</p>}
+      {stats.current != null && (
+        <p>Media últimos 7 días: <strong>{stats.current.toFixed(1)} kg</strong> <span className="muted">({stats.currentDays} {stats.currentDays===1?'registro':'registros'})</span>
+          {stats.previous != null && <span className="muted"> ({stats.current - stats.previous >= 0 ? '+' : ''}{(stats.current - stats.previous).toFixed(2)} kg vs. 7 días anteriores, {stats.previousDays} {stats.previousDays===1?'registro':'registros'})</span>}
         </p>
       )}
       {list.length > 1 && <ProgressLineChart points={list.slice().reverse().map((x) => ({ date: x.date, value: x.kg }))} unit=" kg" />}
@@ -300,19 +311,21 @@ function CardioWeek({ days }: { days: number }) {
   const [editingOutdoor, setEditingOutdoor] = useState<CardioRow | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [cardioMessage, setCardioMessage] = useState('')
-  const cutoff = toISODate(new Date(Date.now() - (days - 1) * 86400000))
+  const today = toISODate(new Date())
+  const cutoff = civilDaysAgo(today,days-1)
   useEffect(() => {
     void supabase
       .from('cardio_logs')
       .select('id,kind,minutes,speech_test,date,machine,rpe,distance_km,protocol,note')
       .gte('date', cutoff)
+      .lte('date',today)
       .order('date', { ascending: true })
       .then(({ data, error: queryError }) => {
         if (queryError) { setError(queryError.message); setRows([]); return }
         setError(null)
-        setRows((data ?? []).map((r) => ({ ...r, minutes: Number(r.minutes ?? 0) })) as CardioRow[])
+        setRows((data ?? []).filter(r=>r.date>=cutoff&&r.date<=today).map((r) => ({ ...r, minutes: recordedCardioSeconds(r)/60 })) as CardioRow[])
       })
-  }, [cutoff, refresh])
+  }, [cutoff, today, refresh])
   const total = (rows ?? []).reduce((sum, r) => sum + r.minutes, 0)
   const intervals = (rows ?? []).filter((r) => r.kind === 'intervalos' || r.kind === 'hiit').length
   const moderate = (rows ?? []).filter((r) => r.kind === 'media' || r.kind === 'liss').length
@@ -345,18 +358,18 @@ function CardioWeek({ days }: { days: number }) {
       {rows && !error && rows.length === 0 && <div className="evolution-empty"><strong>Sin sesiones de cardio registradas en este periodo</strong><p>El cardio que guardes al terminar aparecerá aquí. También puedes registrar lo que hiciste fuera del gimnasio.</p></div>}
       {rows && !error && rows.length > 0 && <>
         <div className="evolution-kpis cardio-kpis">
-          <div><strong>{Math.round(total)}</strong><span>minutos en total</span></div>
+          <div><strong>{cardioDurationLabel(Math.round(total*60))}</strong><span>duración total</span></div>
           <div><strong>{rows.length}</strong><span>sesiones registradas</span></div>
           <div><strong>{intervals}</strong><span>sesiones de intervalos</span></div>
         </div>
         <div className="cardio-chart" role="group" aria-label="Minutos de cardio por día o semana">
-          {buckets.map((b) => <button key={b.key} className={`cardio-chart-bar ${selected === b.key ? 'selected' : ''}`} onClick={() => {setEditingOutdoor(null); setSelected(selected === b.key ? null : b.key);}} aria-label={`${b.key}: ${Math.round(b.minutes)} minutos`}>
-            <span className="cardio-bar-value">{Math.round(b.minutes)}</span><i style={{ height: `${Math.max(5, b.minutes / maxMinutes * 100)}%` }} /><small>{new Date(`${b.key}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</small>
+          {buckets.map((b) => <button key={b.key} className={`cardio-chart-bar ${selected === b.key ? 'selected' : ''}`} onClick={() => {setEditingOutdoor(null); setSelected(selected === b.key ? null : b.key);}} aria-expanded={selected === b.key} aria-describedby="cardio-chart-description">
+            <span className="cardio-bar-value">{cardioDurationLabel(Math.round(b.minutes*60))}</span><i style={{ height: `${Math.max(5, b.minutes / maxMinutes * 100)}%` }} /><small>{new Date(`${b.key}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</small>
           </button>)}
         </div>
-        <p className="muted cardio-chart-help">Minutos por {days <= 7 ? 'día' : 'semana'}. Toca una barra para ver qué sesión quedó registrada.</p>
+        <p className="muted cardio-chart-help" id="cardio-chart-description">Minutos por {days <= 7 ? 'día' : 'semana'}. Toca una barra para ver qué sesión quedó registrada.</p>
         {activeBucket && <div className="cardio-bucket-detail"><strong>{days <= 7 ? 'Día' : 'Semana desde'} {new Date(`${activeBucket.key}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</strong>
-          {activeBucket.list.map(r => <div key={r.id} className="outdoor-log-row"><p>{r.minutes} min · {cardioName(r.kind)}{r.machine ? ` · ${r.machine}` : ''}{r.protocol?.activity_source === 'outdoor_manual' && r.distance_km != null ? <span> · {new Intl.NumberFormat('es-ES', {maximumFractionDigits:2}).format(r.distance_km)} km</span> : null}{r.rpe != null ? ` · esfuerzo ${r.rpe}/10` : ''}</p>
+          {activeBucket.list.map(r => <div key={r.id} className="outdoor-log-row"><p>{cardioDurationLabel(Math.round(r.minutes*60))} · {cardioName(r.kind)}{r.machine ? ` · ${r.machine}` : ''}{r.protocol?.activity_source === 'outdoor_manual' && r.distance_km != null ? <span> · {new Intl.NumberFormat('es-ES', {maximumFractionDigits:2}).format(r.distance_km)} km</span> : null}{r.rpe != null ? ` · esfuerzo ${r.rpe}/10` : ''}</p>
             {r.protocol?.activity_source === 'outdoor_manual' && (editingOutdoor?.id === r.id ? (
               <OutdoorCardio key={r.id} record={r} onCancel={() => setEditingOutdoor(null)}
                 onDone={() => {setEditingOutdoor(null); setRefresh(n => n + 1); setCardioMessage('Actividad corregida.');}} />

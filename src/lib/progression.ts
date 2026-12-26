@@ -30,13 +30,13 @@ interface Params {
  * Si ninguno se repitió, el más exigente con reps dentro de rango; si no, el más ligero.
  */
 export function baseLoad(sets: PastSession['sets'], repMin: number, loadType: LoadType): number | null {
-  const withLoad = sets.filter((s) => s.load_kg != null)
+  const withLoad = sets.filter((s) => s.load_kg != null && Number.isFinite(s.load_kg) && s.load_kg >= 0)
   if (withLoad.length === 0) return null
   const hardFirst = loadType === 'assistance' ? (a: number, b: number) => a - b : (a: number, b: number) => b - a
   const loads = [...new Set(withLoad.map((s) => s.load_kg as number))].sort(hardFirst)
   const repeated = loads.find((l) => withLoad.filter((s) => s.load_kg === l).length >= 2)
   if (repeated != null) return repeated
-  const inRange = loads.find((l) => withLoad.some((s) => s.load_kg === l && (s.reps == null || s.reps >= repMin)))
+  const inRange = loads.find((l) => withLoad.some((s) => s.load_kg === l && (s.reps != null && Number.isInteger(s.reps) && s.reps >= repMin)))
   return inRange ?? loads[loads.length - 1]
 }
 
@@ -58,16 +58,18 @@ export function suggest(p: Params): Suggestion {
   }
 
   const atLoad = load == null ? past : past.filter((s) => s.load_kg === load)
-  const reps = atLoad.map((s) => s.reps).filter((r): r is number => r != null)
+  const reps = atLoad.map((s) => s.reps).filter((r): r is number => r != null && Number.isInteger(r) && r > 0)
   const meanReps = reps.length ? Math.round(reps.reduce((a, b) => a + b, 0) / reps.length) : p.repMin
-  const rirOk = atLoad.length > 0 && atLoad.every((s) => s.rir != null && s.rir >= p.rirTarget)
+  const knownRir = (rir: number | null) => rir != null && Number.isInteger(rir) && rir >= 0 && rir <= 6
+  const rirOk = atLoad.length > 0 && atLoad.every((s) => knownRir(s.rir) && s.rir! >= p.rirTarget)
   const lowReserve = atLoad.some((s) => s.rir != null && s.rir < p.rirTarget)
-  const unknownReserve = atLoad.some((s) => s.rir == null)
+  const unknownReserve = atLoad.some((s) => !knownRir(s.rir))
+  const incompleteReps = reps.length !== atLoad.length
   // No increases in effort without evidence of adequate reserve.
   // A low-RIR result can progress by repeating with more margin and better technique.
   const reserveDeficit = Math.max(0, ...atLoad.map(s => s.rir == null ? 0 : p.rirTarget - s.rir))
   const safeReps = Math.min(p.repMax, Math.max(1, meanReps - reserveDeficit))
-  const allAtTop = reps.length >= p.sets && reps.every((r) => r >= p.repMax)
+  const allAtTop = !incompleteReps && reps.length >= p.sets && reps.every((r) => r >= p.repMax)
   const when = p.last.date
 
   // Una carga más exigente ya probada no es una subida «nueva» si todavía
@@ -78,8 +80,9 @@ export function suggest(p: Params): Suggestion {
   ))].sort((a, b) => p.loadType === 'assistance' ? b - a : a - b)
   const nextHarder = harderLoads[0]
   const atHarder = nextHarder == null ? [] : past.filter((s) => s.load_kg === nextHarder)
-  const blockedHeavier = atHarder.length > 0 && atHarder.every((s) =>
-    (s.reps != null && s.reps < p.repMin) || (s.rir != null && s.rir < p.rirTarget),
+  // A known successful attempt cannot cancel a different failed or unmeasured set.
+  const blockedHeavier = atHarder.some((s) =>
+    s.reps == null || !Number.isInteger(s.reps) || s.reps < p.repMin || !knownRir(s.rir) || s.rir! < p.rirTarget,
   )
   if (blockedHeavier && load != null && nextHarder != null) {
     const unit = p.loadType === 'assistance' ? 'kg de ayuda'
@@ -90,20 +93,20 @@ export function suggest(p: Params): Suggestion {
     const series = atHarder.map((s) =>
       [s.reps == null ? null : s.reps + ' reps', s.rir == null ? null : 'RIR ' + s.rir].filter(Boolean).join(', '),
     ).join('; ')
-    const hasReserve = atLoad.every((s) => s.rir != null && s.rir >= p.rirTarget)
+    const hasReserve = rirOk && !incompleteReps
     const reps = hasReserve ? Math.min(p.repMax, Math.max(1, meanReps + 1)) : Math.min(p.repMax, Math.max(1, meanReps - reserveDeficit))
     return {
       kind: 'repeat',
       showReason: true,
-      effortLimited: lowReserve || unknownReserve,
+      effortLimited: lowReserve || unknownReserve || incompleteReps,
       message: 'El ' + when + ' ya probaste ' + fmt(nextHarder) + ' ' + unit + ' (' + series
-        + '), pero no alcanzaste el mínimo de repeticiones con la reserva objetivo. Hoy repite '
+        + '), pero no consta que todas las series alcanzaran el mínimo de repeticiones con la reserva objetivo. Hoy repite '
         + fmt(load) + ' ' + unit + ': apunta a ' + reps + ' reps sin bajar de RIR ' + p.rirTarget + '.',
       targets: Array.from({ length: p.sets }, () => ({ reps, load_kg: load })),
     }
   }
 
-  if (allAtTop && rirOk && load != null && Number.isFinite(p.increment) && p.increment > 0) {
+  if (allAtTop && rirOk && load != null && p.loadType !== 'bodyweight' && !(p.loadType === 'assistance' && load === 0) && Number.isFinite(p.increment) && p.increment > 0) {
     const sign = p.loadType === 'assistance' ? -1 : 1
     const next = Math.max(0, round(load + sign * p.increment))
     return {
@@ -116,7 +119,7 @@ export function suggest(p: Params): Suggestion {
     }
   }
 
-  if (lowReserve || unknownReserve || !reps.length) {
+  if (lowReserve || unknownReserve || incompleteReps || !reps.length) {
     return {
       kind: 'repeat',
       showReason: true,
@@ -126,6 +129,11 @@ export function suggest(p: Params): Suggestion {
         : `La última vez (${when}) faltaron datos de repeticiones o RIR. Repite con técnica y reserva verificables antes de intentar progresar.`,
       targets: Array.from({ length: p.sets }, () => ({ reps: safeReps, load_kg: load })),
     }
+  }
+  if (allAtTop && rirOk && p.loadType === 'assistance' && load === 0) return {
+    kind: 'repeat', showReason: true,
+    message: 'Ya usaste cero asistencia: mantén la técnica y la reserva. No hay un escalón de ayuda inferior.',
+    targets: Array.from({ length: p.sets }, () => ({ reps: p.repMax, load_kg: 0 })),
   }
   const reptarget = Math.min(p.repMax, Math.max(p.repMin, meanReps + 1))
   const sets = atLoad.length

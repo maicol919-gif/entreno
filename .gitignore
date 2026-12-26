@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 
+# Environment credentials and local Supabase CLI linkage (never commit).
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

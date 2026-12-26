@@ -5,13 +5,15 @@ const mod=process.env.QA_CHROMIUM_MODULE ? require(process.env.QA_CHROMIUM_MODUL
 const day='2026-12-05';
 const dayId='d1', baseDate='2026-12-05T13:00:00Z';
 const exercises=[
-['push','Sentadilla a banco con mancuerna','Cuádriceps','Mancuerna y banco'],['incl','Press banca inclinado mancuernas','Pecho','Mancuernas y banco'],
+['push','Sentadilla Smith','Cuádriceps','Smith'],['bench-squat','Sentadilla a banco con mancuerna','Cuádriceps','Mancuerna y banco'],['press','Prensa de piernas','Cuádriceps','Máquina'],['ext','Extensión de cuádriceps','Cuádriceps','Máquina'],['calf','Elevación gemelo máquina','Gemelos','Máquina'],['incl','Press banca inclinado mancuernas','Pecho','Mancuernas y banco'],
 ['machine','Crunch abdominal máquina','Abdomen','Máquina'],['crunch','Crunch','Abdomen','Peso corporal'],
 ['plank','Plancha frontal','Abdomen','Peso corporal'],['pallof','Pallof press de pie','Abdomen','Polea de pie'],
 ['dead','Dead Bug','Abdomen','Peso corporal'],['wrist','Crunch en polea con cuerda','Abdomen','Polea baja']
 ].map(([id,name,muscle_primary,equipment])=>({id,name,muscle_primary,muscles_secondary:[],equipment,load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
-const days=[{id:dayId,weekday:4,name:'Pierna',calendar_weekday:6,is_active:true}];
-const items=['push','machine','crunch','dead'].map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex,position:i+1,start_week:1,sets:2,rep_min:8,rep_max:12,rir_target:2}));
+const optionalNames=['Rotación de antebrazo con mancuerna a una mano','Curl inverso con barra Z','Curl de muñeca neutro con mancuernas','Extensión de muñeca con barra Z','Flexión de muñeca con barra Z','Flexión de muñeca con barra en polea de pie','Extensión de muñeca con barra en polea de pie','Rotación de antebrazo con barra en polea baja','Flexión de muñeca con barra detrás del cuerpo en polea baja','Plancha lateral','Giro ruso con kettlebell','Rueda abdominal','Elevaciones de piernas colgado'];
+exercises.push(...optionalNames.map((name,i)=>({...exercises[0],id:'optional-'+i,name,muscle_primary:i<9?'Antebrazo':'Abdomen'})));
+const days=[{id:dayId,weekday:1,name:'Pierna A',calendar_weekday:6,is_active:true}];
+const items=['push','press','ext','calf','machine','crunch','dead'].map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex,position:i+1,start_week:1,sets:2,rep_min:8,rep_max:12,rir_target:2}));
 const authUser={id:'11111111-1111-4111-8111-111111111111',email:'qa@example.invalid',aud:'authenticated',user_metadata:{},app_metadata:{},created_at:baseDate};
 const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:authUser.id,exp:2070000000})).toString('base64url')+'.dummy';
 async function main(){
@@ -21,10 +23,12 @@ async function main(){
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
+  // One-account synthetic fixtures: omitted legacy owner fields belong to the mock account only.
+  if(k==='user_id' && row.user_id===undefined)return v==='eq.'+authUser.id;
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
-  if(op==='eq') return String(row[k])===val;
+  if(op==='eq') return (k==='workout_plan' ? JSON.stringify(row[k]) : String(row[k]))===val;
   if(op==='neq') return String(row[k])!==val;
   if(op==='lt') return row[k]<val;
   if(op==='not'&&val==='is.null')return row[k]!=null;
@@ -72,23 +76,27 @@ async function main(){
   await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
 
 
-  await run('Existing catalog: add goblet, rotate the used crunch, show one exercise per core pattern',async()=>{
+  await run('Existing catalog: add goblet, keep abdomen out of leg training unless explicitly selected',async()=>{
     await btn('Preparar entrenamiento').click();
     await btn('120 min').click();
+    const abdomen=p.getByLabel('Añadir abdomen opcional al final');
+    assert.equal(await abdomen.isChecked(),false);
     await btn('Empezar sesión').click();
     const rows=p.locator('#training-plan button.exrow');
-    await rows.filter({hasText:'Sentadilla a banco con mancuerna'}).waitFor();
-    assert.equal(await rows.filter({hasText:'Crunch'}).count(),1);
-    assert.equal(await rows.filter({hasText:'Crunch en polea con cuerda'}).count(),1);
-    assert.equal(await rows.filter({hasText:'Plancha frontal'}).count(),1);
-    assert.equal(await rows.filter({hasText:'Pallof press de pie'}).count(),1);
-    assert.equal(await rows.filter({hasText:'Dead Bug'}).count(),0);
+    await rows.filter({hasText:'Sentadilla Smith'}).waitFor();
+    assert(db.sessions.find(r=>r.status==='in_progress').workout_plan.items.every(item=>db.exercises.find(ex=>ex.id===item.exercise_id).muscle_primary!=='Abdomen'));
+    assert.equal(await rows.filter({hasText:/Crunch|Plancha|Pallof|Dead Bug/}).count(),0);
     assert.equal(writes.filter(([table,command])=>table==='exercises'&&command==='POST').length,1);
-    await rows.filter({hasText:'Sentadilla a banco con mancuerna'}).click();
+    await rows.filter({hasText:'Sentadilla Smith'}).click();
     await p.getByRole('button',{name:'Cambiar',exact:true}).click();
-    await p.getByRole('button',{name:'Guía de Sentadilla goblet sin banco',exact:true}).click();
+    const gobletGuide=p.getByRole('button',{name:'Guía de Sentadilla goblet sin banco',exact:true});
+    if(await gobletGuide.count()===0) await p.getByText('Más variantes de este movimiento',{exact:true}).click();
+    await gobletGuide.click();
     await txt('Sostén una mancuerna junto al pecho. Sin banco').waitFor();
-    assert.equal(await p.getByRole('dialog').locator('video').count(),0);
+    const video=p.getByRole('dialog').locator('video');
+    await video.waitFor();
+    assert.match(await video.getAttribute('src'),/exercise-guides\/sentadilla-goblet[^/]*\.mp4$/);
+    assert.equal(await p.getByRole('dialog').locator('iframe').count(),0);
     await shot('goblet-guide-mobile');
     await p.getByRole('button',{name:'Sentadilla goblet sin banco Una mancuerna',exact:true}).click();
     await btn('Usar Sentadilla goblet sin banco').click();

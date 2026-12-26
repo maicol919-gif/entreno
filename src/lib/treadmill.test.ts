@@ -15,6 +15,9 @@ import {
   easyWalk,
   hardSession,
   intervalWarnings,
+  lastGuidedRunningLog,
+  isGuidedRunningLog,
+  validIntervalConfig,
   kindOf,
   legHints,
   levelFor,
@@ -341,4 +344,39 @@ describe('subir el último bloque más allá de 10 km/h', () => {
     expect(nextInterval(top[0], top).config.lastBlockSpeed).toBe(MAX_LAST_BLOCK)
     expect(nextInterval(at(10.5, false, 'mitad'), [at(10.5, false, 'mitad')]).config.lastBlockSpeed).toBe(10)
   })
+})
+
+
+describe('audit: progression evidence and same-day recovery',()=>{
+  it('does not use a successful talk test to increase demand after recorded discomfort',()=>{
+    const painful={protocol:DEFAULT_CONFIG,speech_test:'entera' as const,discomfort:true}
+    expect(nextInterval(painful).config).toEqual(DEFAULT_CONFIG)
+    expect(nextMedium(painful).mediumSpeed).toBe(DEFAULT_CONFIG.mediumSpeed)
+    expect(nextInterval(painful).message).toContain('molestia')
+    expect(nextMedium(painful).message).toContain('molestia')
+  })
+  it('warns about HIIT and another intense session on the same day, without forbidding choice',()=>{
+    expect(intervalWarnings([{date:'2026-12-05',kind:'hiit'}],'2026-12-05','2026-11-29')).toHaveLength(1)
+    expect(intervalWarnings([{date:'2026-12-02',kind:'hiit'},{date:'2026-12-03',kind:'intervalos'},{date:'2026-12-05',kind:'hiit'}],'2026-12-05','2026-11-29')).toHaveLength(2)
+  })
+  it('uses running logs only and retains a short session with discomfort as the latest evidence',()=>{
+    const running={kind:'media',machine:'Trotadora',protocol:{mediumSpeed:8},speech_test:'dos' as const,discomfort:false}
+    const bike={...running,machine:'Bicicleta',speech_test:'entera' as const}
+    const short={...running,protocol:{mediumSpeed:8,short:true},speech_test:'entera' as const,discomfort:true}
+    expect(lastGuidedRunningLog([bike,running],'media')).toEqual(running)
+    expect(lastGuidedRunningLog([short,running],'media')).toEqual(short)
+    expect(lastGuidedRunningLog([{...short,discomfort:false},running],'media')).toEqual(running)
+    expect(isGuidedRunningLog({...running,machine:null,protocol:null},'media')).toBe(false)
+    expect(isGuidedRunningLog({...running,machine:'Trotadora',protocol:{protocol_id:'recommended_walk'}},'media')).toBe(false)
+  })
+})
+
+it('rejects invalid legacy protocol numbers before suggesting new treadmill work',()=>{
+ const malformed={recoverySec:0,lastBlockSpeed:35,mediumSpeed:Number.NaN};expect(validIntervalConfig(malformed)).toEqual(DEFAULT_CONFIG)
+ expect(nextInterval({protocol:malformed,speech_test:null,discomfort:false}).config).toEqual(DEFAULT_CONFIG)
+ expect(nextMedium({protocol:malformed,speech_test:null,discomfort:false}).mediumSpeed).toBe(DEFAULT_CONFIG.mediumSpeed)
+})
+
+it('does not use missing legacy running configuration as proof of progression',()=>{
+ const unknown={protocol:null,speech_test:'entera' as const,discomfort:false};expect(nextInterval(unknown).config.recoverySec).toBe(DEFAULT_CONFIG.recoverySec);expect(nextMedium(unknown).mediumSpeed).toBe(DEFAULT_CONFIG.mediumSpeed)
 })

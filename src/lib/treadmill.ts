@@ -53,6 +53,14 @@ export const MAX_LAST_BLOCK = 11.0
 export const STABLE_SESSIONS = 3
 export const MEDIUM_SPEED_RANGE: [number, number] = [7.5, 9.5]
 
+/** Legacy/imported JSON cannot provide an unbounded incline, speed or recovery setting. */
+export function validIntervalConfig(input?: Partial<IntervalConfig>|null):IntervalConfig {
+  const valid=(n:unknown,min:number,max:number,fallback:number)=>typeof n==='number'&&Number.isFinite(n)&&n>=min&&n<=max?n:fallback
+  return {recoverySec:Math.round(valid(input?.recoverySec,MIN_RECOVERY_SEC,120,DEFAULT_CONFIG.recoverySec)),
+    lastBlockSpeed:valid(input?.lastBlockSpeed,9,MAX_LAST_BLOCK,DEFAULT_CONFIG.lastBlockSpeed),
+    mediumSpeed:valid(input?.mediumSpeed,MEDIUM_SPEED_RANGE[0],MEDIUM_SPEED_RANGE[1],DEFAULT_CONFIG.mediumSpeed)}
+}
+
 export const SPEECH_PHRASE = 'Puedo decir esta frase sin forzar la respiración.'
 
 const REC_SPEED = 5.5
@@ -222,6 +230,7 @@ export function compactMedium(cfg: IntervalConfig, minutes: number): Segment[] {
  * Sesión completa del nivel, o su versión corta si `minutes` es menor que la duración completa (mínimo 10 min).
  */
 export function buildSession(level: Level, phase: Phase, cfg: IntervalConfig, reduced: boolean, minutes: number | null = null): Segment[] {
+  cfg=validIntervalConfig(cfg)
   const full = level === 'dura' ? hardSession(cfg, phase) : level === 'media' ? mediumSession(cfg, phase) : easyWalk(levelMinutes('suave', phase), reduced)
   if (minutes == null || minutes * 60 >= totalSeconds(full)) return full
   const m = Math.max(MIN_CARDIO_MIN, minutes)
@@ -286,8 +295,8 @@ export interface NextInterval {
 function stableCount(recent: LastInterval[], speed: number): number {
   let n = 0
   for (const r of recent) {
-    const p = { ...DEFAULT_CONFIG, ...r.protocol }
-    if (r.discomfort || (r.speech_test !== 'entera' && r.speech_test !== 'dos') || p.recoverySec > MIN_RECOVERY_SEC || p.lastBlockSpeed !== speed) break
+    const p = validIntervalConfig(r.protocol)
+    if (r.protocol?.recoverySec!==p.recoverySec || r.protocol?.lastBlockSpeed!==p.lastBlockSpeed || r.discomfort || (r.speech_test !== 'entera' && r.speech_test !== 'dos') || p.recoverySec > MIN_RECOVERY_SEC || p.lastBlockSpeed !== speed) break
     n += 1
   }
   return n
@@ -301,7 +310,7 @@ export function nextInterval(last: LastInterval | null, recent: LastInterval[] =
       suggestSoft: false,
     }
   }
-  const prev: IntervalConfig = { ...DEFAULT_CONFIG, ...last.protocol }
+  const prev: IntervalConfig = validIntervalConfig(last.protocol)
   if (last.speech_test === 'mitad') {
     const v = Math.max(9.0, Math.round((prev.lastBlockSpeed - 0.5) * 10) / 10)
     return {
@@ -310,6 +319,7 @@ export function nextInterval(last: LastInterval | null, recent: LastInterval[] =
       suggestSoft: false,
     }
   }
+  if (last.discomfort) return { config: prev, suggestSoft: false, message: 'Registraste una molestia: no aumentes velocidad ni recortes el descanso. Si sigue presente, elige recuperación o descanso.' }
   if ((last.speech_test === 'entera' || last.speech_test === 'dos') && prev.recoverySec <= MIN_RECOVERY_SEC && prev.lastBlockSpeed < MAX_LAST_BLOCK) {
     const stable = stableCount(recent, prev.lastBlockSpeed)
     if (stable >= STABLE_SESSIONS) {
@@ -326,7 +336,7 @@ export function nextInterval(last: LastInterval | null, recent: LastInterval[] =
       suggestSoft: false,
     }
   }
-  if (last.speech_test === 'entera' && prev.recoverySec > MIN_RECOVERY_SEC) {
+  if (last.speech_test === 'entera' && prev.recoverySec > MIN_RECOVERY_SEC && last.protocol?.recoverySec===prev.recoverySec) {
     const r = Math.max(MIN_RECOVERY_SEC, prev.recoverySec - 15)
     return {
       config: { ...prev, recoverySec: r },
@@ -363,9 +373,10 @@ export function nextMedium(last: LastInterval | null): NextMedium {
   if (!last) {
     return { mediumSpeed: base, message: `Bloques continuos a ${base.toFixed(1)} km/h (esfuerzo 6-7: frases cortas). Test de habla en el último bloque.`, suggestSoft: false }
   }
-  const prev = last.protocol?.mediumSpeed ?? base
+  const prev = validIntervalConfig(last.protocol).mediumSpeed
   const [lo, hi] = MEDIUM_SPEED_RANGE
-  if (last.speech_test === 'entera') {
+  if (last.discomfort && last.speech_test !== 'mitad') return { mediumSpeed: prev, suggestSoft: false, message: 'Registraste una molestia: no aumentes la velocidad. Si sigue presente, elige recuperación o descanso.' }
+  if (last.speech_test === 'entera' && last.protocol?.mediumSpeed===prev) {
     const v = Math.min(hi, prev + 0.5)
     return { mediumSpeed: v, message: `Frase entera: estaba fácil. Sube a ${v.toFixed(1)} km/h.`, suggestSoft: false }
   }
@@ -452,11 +463,13 @@ function addDays(iso: string, delta: number): string {
 /** Advertencias de las reglas de descanso para el nivel DURO: un día entre sesiones y no más de 3 en 7 días. */
 export function intervalWarnings(logs: PastCardio[], today: string, sinceISO: string): string[] {
   const out: string[] = []
-  const intervals = logs.filter((l) => l.kind === 'intervalos').map((l) => l.date)
-  if (intervals.includes(addDays(today, -1))) {
-    out.push('Ayer hiciste intervalos duros. Deja al menos un día entre sesiones duras: hoy un nivel suave o descanso (riesgo de tendinitis de tobillo antes que estancamiento).')
+  const intervals = logs.filter((l) => ['intervalos','hiit'].includes(l.kind)).map((l) => l.date)
+  if (intervals.includes(today)) {
+    out.push('Ya registraste intervalos intensos hoy. Conviene recuperación o descanso antes de otra sesión intensa.')
+  } else if (intervals.includes(addDays(today, -1))) {
+    out.push('Ayer hiciste intervalos duros. Deja al menos un día entre sesiones intensas: hoy conviene un nivel suave o descanso.')
   }
-  if (intervals.filter((d) => d >= sinceISO && d < today).length >= 3) {
+  if (intervals.filter((d) => d >= sinceISO && d <= today).length >= 3) {
     out.push('Ya llevas 3 sesiones duras en los últimos 7 días: hoy un nivel suave o descanso.')
   }
   return out
@@ -508,4 +521,21 @@ export function guidedSegments(level: Level, phase: Phase, cfg: IntervalConfig, 
   // Durations longer than the base protocol extend easy work, not the intervals
   // or the cooldown. Keep the final speaking-test segment intact.
   return [...beforeCooldown, seg('Caminata suave extra', delta, 4.5, 1, 'rec'), tail]
+}
+
+
+type GuidedLog = LastInterval & {kind:string; machine?:string|null; protocol: (Partial<IntervalConfig> & {short?:boolean;protocol_id?:string;type?:string}) | null}
+export function isGuidedRunningLog(log:GuidedLog,kind:'intervalos'|'media') {
+  if(log.kind!==kind || log.protocol?.protocol_id || log.protocol?.type==='protocolo_personalizado')return false
+  const explicitTreadmill = /trotadora|cinta/i.test(log.machine??'')
+  // Old records may omit machine: a running configuration is required rather than
+  // unintentionally treating bike, rowing or manual activity history as running data.
+  const knownConfig = kind==='intervalos' ? typeof log.protocol?.lastBlockSpeed==='number' && typeof log.protocol?.recoverySec==='number' : typeof log.protocol?.mediumSpeed==='number'
+  return explicitTreadmill || (!log.machine && knownConfig)
+}
+export function lastGuidedRunningLog<T extends GuidedLog>(logs:readonly T[],kind:'intervalos'|'media'):T|null {
+  const same = logs.filter(log=>isGuidedRunningLog(log,kind))
+  const first = same[0]
+  if (!first) return null
+  return first.protocol?.short && first.speech_test!=='mitad' && !first.discomfort ? same.find(log=>!log.protocol?.short)??null : first
 }

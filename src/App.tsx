@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session as AuthSession } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
@@ -16,6 +16,8 @@ import { RestBar, RestProvider, useRest } from './rest'
 import { useMidnightClose } from './lib/midnightClose'
 import UpdateBanner from './UpdateBanner'
 import PasswordRecovery from './screens/PasswordRecovery'
+import { setExerciseWriteAccount } from './lib/exerciseWrites'
+import ExercisePendingStatus from './screens/ExercisePendingStatus'
 
 type Tab = 'today' | 'evolution' | 'health' | 'settings'
 type EvolutionView = 'progress' | 'history' | 'library' | 'radar'
@@ -47,31 +49,100 @@ function MidnightStatus({closed,retry}:{closed:boolean;retry:boolean}) {
 export default function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined)
   const [recovering, setRecovering] = useState(false)
+  const recoveryAccount = useRef<string | null>(null)
+  const [authError, setAuthError] = useState(false)
+  const [authAttempt, setAuthAttempt] = useState(0)
+  const [online, setOnline] = useState(() => navigator.onLine)
+  const mainRef = useRef<HTMLElement | null>(null)
+  const screenFocus = useRef(false)
   const [notificationTarget, setNotificationTarget] = useState<HTMLDivElement | null>(null)
   const [tab, setTab] = useState<Tab>('today')
   const [todayRequest,setTodayRequest]=useState(0)
-  function selectTab(next:Tab){if(next==='today')setTodayRequest(value=>value+1);setTab(next)}
   const [evolutionView, setEvolutionView] = useState<EvolutionView>('progress')
 
+  function selectTab(next: Tab) {
+    // When the user explicitly selects a screen, make its contents reachable
+    // by keyboard and don't retain the scroll position of the previous screen.
+    if (next !== tab || next === 'today') screenFocus.current = true
+    if (next === 'today') setTodayRequest(value => value + 1)
+    setTab(next)
+  }
+  function selectEvolution(next: EvolutionView) {
+    if (next !== evolutionView || tab !== 'evolution') screenFocus.current = true
+    setEvolutionView(next)
+    setTab('evolution')
+  }
+
+  useLayoutEffect(() => {
+    if (!screenFocus.current) return
+    screenFocus.current = false
+    window.scrollTo({ top: 0 })
+    mainRef.current?.focus({ preventScroll: true })
+  }, [tab, todayRequest, evolutionView])
+
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => setAuth(data.session))
-    const { data } = supabase.auth.onAuthStateChange((event, s) => {
-      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
-      setAuth(s)
-    })
-    return () => data.subscription.unsubscribe()
+    const sync = () => setOnline(navigator.onLine)
+    window.addEventListener('online', sync)
+    window.addEventListener('offline', sync)
+    return () => {
+      window.removeEventListener('online', sync)
+      window.removeEventListener('offline', sync)
+    }
   }, [])
+
+  useEffect(() => {
+    let alive = true
+    let receivedAuthEvent = false
+    const apply = (session: AuthSession | null, recovery = false) => {
+      const account = session?.user.id ?? null
+      if (recovery) recoveryAccount.current = account
+      else if (recoveryAccount.current !== account) recoveryAccount.current = null
+      const isRecovering = account !== null && recoveryAccount.current === account
+      setExerciseWriteAccount(isRecovering ? null : account)
+      setRecovering(isRecovering)
+      setAuth(session)
+      setAuthError(false)
+    }
+    const fail = () => {
+      if (!alive || receivedAuthEvent) return
+      setExerciseWriteAccount(null)
+      setAuthError(true)
+    }
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!alive || event === 'INITIAL_SESSION') return
+      // INITIAL_SESSION can be null on a connection failure. The explicit
+      // getSession result below distinguishes missing session from error.
+      receivedAuthEvent = true
+      apply(session, event === 'PASSWORD_RECOVERY')
+    })
+    const timeout = window.setTimeout(fail, 20000)
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!alive || receivedAuthEvent) return
+      if (error) fail()
+      else apply(data.session)
+    }).catch(fail).finally(() => window.clearTimeout(timeout))
+    return () => {
+      alive = false
+      window.clearTimeout(timeout)
+      data.subscription.unsubscribe()
+    }
+  }, [authAttempt])
 
   const midnight=useMidnightClose(recovering ? null : auth?.user.id ?? null)
 
-  if (auth === undefined) return <div className="center"><p>Cargando…</p></div>
+  if (auth === undefined && authError) return <div className="center" role="main"><section className="card login"><h1>No se pudo comprobar el acceso</h1><p role="alert">Comprueba tu conexión. No se han cerrado ni modificado tus entrenamientos.</p><button className="primary" type="button" onClick={() => {setAuthError(false);setAuthAttempt(value=>value+1)}}>Reintentar</button></section></div>
+  if (auth === undefined) return <div className="center" role="main"><p role="status">Comprobando acceso…</p></div>
   if (!auth) return (
     <>
       <Login />
       <UpdateBanner />
     </>
   )
-  if (recovering) return <PasswordRecovery onDone={() => setRecovering(false)} />
+  if (recovering) return <PasswordRecovery onDone={() => {
+    recoveryAccount.current = null
+    setExerciseWriteAccount(auth.user.id)
+    setRecovering(false)
+  }} />
 
   let showRadarReminder = false
   if (tab === 'today') {
@@ -80,34 +151,36 @@ export default function App() {
   }
 
   return (
-    <DataProvider>
-      <RestProvider>
+    <DataProvider key={auth.user.id} account={auth.user.id}>
+      <RestProvider account={auth.user.id}>
       <RestBar />
-      <main>
+      <main ref={mainRef} tabIndex={-1}>
         <header className="app-header">
-          <a className="brand" href="#inicio" onClick={(event) => { event.preventDefault(); selectTab('today') }} aria-label="Entreno, ir a Hoy">
+          <a className="brand" href="#inicio" onClick={(event) => { event.preventDefault(); selectTab('today') }} title="Ir a Hoy">
             <span className="brand-glyph" aria-hidden="true">E</span>
             <span>ENTRENO<span className="brand-period">.</span><small>FUERZA · PROGRESO</small></span>
           </a>
           {tab === 'today' ? <div className="notification-slot" ref={setNotificationTarget} />
-            : <span className="online-chip"><i /> DATOS AL DÍA</span>}
+            : <span className={'online-chip' + (online ? '' : ' offline')}><i aria-hidden="true" /> {online ? 'RED DISPONIBLE' : 'SIN CONEXIÓN'}</span>}
         </header>
+        {!online && <p className="connection-notice" role="status">Sin conexión. No se puede confirmar la sincronización con el servidor hasta recuperar la red.</p>}
         <UpdateBanner key={auth.user.id} account={auth.user.id} />
+        <ExercisePendingStatus />
         {midnight && <MidnightStatus closed={midnight.closed} retry={midnight.retry} />}
-        {showRadarReminder && <div className="screen"><button className="ghost" type="button" onClick={() => {setEvolutionView('radar'); setTab('evolution')}}>Revisar marcas del radar</button></div>}
+        {showRadarReminder && <div className="screen"><button className="ghost" type="button" onClick={() => selectEvolution('radar')}>Revisar marcas del radar</button></div>}
         {tab === 'today' && (midnight ? <Today key={midnight.date} notificationTarget={notificationTarget} returnRequest={todayRequest} /> : <p role="status">Comprobando la sesión activa…</p>)}
         {tab === 'evolution' && <>
-          <div className="subtabs" aria-label="Vistas de evolución">
-            <button className={evolutionView === 'progress' ? 'active' : ''} onClick={() => setEvolutionView('progress')}>Progreso</button>
-            <button className={evolutionView === 'history' ? 'active' : ''} onClick={() => setEvolutionView('history')}>Historial</button>
-            <button className={evolutionView === 'library' ? 'active' : ''} onClick={() => setEvolutionView('library')}>Ejercicios</button>
+          <div className="subtabs" role="group" aria-label="Vistas de evolución">
+            <button className={evolutionView === 'progress' ? 'active' : ''} aria-pressed={evolutionView === 'progress'} onClick={() => selectEvolution('progress')}>Progreso</button>
+            <button className={evolutionView === 'history' ? 'active' : ''} aria-pressed={evolutionView === 'history'} onClick={() => selectEvolution('history')}>Historial</button>
+            <button className={evolutionView === 'library' ? 'active' : ''} aria-pressed={evolutionView === 'library'} onClick={() => selectEvolution('library')}>Ejercicios</button>
           </div>
-          {evolutionView === 'progress' ? <Progress onRadar={() => setEvolutionView('radar')} /> : evolutionView === 'radar' ? <PhysicalRadar key={auth.user.id} account={auth.user.id} onExit={() => setEvolutionView('progress')} /> : evolutionView === 'history' ? <HistoryTab /> : <ExerciseLibrary />}
+          {evolutionView === 'progress' ? <Progress onRadar={() => selectEvolution('radar')} /> : evolutionView === 'radar' ? <PhysicalRadar key={auth.user.id} account={auth.user.id} onExit={() => selectEvolution('progress')} /> : evolutionView === 'history' ? <HistoryTab /> : <ExerciseLibrary />}
         </>}
         {tab === 'health' && <Health key={auth.user.id} account={auth.user.id} />}
         {tab === 'settings' && <SettingsTab />}
       </main>
-      <nav className="tabs">
+      <nav className="tabs" aria-label="Navegación principal">
         {TABS.map(([k, label, icon]) => (
           <button key={k} className={tab === k ? 'active' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => selectTab(k)}>
             <TabIcon name={icon} />

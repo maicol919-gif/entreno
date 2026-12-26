@@ -436,6 +436,9 @@ alter table public.sleep_log enable row level security;
 create policy "own rows" on public.sleep_log for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
+-- cómo te despertaste: solo, despertador o ruido
+alter table public.sleep_log add column if not exists wake_reason text check (wake_reason in ('solo', 'despertador', 'ruido'));
+
 create or replace view public.v_sleep_daily with (security_invoker = true) as
 select date,
        round(sum(extract(epoch from (end_at - start_at)) / 60))::int as minutes,
@@ -445,9 +448,6 @@ select date,
        max(wake_reason) filter (where kind = 'noche') as wake_reason
 from public.sleep_log group by date;
 grant select on public.v_sleep_daily to authenticated;
-
--- cómo te despertaste: solo, despertador o ruido
-alter table public.sleep_log add column if not exists wake_reason text check (wake_reason in ('solo', 'despertador', 'ruido'));
 
 -- 3.12: una sola sesión en curso por día de rutina y fecha
 create unique index if not exists sessions_one_open_per_day on public.sessions (user_id, date, day_id) where status = 'in_progress';

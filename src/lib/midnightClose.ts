@@ -5,6 +5,7 @@ import { sessionCoverage } from './sessionCompletion'
 import { ordinaryItems } from './guidedCore'
 import { readRun, writeRun } from './cardioRun'
 import type { Session } from '../types'
+import { syncExerciseWritesBeforeClose } from './exerciseWrites'
 
 export function localCutoff(date: string) {
   const [y,m,d] = date.split('-').map(Number)
@@ -34,6 +35,8 @@ export async function closeOverdue(userId: string, floor: string, today: string,
   let closed=0
   for (const session of (data ?? []) as Session[]) {
     if (signal.aborted) break
+    if(!await syncExerciseWritesBeforeClose(session.id))throw Error('Series pendientes de sincronización')
+    if(signal.aborted)break
     const done: Record<string,number> = {}
     let clock: {pause?:number;prior?:number} = {}
     if (session.workout_plan?.freeStyle) {

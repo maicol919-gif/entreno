@@ -4,6 +4,7 @@ import { hasPendingExerciseWrites } from './screens/ExerciseView'
 import { readRun } from './lib/cardioRun'
 import { toISODate } from './lib/plan'
 import { supabase } from './lib/supabase'
+import { exactAppScope, ownWorkboxCaches, UPDATE_CHECK_EVENT, type UpdateCheck, type UpdateCheckDetail } from './lib/updateRequest'
 import { unchangedAndIdle, useWorkoutUpdateHeld, workoutUpdateRevision } from './lib/updateSafety'
 
 interface Remote { version: string; build: string }
@@ -20,7 +21,7 @@ async function updateSafety(account: string | undefined, revision: number): Prom
   try {
     const day = updatingDay()
     const { data, error } = await supabase.from('sessions').select('id')
-      .eq('user_id', account).eq('date', day).eq('status', 'in_progress').limit(1)
+      .eq('user_id', account).eq('status', 'in_progress').limit(1)
     if (!localClear()) return 'workout'
     if (error || !Array.isArray(data) || day !== updatingDay() || !activePage()) return 'unknown'
     return data.length ? 'workout' : 'ready'
@@ -33,6 +34,7 @@ export default function UpdateBanner({ account }: { account?: string }) {
   const [remote, setRemote] = useState<Remote | null>(null)
   const [{ value: safety, revision: checkedAt }, setSafety] = useState<{ value: Safety; revision: number }>({ value: 'waiting', revision: -1 })
   const [applying, setApplying] = useState(false)
+  const versionGeneration = useRef(0)
   const held = useWorkoutUpdateHeld()
   const generation = useRef(0)
   const alive = useRef(true)
@@ -49,13 +51,22 @@ export default function UpdateBanner({ account }: { account?: string }) {
   })
   const available = !!remote || needRefresh
 
-  const checkVersion = useCallback(async () => {
+  const checkVersion = useCallback(async (): Promise<UpdateCheck> => {
+    const request = ++versionGeneration.current
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 10_000)
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, { cache: 'no-store' })
-      if (!res.ok) return
-      const r = (await res.json()) as Remote
-      if (r.build && r.build !== __BUILD_ID__) setRemote(r)
-    } catch { /* sin conexión: vuelve a comprobar al recuperar conexión */ }
+      const res = await fetch(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, {
+        cache: 'no-store', signal: controller.signal,
+      })
+      if (!res.ok) return 'unavailable'
+      const r = (await res.json()) as Partial<Remote>
+      if (typeof r.version !== 'string' || typeof r.build !== 'string' || !r.version || !r.build) return 'unavailable'
+      if (!alive.current || request !== versionGeneration.current) return 'unavailable'
+      const available = r.build !== __BUILD_ID__
+      setRemote(available ? { version: r.version, build: r.build } : null)
+      return available ? 'available' : 'current'
+    } catch { return 'unavailable' } finally { window.clearTimeout(timeout) }
   }, [])
 
   useEffect(() => {
@@ -64,9 +75,23 @@ export default function UpdateBanner({ account }: { account?: string }) {
     const wake = () => { if (document.visibilityState === 'visible') void checkVersion() }
     document.addEventListener('visibilitychange', wake)
     window.addEventListener('online', wake)
+    const manualCheck = (event: Event) => {
+      const { complete } = (event as CustomEvent<UpdateCheckDetail>).detail
+      void (async () => {
+        // This only discovers a waiting worker; activation is still via Apply.
+        const scope = exactAppScope(import.meta.env.BASE_URL, location.origin)
+        const registration = navigator.serviceWorker ? await navigator.serviceWorker.getRegistration(scope).catch(() => undefined) : undefined
+        if (registration?.scope === scope) void registration.update().catch(() => undefined)
+        const result = await checkVersion()
+        complete(registration?.waiting ? 'available' : result)
+      })().catch(() => complete('unavailable'))
+    }
+    window.addEventListener(UPDATE_CHECK_EVENT, manualCheck)
     const timer = window.setInterval(wake, 5 * 60 * 1000)
     return () => {
       alive.current = false
+      ++versionGeneration.current
+      window.removeEventListener(UPDATE_CHECK_EVENT, manualCheck)
       workerReload.current = null
       document.removeEventListener('visibilitychange', wake)
       window.removeEventListener('online', wake)
@@ -115,7 +140,7 @@ export default function UpdateBanner({ account }: { account?: string }) {
         if (!await Promise.race([activating, delay(8000)])) return
       } else if (remote && !installed.current) {
         // Old cached app fallback: only unregister this app and its Workbox cache.
-        const scope = new URL(import.meta.env.BASE_URL, location.origin).href
+        const scope = exactAppScope(import.meta.env.BASE_URL, location.origin)
         const regs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : []
         if (!valid()) return
         for (const reg of regs.filter(r => r.scope === scope)) {
@@ -124,7 +149,7 @@ export default function UpdateBanner({ account }: { account?: string }) {
         }
         if (typeof caches !== 'undefined') {
           const keys = await caches.keys()
-          for (const key of keys.filter(k => k.startsWith('workbox-') && k.endsWith('-' + scope))) {
+          for (const key of ownWorkboxCaches(keys, scope)) {
             if (!valid()) return
             await caches.delete(key)
           }

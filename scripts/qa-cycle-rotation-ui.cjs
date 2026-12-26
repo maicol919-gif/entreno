@@ -27,6 +27,8 @@ async function main(){
  const ctx=await br.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Europe/Madrid',serviceWorkers:'block'});
  await ctx.addInitScript(({jwt,user})=>{localStorage.setItem('sb-entreno-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'mock-refresh',expires_at:2070000000,token_type:'bearer',user}));localStorage.setItem('entreno.sound.enabled','false');},{jwt,user:authUser});
  function compare(row,k,v){
+  // One-account synthetic fixtures: omitted legacy owner fields belong to the mock account only.
+  if(k==='user_id' && row.user_id===undefined)return v==='eq.'+authUser.id;
   if(k==='sets.done')return (row.sets??[]).some(z=>z.done===true);
   if(k==='workout_plan->>freeStyle')return v==='not.is.null'?!!row.workout_plan?.freeStyle:true;
   const [op,...rest]=v.split('.'), val=rest.join('.');
@@ -73,14 +75,26 @@ async function main(){
    const one=(q.headers().accept??'').includes('application/vnd.pgrst.object');
    return respond(method==='POST'?201:200,one?(result[0]??null):result);
  });
- await ctx.route(/^(?!https:\/\/entreno-qa\.invalid\/|http:\/\/127\.0\.0\.1:4179\/).+/,route=>route.abort());
+ const qaUrl = process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/';
+ const qaOrigin = new URL(qaUrl).origin;
+ assert.match(qaOrigin, /^http:\/\/127\.0\.0\.1:\d+$/);
+ await ctx.route('**/*',route=>{
+   const origin=new URL(route.request().url()).origin;
+   return origin==='https://entreno-qa.invalid' ? route.fallback() : origin===qaOrigin ? route.continue() : route.abort();
+ });
  const p=await ctx.newPage();p.setDefaultTimeout(7500);const errors=[];p.on('pageerror',e=>errors.push(e.stack??e.message));
  const button=(name) => p.getByRole('button',{name,exact:true});
  const unilateral=/Extensión unilateral de cuádriceps/;
  try {
    await p.clock.install({time:new Date(baseDate)});
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
+   if(reset){
+     await button('Elegir otra rutina').click();
+     await p.getByRole('button',{name:/Rutina 5/}).last().click();
+   }
    await button('Preparar entrenamiento').click();
+   // Core is now opt-in; explicitly request it for this rotation regression.
+   await p.getByLabel('Añadir abdomen opcional al final').check();
    await button('Empezar sesión').click();
    const plan=p.locator('#training-plan');
    await plan.waitFor();
@@ -94,7 +108,7 @@ async function main(){
    }else{
       assert(!ids.includes('push')&&!ids.includes('pressMachine')&&!ids.includes('machine')&&!ids.includes('cable'),JSON.stringify(ids));
       assert(ids.includes('incl')&&ids.includes('raise'),JSON.stringify(ids));
-      await button('+ Añadir ejercicio').tap();
+      await button('+ Añadir ejercicio / abdomen opcional').tap();
       const dlg=p.getByRole('dialog',{name:'Añadir ejercicio'});
       await dlg.getByRole('searchbox').fill('crunch máquina');
       assert.equal(await dlg.getByRole('option',{name:'Crunch abdominal máquina',exact:true}).count(),1);
