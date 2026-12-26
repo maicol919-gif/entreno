@@ -10,7 +10,7 @@ App web instalable (PWA) para llevar un entrenamiento de fuerza con progresión 
 - **"Última vez" siempre visible** al abrir un ejercicio, con las series, el RIR y tu nota anterior.
 - **Carga base automática** (doble progresión): toma el peso más exigente que repetiste en 2 o más series la última vez y propone una repetición más; si llegaste al tope del rango con el RIR objetivo, propone subir. En ejercicios con ayuda (fondos asistidos) la progresión es bajar la ayuda.
 - **Descanso global**: contador siempre visible, que sobrevive a cambiar de pantalla o recargar, con vibración y sonido.
-- **Guía de técnica** por ejercicio (posición, pasos, errores) y video de YouTube incrustado para la mayoría.
+- **Guía de técnica** por ejercicio (preparación, ejecución paso a paso, errores) con animación 3D propia dentro de Entreno, sin accesos externos.
 - **Piernas con arranque suave**: semanas 1-3 con menos series y RIR alto; descarga cada 7.ª semana; las agujetas (0-10) que anotas ajustan el volumen de la siguiente sesión de pierna.
 - **Cardio con opciones**: plan guiado de resistencia, caminata inclinada con el protocolo personalizado o registro de otra máquina. El test de habla aparece solo durante el plan guiado.
 - **Progreso**: series de los últimos 7 días por músculo contra su rango objetivo, ejercicios que suben o están estancados, cardio y peso corporal.

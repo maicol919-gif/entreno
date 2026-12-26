@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useData } from '../store'
-import { GUIDES, VIDEOS, videoSearchUrl } from '../data/guides'
+import { GUIDES } from '../data/guides'
 import type { Exercise } from '../types'
 import { exerciseLibraryGroups, libraryEquipment, type LibraryGroup } from '../lib/exerciseLibrary'
 import { getAnimatedGuide } from '../data/animatedGuides'
 import GuideInstructions from './GuideInstructions'
-import GuideAnimation from './GuideAnimation'
 import ExerciseGuideMedia from './ExerciseGuideMedia'
 
 export default function ExerciseLibrary() {
@@ -58,14 +57,10 @@ function ExerciseTechnique({ ex }: { ex: Exercise }) {
   const animation = getAnimatedGuide(ex.name)
   const guideName = animation?.guideName ?? ex.name
   const guide = GUIDES[ex.name] ?? GUIDES[guideName]
-  const video = VIDEOS[guideName]
-  const hasDemo = !animation && ex.name === 'Jalón al pecho agarre neutro'
   return <>
       {!ex.available && <p className="warn-text">Marcado como no disponible en Entreno.</p>}
       {!!ex.muscles_secondary.length && <p><strong>También trabaja:</strong> {ex.muscles_secondary.join(', ')}</p>}
-      {!guide && animation && <GuideAnimation key={animation.video} guide={animation} />}
-      {hasDemo && <div className="exercise-library-animation"><span className="eyebrow">GUÍA ANIMADA INTERACTIVA</span><iframe title={`Animación: ${ex.name}`} src={`${import.meta.env.BASE_URL}demos/jalon-al-pecho/?embedded=1`} loading="lazy" /></div>}
-      {guide ? <GuideInstructions guide={guide} details={<ExerciseGuideMedia animation={animation} />} /> : <p className="muted">Aún no hay una guía técnica escrita para este ejercicio.</p>}
-      {!animation && !hasDemo && (video ? <details><summary>Ver referencia en video</summary><div className="exercise-library-video"><iframe title={`Video: ${ex.name}`} src={`https://www.youtube-nocookie.com/embed/${video}`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div></details> : <a className="link" href={videoSearchUrl(ex.name, guide?.query)} target="_blank" rel="noreferrer">Buscar demostración en YouTube ↗</a>)}
+      {guide ? <GuideInstructions guide={guide} details={<ExerciseGuideMedia animation={animation} />} /> : <><ExerciseGuideMedia animation={animation}/><p className="muted">Guía técnica propia aún no disponible para esta variante.</p></>}
+      {!animation && <p className="muted">Animación 3D propia aún no disponible para esta variante.</p>}
   </>
 }

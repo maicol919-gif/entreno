@@ -9,8 +9,8 @@ export default function GuideAnimation({ guide }: { guide: AnimatedGuide }) {
     {unavailable
       ? <>
         <img src={base + guide.poster} width={guide.width} height={guide.height} alt={guide.description} />
-        <p className="muted" role="status">No se pudo cargar el vídeo. Puedes seguir la guía escrita.</p>
-        <button type="button" className="link" onClick={() => setUnavailable(false)}>Reintentar vídeo</button>
+        <p className="muted" role="status">No se pudo cargar la animación 3D. Puedes seguir la guía escrita.</p>
+        <button type="button" className="link" onClick={() => setUnavailable(false)}>Reintentar animación</button>
       </>
       : <video
         aria-label={guide.description}

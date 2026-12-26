@@ -5,6 +5,7 @@ export default function ExerciseGuideMedia({ animation }: { animation?: Animated
   if (!animation) return null
   const seated = animation.guideName === 'Curl martillo' ? getAnimatedGuide('Curl martillo sentado') : undefined
   return <>
+    <h4>Animación 3D</h4>
     <GuideAnimation key={animation.video} guide={animation} />
     {seated && <details>
       <summary>Ver la variante sentada</summary>

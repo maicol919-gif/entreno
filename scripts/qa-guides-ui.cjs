@@ -14,6 +14,19 @@ const exercises=[
 ['machine','Crunch abdominal máquina','Abdomen'],['crunch','Crunch','Abdomen'],
 ['plank','Plancha frontal','Abdomen'],['pallof','Pallof press de pie','Abdomen'],['dead','Dead Bug','Abdomen'],
 ['goblet','Sentadilla goblet sin banco','Cuádriceps'],
+['seed-0','Rotación de antebrazo con mancuerna a una mano','Antebrazo'],
+['seed-1','Curl inverso con barra Z','Antebrazo'],
+['seed-2','Curl de muñeca neutro con mancuernas','Antebrazo'],
+['seed-3','Extensión de muñeca con barra Z','Antebrazo'],
+['seed-4','Flexión de muñeca con barra Z','Antebrazo'],
+['seed-5','Flexión de muñeca con barra en polea de pie','Antebrazo'],
+['seed-6','Extensión de muñeca con barra en polea de pie','Antebrazo'],
+['seed-7','Rotación de antebrazo con barra en polea baja','Antebrazo'],
+['seed-8','Flexión de muñeca con barra detrás del cuerpo en polea baja','Antebrazo'],
+['seed-9','Plancha lateral','Abdomen'],
+['seed-10','Giro ruso con kettlebell','Abdomen'],
+['seed-11','Rueda abdominal','Abdomen'],
+['seed-12','Elevaciones de piernas colgado','Abdomen'],
 ].map(([id,name,muscle_primary])=>({id,name,muscle_primary,muscles_secondary:[],equipment:'Mancuernas y banco',load_type:'total',bar_kg:0,min_increment_kg:2.5,rep_min:8,rep_max:12,rest_seconds:null,fixed_note:null,available:true}));
 const days=[{id:dayId,weekday:3,name:'Pecho, hombros y tríceps',calendar_weekday:6,is_active:true}];
 const items=[...exercises.slice(0,6),exercises.find(x=>x.id==='machine')].map((ex,i)=>({id:'i'+i,day_id:dayId,exercise_id:ex.id,position:i+1,start_week:1,sets:3,rep_min:8,rep_max:12,rir_target:2}));
@@ -71,6 +84,8 @@ async function main(){
    await p.goto(process.env.ENTRENO_QA_URL || 'http://127.0.0.1:4179/entreno/');
    await button('Preparar entrenamiento').click();
    await button('90 min').click();
+   // Core is now optional; explicitly enable it to verify the machine guide.
+   await p.getByLabel('Añadir abdomen opcional al final').check();
    const before=await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage)));
    await p.getByRole('button',{name:/Probar sin guardar/}).click();
    const trial=p.getByRole('region',{name:'Modo prueba'});

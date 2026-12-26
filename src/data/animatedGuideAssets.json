@@ -1128,5 +1128,75 @@
     "variantNote": "Polea baja, barra bilateral y palmas arriba. El detalle muestra el agarre; no es una rotación completa de pronación/supinación. Nombre histórico conservado.",
     "width": 576,
     "height": 824
+  },
+  {
+    "guideName": "Crunch inverso",
+    "description": "Tumbado boca arriba, con rodillas flexionadas, acerca ambas rodillas al pecho y enrolla suavemente la pelvis sin levantar el cuello; vuelve con control.",
+    "variantNote": "Brazos apoyados y hombros estables; no es una elevación de piernas estiradas.",
+    "aliases": [],
+    "video": "crunch-inverso-3d-v1.mp4",
+    "poster": "crunch-inverso-3d-v1.webp",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Tijeras verticales tumbado",
+    "description": "Tumbado boca arriba, alterna una pierna más alta y otra más baja sin perder el control lumbar.",
+    "variantNote": "Movimiento vertical de piernas, no cruce horizontal. Mantén un rango cómodo y no bajes ambas piernas a la vez.",
+    "aliases": [],
+    "video": "tijeras-verticales-tumbado-3d-v1.mp4",
+    "poster": "tijeras-verticales-tumbado-3d-v1.webp",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Pedaleo sentado con apoyo",
+    "description": "Sentado en banco estable con las manos apoyadas a los lados, alterna flexión y extensión de las piernas como un pedaleo suave.",
+    "variantNote": "El tronco se mantiene quieto; no es bicicleta abdominal tumbada ni exige elevar mucho los pies.",
+    "aliases": [],
+    "video": "pedaleo-sentado-con-apoyo-3d-v1.mp4",
+    "poster": "pedaleo-sentado-con-apoyo-3d-v1.webp",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Hip thrust Technogym de discos",
+    "aliases": [],
+    "video": "hip-thrust-technogym-discos-v1.mp4",
+    "poster": "hip-thrust-technogym-discos-v1.webp",
+    "description": "La espalda alta queda apoyada, los pies fijos en la plataforma y la almohadilla pélvica sube y baja con la cadera. Arriba, evita arquear la espalda.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Máquina de discos con un único soporte de carga: registra los kg añadidos en ese soporte, no por lado. No se presupone la resistencia inicial."
+  },
+  {
+    "guideName": "Elevaciones de piernas estiradas en silla romana",
+    "aliases": [],
+    "video": "elevaciones-piernas-silla-romana-v1.mp4",
+    "poster": "elevaciones-piernas-silla-romana-v1.webp",
+    "description": "Antebrazos y espalda apoyados. Las piernas casi rectas suben juntas con control y bajan sin impulso ni balanceo.",
+    "width": 512,
+    "height": 512,
+    "variantNote": "Silla romana Life Fitness con respaldo y apoyo de antebrazos; no es una elevación colgado de la barra."
+  },
+  {
+    "guideName": "Prensa lineal inclinada de discos (Linear Leg Press)",
+    "aliases": [],
+    "video": "prensa-lineal-inclinada-discos-v1.mp4",
+    "poster": "prensa-lineal-inclinada-discos-v1.webp",
+    "description": "Con la espalda apoyada, empuja la plataforma del trineo inclinado y regresa con control. Mantén los pies apoyados y evita bloquear las rodillas.",
+    "variantNote": "Esquema 3D de una prensa lineal inclinada de discos, no una prensa de asiento móvil. Registra los kg de discos añadidos por lado; la resistencia inicial de 47 kg de la máquina fotografiada se muestra aparte.",
+    "width": 512,
+    "height": 512
+  },
+  {
+    "guideName": "Gemelo sentado en máquina de discos (Calf Raise)",
+    "aliases": [],
+    "video": "gemelo-sentado-discos-v1.mp4",
+    "poster": "gemelo-sentado-discos-v1.webp",
+    "description": "Sentado, con antepiés apoyados y muslos bajo la almohadilla, eleva y baja los talones desde el tobillo, sin impulso. La palanca con discos acompaña las rodillas.",
+    "variantNote": "Variante sentada con rodillas flexionadas, distinta del gemelo de pie o en prensa. Registra los discos por lado, sin sumar al campo la base de 43 kg de la máquina fotografiada. Esquema del tipo de equipo, no una réplica exacta.",
+    "width": 512,
+    "height": 512
   }
 ]

@@ -1,3 +1,10 @@
+## 4.0.51 — Guías 3D propias y técnica detallada
+
+- Siete animaciones originales para completar el catálogo auditado: silla romana (piernas estiradas), prensa lineal inclinada de discos, gemelo sentado de discos, hip thrust Technogym de discos, crunch inverso, tijeras verticales tumbado y pedaleo sentado con apoyo.
+- Nueva guía escrita de hip thrust Technogym, con soporte único de discos, y 49 guías refinadas: preparación, ejecución paso a paso, control, errores y unidades de registro propias de cada variante. No se altera ninguna sesión, preferencia ni historial.
+- Biblioteca, pantalla de ejercicio y previsualizaciones sin accesos externos: animación 3D propia y guía escrita. Si no existe guía propia, se indica claramente sin enlaces de terceros.
+- Prueba de cobertura de 114 fichas reales auditadas y seis manuales seleccionables: animación y texto, sin referencias externas.
+
 ## 4.0.50 — Guía 3D del giro de barra en polea baja
 
 - Nueva animación original con vista general y detalle del agarre, basada en el tercer ejercicio del reel de Alaksfit (9–14 s). Se mantiene el nombre histórico y los registros. La guía distingue el giro de barra con dedos y muñecas de la pronación/supinación.

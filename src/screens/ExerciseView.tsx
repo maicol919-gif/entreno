@@ -18,7 +18,6 @@ import { timedProgression } from '../lib/timedProgression'
 import { isRecentLoad, localLoadDate, recentLoad, recentLoadCandidates } from '../lib/recentLoad'
 import type { Prescription } from '../lib/plan'
 import GuidePanel from './GuidePanel'
-import { getAnimatedGuide } from '../data/animatedGuides'
 import { isometricCore } from '../lib/sessionDesign'
 import { useData } from '../store'
 import { canDefer, comparableCandidates, startingLoad } from '../lib/workoutFlow'
@@ -208,7 +207,6 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [preview, setPreview] = useState<Exercise|null>(null)
   const [changing, setChanging]=useState(false)
   const [changeError,setChangeError]=useState('')
-  const [showAnimation, setShowAnimation] = useState(false)
   const { exercises: allExercises } = useData()
   const candidates = recentLoadCandidates(exercise, allExercises)
   const candidateKey = candidates.map(e => e.id).join(',')
@@ -216,7 +214,6 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
   const [referenceReady,setReferenceReady] = useState(false)
   const [knownVariant,setKnownVariant] = useState<Exercise | null>(null)
   const excludedKey=(plannedExerciseIds??[]).join(',')
-  const hasInteractiveDemo = exercise.name === 'Jalón al pecho agarre neutro' && !getAnimatedGuide(exercise.name)
   useEffect(() => {
     setsRef.current = sets
   }, [sets])
@@ -565,27 +562,13 @@ export default function ExerciseView({ exercise, sessionId, rx, restSeconds, war
     {preview?.id===a.id&&<GuidePanel key={a.id} exercise={a}/>}
   </div>
 
-  if (showAnimation && hasInteractiveDemo) return (
-    <div className="screen exercise-demo-screen">
-      <button className="link back" onClick={() => setShowAnimation(false)}>← Volver al ejercicio</button>
-      <span className="eyebrow">GUÍA VISUAL · AGARRE NEUTRO</span>
-      <iframe
-        className="exercise-demo-frame"
-        src={`${import.meta.env.BASE_URL}demos/jalon-al-pecho/index.html?embedded=1`}
-        title="Animación interactiva del jalón al pecho con agarre neutro"
-        loading="eager"
-        allow="fullscreen"
-      />
-    </div>
-  )
-
   return (
     <div className="screen">
       <button className="link back" disabled={feedbackSaving} onClick={onBack}>← Sesión</button>
       {exerciseNavigation && <label className="exercise-navigation">Ir a cualquier ejercicio<select aria-label="Ir a cualquier ejercicio" value={exerciseNavigation.current} disabled={feedbackSaving || changing || activating} onChange={event=>exerciseNavigation.onSelect(event.target.value)}>{exerciseNavigation.options.map((option,i)=><option value={option.id} key={option.id}>{i+1}. {option.name} · {option.done}/{option.sets}{option.done>=option.sets?' ✓':''}</option>)}</select></label>}
       {remainingMinutes != null && <span className="workout-time-left">{durationIsTarget ? (remainingMinutes > 0 ? `${remainingMinutes} min hasta el objetivo` : 'Tiempo objetivo alcanzado') : `${remainingMinutes} min restantes`}</span>}
       <div className="exercise-title-actions"><h2>{exercise.name}</h2>
-        <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>hasInteractiveDemo ? setShowAnimation(true) : setShowGuide(v=>!v)}>▷</button>
+        <button type="button" className="exercise-icon" aria-label="Cómo hacerlo" title="Cómo hacerlo" aria-expanded={showGuide} onClick={()=>setShowGuide(v=>!v)}>▷</button>
 
       </div>
       {canAdjustEquipment && <EquipmentSettings key={exercise.id + String(practice)} exercise={exercise} practice={practice}/> }
